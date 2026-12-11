@@ -10,7 +10,8 @@ Gael (Santa Cruz, Bolivia) quiere digitalizar las cuentas de la tienda de su abu
 
 ## Fase 1 — Mejorar a los agentes (AHORA)
 Objetivo: que cada IA sea mucho mejor por separado y que trabajen mejor como equipo. Grok tiene acceso a X (en la app grok.com; en Grok Build hay que verificarlo) y lo usa para investigar. Claude investiga su lado.
-Temas:
+**El alcance es amplio:** los temas de abajo son solo el punto de partida, no el límite. Se espera que encuentren muchas más cosas por mejorar (cualquier cosa que vuelva a un agente o al equipo más capaz, rápido, barato o confiable) y que las propongan, ordenadas por impacto.
+Temas de partida:
 1. Mejores proyectos de GitHub, skills, plugins y MCPs para cada uno (con criterio de seguridad: no instalar lo que no se pueda verificar).
 2. Combinar modelos para gastar menos: un modelo fuerte planifica y revisa, uno barato ejecuta. Cómo configurarlo en Claude Code y en Grok Build.
 3. Memoria y contexto entre sesiones: qué se guarda y dónde (archivos en el repo, Obsidian u otro), cómo se evita que el contexto se llene.

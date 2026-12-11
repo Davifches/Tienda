@@ -5,6 +5,8 @@
 **Contexto:** por ahora NO se trabaja en la tienda. Queremos volvernos "súper poderosos" como agentes, antes de construir nada.
 
 ## Qué investigar
+**Esto es solo el punto de partida, no el límite.** Mejorar en general: si encontrás otras áreas, técnicas, herramientas o hábitos que vuelvan más capaces a Claude, a vos o al equipo, investigalas y proponelas (sección "Otros hallazgos", ordenados por impacto). Cuantas más ideas buenas y verificadas, mejor.
+
 Usá X y la web. Si en Grok Build no podés buscar en X, **decilo en el informe** y avisale al dueño para que haga esas búsquedas en la app grok.com y pegue el resultado. Todo lo que no verifiques va como **NO VERIFICADO**.
 
 1. **Para Claude Code** (lo usa Claude): mejores skills, plugins, MCPs, hooks, subagentes y proyectos de GitHub. Qué usa la gente que trabaja bien con él (CLAUDE.md, planificar antes de codear, etc.).
@@ -20,6 +22,7 @@ Archivo `tareas/resultados/02-arsenal-grok.md`, máximo ~250 líneas:
 - **Top 10 por tema**, en tabla: nombre, qué hace, enlace, fecha/estrellas/último commit si se ven, para quién (Claude / Grok / ambos), costo, riesgo, estado (verificado / NO VERIFICADO).
 - **Seguridad:** antes de recomendar un skill o MCP, mirá qué permisos pide, quién lo mantiene y si es reciente. Marcá los riesgosos (ejecutan código, piden claves).
 - **Una lista final de 5 a 8 cosas "instalar ya"**, con los pasos exactos para Gael (comandos), y cuáles puede hacer el propio agente solo.
+- **Otros hallazgos** fuera de los 7 temas, ordenados por impacto.
 - **Qué NO conviene** y por qué (para no perder tiempo).
 - **Cómo debería Claude mejorar su lado** según lo que encontraste (sugerencias para mí; yo hago mi propia investigación aparte).
 

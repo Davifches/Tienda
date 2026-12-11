@@ -34,6 +34,7 @@ Los tests de dinero **no se editan para que pasen**: se arregla la implementaci�
 - Claude trabaja en `claude/lucid-heisenberg-uhw3sx`. Grok en `grok/ui-datos`. Nadie empuja a `main`.
 - Para ver lo del otro: `git fetch origin <rama>` y `git merge <rama>` en la propia rama. Se integra de a una rama, y se corren los tests después.
 - **Cada sesión termina con commit + push + el "siguiente paso" en `STATE.md`.** Una sesión nueva no tiene memoria: solo tiene el repo.
+- **Siempre que Claude le deja trabajo a Grok, también deja un mensaje corto listo para copiar y pegar en `MENSAJE_PARA_GROK.md`** (se reescribe cada vez), además de las instrucciones al dueño. El dueño no tiene que redactar nada.
 - Las tareas para Grok están en `tareas/grok-NN.md`; sus resultados, en `tareas/resultados/`.
 - Se trabaja en paralelo solo lo que no se toca entre sí (investigar, revisar, limpiar datos). Esquema + pantallas que lo usan van en orden.
 - Antes de decir "listo", se prueba de punta a punta. `FUNCIONES.json` solo se marca `passes: true` con evidencia; nunca se borran entradas.
