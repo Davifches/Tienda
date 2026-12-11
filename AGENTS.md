@@ -1,0 +1,57 @@
+# Tienda — reglas para los agentes (Claude y Grok)
+
+Este es el único archivo de reglas. `CLAUDE.md` solo lo importa. Si algo se repite dos veces como error, se agrega acá.
+
+## Qué estamos haciendo
+App Android (Flutter) para las **cuentas** de una tienda de barrio en Cochabamba, Bolivia. La usa la abuela del dueño: español, botones grandes, pocos pasos, sin internet (offline primero). Después se refina durante meses, así que todo tiene que ser extensible.
+Roles de la app: **Abuela** (todo) y **Familiar** (solo lectura). Hay respaldos.
+
+## Reglas que NO se rompen
+1. **No se borra historial.** Una corrección es un movimiento de anulación nuevo (con motivo, fecha y usuario) que apunta al original. Nunca `UPDATE` ni `DELETE` sobre movimientos ni precios.
+2. **El historial de precios no se pisa.** Un precio nuevo es una fila nueva.
+3. **La app nunca cambia precios de venta sola.** Solo la abuela.
+4. **Stock desconocido = `NULL` ("desconocido / pendiente de conteo").** Nunca 0 ni un número inventado.
+5. **Dinero = `INTEGER` en centavos de boliviano.** Nunca `double`/`REAL`. Se redondea una sola vez, al entrar el dato.
+6. **Totales y saldos se calculan** desde los movimientos; no se guardan.
+7. **Estados de producto:** Activo / Inactivo / Pendiente de verificar / Descontinuado.
+8. **Fechas ambiguas (OCR) no se adivinan:** se dejan `NULL` y se marcan para revisión manual.
+9. **Cada movimiento lleva un UUID generado en el teléfono** (evita duplicados al sincronizar después).
+10. **Lo que no está verificado se escribe "NO VERIFICADO"**, con la fuente si la hay. No se inventan datos.
+11. **Sin secretos ni datos personales en el repo** (claves, teléfonos, correos, nombres de clientes).
+
+## Quién es dueño de qué
+| Cosa | Dueño |
+|---|---|
+| Esquema Drift, `drift_schemas/`, `pubspec.yaml`/`pubspec.lock`, lógica de dinero, `test/dinero/` | **Claude** |
+| `AGENTS.md`, `DECISIONES.md`, `FUNCIONES.json` | **Claude** (Grok propone en `STATE.md`) |
+| `datos/` (limpieza y scripts), `lib/ui/borradores/`, `tareas/resultados/` | **Grok** |
+| `STATE.md` | Cada uno escribe **solo su sección** (para no pisarse) |
+
+Grok no toca `test/dinero/`. Si hace falta cambiar algo ahí, se anota en `STATE.md` con el motivo y lo decide Claude.
+Los tests de dinero **no se editan para que pasen**: se arregla la implementación. El que revisa mira también la implementación, no solo el diff del test.
+
+## Cómo trabajamos
+- Claude trabaja en `claude/lucid-heisenberg-uhw3sx`. Grok en `grok/ui-datos`. Nadie empuja a `main`.
+- Para ver lo del otro: `git fetch origin <rama>` y `git merge <rama>` en la propia rama. Se integra de a una rama, y se corren los tests después.
+- **Cada sesión termina con commit + push + el "siguiente paso" en `STATE.md`.** Una sesión nueva no tiene memoria: solo tiene el repo.
+- Las tareas para Grok están en `tareas/grok-NN.md`; sus resultados, en `tareas/resultados/`.
+- Se trabaja en paralelo solo lo que no se toca entre sí (investigar, revisar, limpiar datos). Esquema + pantallas que lo usan van en orden.
+- Antes de decir "listo", se prueba de punta a punta. `FUNCIONES.json` solo se marca `passes: true` con evidencia; nunca se borran entradas.
+- Contexto: `/clear` entre tareas distintas. Lecturas grandes (CSV, logs) van por scripts o subagentes, no pegadas en la conversación.
+
+## Datos
+Limpiar datos con **scripts deterministas** (Python) versionados en `datos/scripts/`, que generan un reporte de filas dudosas. El modelo revisa las excepciones; no "lee" los CSV fila por fila.
+Ante la duda de si dos productos son el mismo: **no se fusionan**, se marcan "Pendiente de verificar". Se conservan los IDs originales (`P-xxxx`, `T-xxx`).
+
+## Modelos (Grok Build)
+- **Grok 4.7**: tareas difíciles o largas (reconciliar datos, investigar, revisar código de Claude). Esfuerzo `medium` por defecto, `high` para lo delicado, `xhigh` casi nunca.
+- **Composer 2.5**: trabajo mecánico e interactivo (borradores de pantallas, formato, cambios chicos).
+- **No usar modelos de terceros** (Claude, Gemini, GPT, etc.) dentro de Grok: se cobran aparte, a precio de API. Además, una revisión hecha por un modelo de la misma familia no es una segunda opinión independiente.
+- Los subagentes heredan el modelo del padre: fijar `model` en su definición.
+- Ver gasto con `/usage`; ver contexto con `/context`.
+
+## Comandos
+Se completan cuando exista el proyecto Flutter (hoy no hay código):
+- Tests: _pendiente_
+- Build APK: _pendiente_
+- Migraciones Drift: `dart run drift_dev make-migrations` y correr los tests de migración en cada cambio de esquema.

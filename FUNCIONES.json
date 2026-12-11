@@ -1,0 +1,20 @@
+{
+  "nota": "Solo se puede cambiar passes a true (con evidencia en 'evidencia'). Nunca se borran entradas.",
+  "funciones": [
+    {"id": "F01", "que": "Base de datos con movimientos y precios append-only (triggers) y test que intenta borrar/modificar y falla", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F02", "que": "Catálogo de productos con 4 estados y búsqueda rápida", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F03", "que": "Importar catálogo limpio inicial (precios provisionales, stock desconocido)", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F04", "que": "Cambiar precio de venta guardando historial (nunca pisar)", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F05", "que": "Agregar producto nuevo desde la app", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F06", "que": "Marcar qué productos existen / cambiar estado", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F07", "que": "Registrar ventas del día / caja", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F08", "que": "Fiados: deudas de clientes con saldo calculado", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F09", "que": "Compras a proveedores", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F10", "que": "Anulación de movimientos con motivo, fecha y usuario", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F11", "que": "Cierre del día", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F12", "que": "Roles: Abuela (todo) y Familiar (solo lectura)", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F13", "que": "Respaldo y restauración", "dueño": "claude", "passes": false, "evidencia": ""},
+    {"id": "F14", "que": "Pantallas en español, botones grandes, pocos pasos (probado en Android)", "dueño": "grok+claude", "passes": false, "evidencia": ""},
+    {"id": "F15", "que": "APK que instala y abre en el Honor X7C", "dueño": "claude", "passes": false, "evidencia": ""}
+  ]
+}

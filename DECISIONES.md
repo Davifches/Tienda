@@ -1,0 +1,38 @@
+# Decisiones
+
+Formato: decisión, motivo, fuente. Una decisión se cambia agregando una nueva, no borrando la vieja.
+
+## Adoptadas
+
+**D-01 · Flutter + Drift (SQLite) + Riverpod, un solo teléfono, offline primero.**
+Motivo: la tienda usa un solo Android (Honor X7C) y a veces sin internet; las reglas de dinero se pueden imponer en la base. Se descarta por ahora el plan alternativo (PWA + RxDB + Supabase + Loyverse): suma piezas externas y un POS ajeno para algo que acá es un libro de cuentas propio. Se revisa cuando toque sincronizar.
+
+**D-02 · Dinero en `INTEGER` de centavos.** `double` se desvía (`4.35*100` da 434). Redondeo una sola vez. Fuente: informe Tarea 0, punto 1.
+
+**D-03 · Movimientos e historial de precios append-only, impuestos por triggers de SQLite** (`BEFORE UPDATE` / `BEFORE DELETE` con `RAISE(ABORT)`). En Drift los triggers solo se pueden declarar en archivos `.drift`, no en tablas definidas en Dart. Un test que intente borrar o modificar un movimiento tiene que fallar.
+
+**D-04 · Totales y saldos se calculan, no se guardan.**
+
+**D-05 · `test/dinero/` es de Claude y de solo lectura para Grok.** Los agentes tienden a debilitar tests para que pasen. Cuando haya código: hook `PreToolUse` en Claude Code que bloquee ediciones a esa ruta. Revisión cruzada incluye la implementación.
+
+**D-06 · `FUNCIONES.json`**: lista de funciones con `passes: false`; solo se marcan como hechas, nunca se borran. Evita declarar "listo" antes de tiempo y querer hacer todo de una vez.
+
+**D-07 · Un dueño por archivo compartido** (tabla en `AGENTS.md`). Los worktrees solo posponen los conflictos. Grok entrega pantallas y datos en carpetas propias; se integra una rama por vez, con tests después.
+
+**D-08 · Un solo archivo de reglas, `AGENTS.md`.** Grok lo lee; Claude Code lee `CLAUDE.md`, que solo importa `@AGENTS.md`. Las reglas de dinero van en el archivo raíz: las reglas con `paths:` se pierden al compactar.
+
+**D-09 · Limpieza de datos con scripts deterministas**, no pasando filas por un modelo. Un reporte de dudosos para revisión manual. No se adoptan por ahora los MCP comunitarios para CSV (calidad NO VERIFICADA).
+
+**D-10 · Migraciones de Drift con `make-migrations` y tests generados**, obligatorios en cada cambio de esquema. Es lo que evita perder historial al actualizar la app.
+
+**D-11 · Herramientas oficiales de Flutter para agentes** (servidor MCP de Dart/Flutter, `flutter/agent-plugins`): se instalan cuando exista Flutter en el entorno de Claude. Hoy no hay Flutter ni Dart en la laptop ni verificado en la nube.
+
+**D-12 · Modelos en Grok.** Grok 4.7 (difícil/largo) y Composer 2.5 (mecánico), ambos del cupo semanal incluido. Nada de modelos de terceros dentro de Grok: se cobran aparte a precio de API desde crédito prepago, y no dan segunda opinión independiente. Fuente: docs de Grok Build, "Available models" y "Usage and limits".
+
+**D-13 · Seguir trabajando tras el límite de uso (lo realista).** Las tareas programadas en la nube **no** se reanudan solas: si el límite se agotó, la ejecución se rechaza hasta el reset. Lo que sí funciona: mirar la hora del reset en `/usage`, programar una tarea única unos minutos después con un prompt que se baste solo, y tener todo commiteado y pusheado. Claude no puede leer el medidor desde la nube. Cada sesión termina con commit + push + `STATE.md`.
+
+## Pendientes / no verificados
+- Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
+- La sesión de Grok corrió con un modelo de terceros dentro de Grok Build (no con un modelo Grok). Revisar `/usage` por posible gasto de crédito prepago.
+- Hooks de Grok Build: no investigados.
+- Idempotencia con UUID para la sincronización: recomendación propia, sin fuente.
