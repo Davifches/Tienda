@@ -33,4 +33,4 @@ Investigá en X (posts de gente que usa agentes de código a diario, de los equi
 Máximo 2 páginas, priorizado: lo que más impacto tiene primero. Sin relleno. Claude lee tu informe y decide qué adoptamos (queda en `DECISIONES.md`).
 
 ## Después
-Claude te va a pasar tareas concretas en `tareas/grok-*.md`. Empezá por la que diga `grok-01`.
+Claude te va a pasar tareas concretas en `tareas/grok-*.md`. Empezá por la que diga `grok-02` (la `grok-03` está pausada).

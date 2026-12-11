@@ -1,4 +1,4 @@
-# Tarea Grok 01 — Limpiar y unir los datos de la tienda
+# Tarea Grok 03 — Limpiar y unir los datos de la tienda (fase 2, PAUSADA hasta terminar la fase 1)
 
 Rama: `grok/ui-datos`. Antes de empezar: `git fetch origin claude/lucid-heisenberg-uhw3sx` y `git merge origin/claude/lucid-heisenberg-uhw3sx` para traer `AGENTS.md`. Leer `AGENTS.md` completo.
 Modelo sugerido: Grok 4.7, esfuerzo `high` (es trabajo de criterio). Los scripts mecánicos pueden hacerse con Composer 2.5.

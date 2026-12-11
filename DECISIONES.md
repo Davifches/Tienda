@@ -31,6 +31,9 @@ Motivo: la tienda usa un solo Android (Honor X7C) y a veces sin internet; las re
 
 **D-13 · Seguir trabajando tras el límite de uso (lo realista).** Las tareas programadas en la nube **no** se reanudan solas: si el límite se agotó, la ejecución se rechaza hasta el reset. Lo que sí funciona: mirar la hora del reset en `/usage`, programar una tarea única unos minutos después con un prompt que se baste solo, y tener todo commiteado y pusheado. Claude no puede leer el medidor desde la nube. Cada sesión termina con commit + push + `STATE.md`.
 
+## D-14 — Primero mejorar a los agentes, después la tienda (2026-12-11)
+El dueño reordenó: Fase 1 = mejorar a Claude y a Grok (herramientas, modelos combinados, memoria, comunicación); Fase 2 = preparar el proyecto; Fase 3 = construir. Ver `PLAN.md`. La limpieza de datos pasó a `tareas/grok-03-datos-tienda.md` (pausada).
+
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
 - La sesión de Grok corrió con un modelo de terceros dentro de Grok Build (no con un modelo Grok). Revisar `/usage` por posible gasto de crédito prepago.
