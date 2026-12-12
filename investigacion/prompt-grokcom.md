@@ -1,6 +1,6 @@
 # Mensaje para grok.com (un chat NUEVO por tema; pegar el bloque entero)
 
-Usa tus herramientas de X (y web solo para confirmar). Periodo: últimos 120 días. Idioma: español.
+Usa tus herramientas de X (y web solo para confirmar). Periodo: últimos 120 días. Idioma de las fuentes: CUALQUIERA (inglés, chino, japonés...); solo importa la calidad. Responde en español.
 Objetivo: encontrar el MAYOR número posible de candidatos (repos, skills, plugins, MCPs, prompts, configuraciones, flujos) para mejorar a Claude Code y a Grok Build, y como equipo, gastando pocos tokens.
 TEMA: [PEGAR UN TEMA DE LA LISTA]
 
