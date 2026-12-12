@@ -23,3 +23,8 @@ Claude revisa cada ficha (filas sin link, duplicados, prácticas propias disfraz
 | 1 Tokens/costo | pendiente (Grok debe re-enviar corregida) | borrador, mal | — |
 | 2 Memoria | `investigacion/x/tema-2.md` | recibida, sin verificar | — |
 | 3-6 | no recibidas | — | — |
+
+
+## Actualización 12 dic
+- Tema 3: recibido, guardado en `investigacion/x/tema-3.md`, NO VERIFICADO (muchas filas sin URL).
+- Temas 4–6 y tema 1 corregido: pedidos en `mensajes/005`; método de búsqueda en `mensajes/006`.
