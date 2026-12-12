@@ -28,3 +28,4 @@ Claude revisa cada ficha (filas sin link, duplicados, prácticas propias disfraz
 ## Actualización 12 dic
 - Tema 3: recibido, guardado en `investigacion/x/tema-3.md`, NO VERIFICADO (muchas filas sin URL).
 - Temas 4–6 y tema 1 corregido: pedidos en `mensajes/005`; método de búsqueda en `mensajes/006`.
+- Temas 4, 5, 6 recibidos y guardados (`investigacion/x/tema-4/5/6.md`), NO VERIFICADOS. Falta: tema 1 corregido.
