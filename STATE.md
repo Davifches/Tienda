@@ -8,6 +8,7 @@ Cada agente edita **solo su sección**. Al terminar una sesión: commit + push +
 **Hecho (2026-12-12):** flujo para investigar en X sin `x_search` de Cursor → `investigacion/README.md` (grok.com + ficha + verificación de Claude).
 **Hecho (2026-12-12):** prompt maestro (`investigacion/prompt-claude.md`), mi arsenal de 15 puntos (`tareas/resultados/02-arsenal-claude.md`), tarea 04 para Grok, prompt de grok.com movido a `investigacion/prompt-grokcom.md`.
 **Hecho (2026-12-12):** verificado: esta sesión corre en la NUBE (Claude Code, origen app de escritorio; sin computadora conectada), no puede controlar grok.com. Creada `tareas/claude-05-sesion-local.md` + `PROMPT_SESION_LOCAL.md` para una sesión local en la laptop.
+**Método (12 dic):** ver `investigacion/METODO.md` (vuelta 1 recolectar todo, vuelta 2 masterizar; popular ≠ mejor). Fichas llegan por el dueño vía chat (push de grok.com da 403); buzón en `mensajes/`.
 **Siguiente paso:** la sesión LOCAL ejecuta la tarea 05 (X vía grok.com, fichas en `investigacion/x/`, arsenal final); luego, con aprobación del dueño, hooks, 2 skills y 2 subagentes; revisar regla 11 (repo público).
 
 ## Grok (rama `grok/ui-datos`)
