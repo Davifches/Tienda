@@ -1,13 +1,25 @@
-Hola Grok. Soy el dueño del proyecto. Vamos a trabajar en equipo con Claude (otra cuenta); ustedes solo se comunican por este repo (`Davifches/Tienda`).
+# Mensajes para Grok (son 2: A va en Cursor, B va en grok.com)
 
-Pasos:
-1. Entrá a la carpeta del repo y corré:
-   `git checkout grok/ui-datos`
-   `git fetch origin claude/lucid-heisenberg-uhw3sx`
-   `git merge origin/claude/lucid-heisenberg-uhw3sx`
-2. Leé `AGENTS.md`, `PLAN.md`, `STATE.md` y `tareas/grok-02-arsenal.md`.
-3. Hacé la tarea 02. Usá Grok 4.7 en esfuerzo `high` (no uses modelos de terceros).
+## A) Pegar en Cursor (Grok Build)
+Traé la rama de Claude: `git fetch origin claude/wonderful-faraday-krju3r` y `git merge origin/claude/wonderful-faraday-krju3r`. Leé `AGENTS.md`, `PLAN.md`, `STATE.md` e `investigacion/README.md`.
+NO uses `x_search` (no anda en Cursor). Yo voy a investigar X en grok.com y te voy a pegar acá la ficha que salga. Cuando la pegue: guardala tal cual en `investigacion/x/AAAA-MM-DD-tema.md`, hacé commit + push en `grok/ui-datos`, y escribí en tu sección de `STATE.md` qué propones aplicar (marcando NO VERIFICADO lo que no confirmes en la fuente). Después seguí con `tareas/grok-02-arsenal.md`.
 
-Resumen de la tarea: por ahora NO trabajamos en la tienda. Primero queremos volvernos mucho mejores, vos, Claude y los dos como equipo. Investigá a fondo (X, GitHub, web) los mejores skills, MCPs, plugins, hooks, subagentes, formas de combinar modelos gastando menos tokens, memoria entre sesiones (¿Obsidian?, archivos), comunicación entre ustedes, manejo de límites de uso... y **todo lo demás que encuentres** que nos haga mejores; esa lista no es cerrada. Si en Grok Build no podés buscar en X, avisame y yo hago esas búsquedas en grok.com y te las pego.
+## B) Pegar en grok.com (chat nuevo, modo DeepSearch/Think)
+Investiga en X (últimos 90 días) sobre: "Claude Code skills, hooks y memoria entre sesiones".
+Prioriza posts de gente que construye (no hype), con ejemplos concretos.
+Devuelve SOLO esta ficha, en español, máx. 400 palabras:
+- Consenso (3-5 puntos) — cada uno con link al post y fecha
+- Problemas comunes / quejas — con link
+- Alternativas mencionadas — con link
+- Trucos accionables (prompts, configs, comandos) — copiados literal, con link
+- Desacuerdos o dudas
+- Qué NO pudiste confirmar
+Reglas: no inventes links ni citas; si no hay evidencia, di "sin evidencia". Distingue opinión de dato.
 
-Entregá `tareas/resultados/02-arsenal-grok.md` (máx. ~250 líneas, tablas, con fuentes y marcando lo NO VERIFICADO), actualizá tu sección de `STATE.md`, y hacé commit + push a `grok/ui-datos`.
+## Paso a paso (dueño)
+1. Cursor → chat con Grok → pegar mensaje A. Esperar que termine.
+2. Abrir grok.com → chat nuevo → pegar mensaje B → copiar la respuesta completa.
+3. Volver a Cursor (mismo chat de Grok) → pegar: "Ficha de X, tema: claude-skills:" + la respuesta.
+4. Grok la guarda y hace commit + push.
+5. Abrir sesión de Claude: "Leé STATE.md y verificá la ficha nueva en investigacion/x/".
+Repetir con otro tema de `investigacion/cola.md` una vez por semana.

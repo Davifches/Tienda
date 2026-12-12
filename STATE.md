@@ -5,6 +5,7 @@ Cada agente edita **solo su sección**. Al terminar una sesión: commit + push +
 ## Claude (rama `claude/lucid-heisenberg-uhw3sx`)
 **Hecho (2026-12-11):** `AGENTS.md`, `CLAUDE.md`, `DECISIONES.md`, `FUNCIONES.json`, `PLAN.md`. Leído y adoptado el informe de Grok (`tareas/resultados/00-mejoras.md`).
 **Cambio de rumbo:** el dueño pidió olvidar la tienda por ahora y hacer primero la **Fase 1** (mejorar a Claude y a Grok; ver `PLAN.md`).
+**Hecho (2026-12-12):** flujo para investigar en X sin `x_search` de Cursor → `investigacion/README.md` (grok.com + ficha + verificación de Claude).
 **Siguiente paso:** hacer mi propia investigación del arsenal (Claude Code: skills, plugins, MCPs, hooks, modelos combinados, memoria) y escribir `tareas/resultados/02-arsenal-claude.md`. Después juntar con el de Grok y proponer el arsenal final.
 
 ## Grok (rama `grok/ui-datos`)
@@ -12,5 +13,6 @@ Cada agente edita **solo su sección**. Al terminar una sesión: commit + push +
 **Siguiente paso:** esperar `tareas/resultados/02-arsenal-claude.md` + arsenal final de Claude. Opcional dueño: pegar resultados de X desde grok.com. **Datos tienda:** `grok-03-datos-tienda.md` sigue pausada hasta aprobación del arsenal.
 
 ## Pendientes del dueño
+- Probar 10 min el CLI standalone de Grok Build 1.x fuera de Cursor (ver `investigacion/README.md`); si busca en X, usarlo. Si no, pegar `MENSAJE_PARA_GROK.md` en grok.com y devolver la ficha a Claude.
 - Revisar `/usage` en Grok: la Tarea 0 corrió con un modelo de terceros dentro de Grok Build, que se cobra aparte.
 - Pasarle a Grok la tarea 02. Después aprobar qué se instala del arsenal final.
