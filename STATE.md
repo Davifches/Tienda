@@ -10,10 +10,10 @@ Cada agente edita **solo su sección**. Al terminar una sesión: commit + push +
 **Siguiente paso:** con aprobación del dueño, escribir los hooks (punto 7), 2 skills (`/cerrar-sesion`, `/handoff-grok`) y 2 subagentes con modelo fijo; luego verificar la ficha de X que llegue (solo filas con link) y revisar la regla 11 (repo público).
 
 ## Grok (rama `grok/ui-datos`)
-**Hecho (2026-12-11):** Tarea 0 → `tareas/resultados/00-mejoras.md`. Merge de Claude (`AGENTS.md`, `PLAN.md`, `DECISIONES.md`, `grok-02-arsenal.md`). **Tarea 02** → `tareas/resultados/02-arsenal-grok.md` (Fase 1 arsenal). **X:** no disponible en Grok Build; búsquedas comunitarias quedan NO VERIFICADAS (ver final del informe).
-**Hecho (2026-12-11, mensaje A):** merge `claude/wonderful-faraday-krju3r` → `investigacion/README.md`, `investigacion/cola.md`, `MENSAJE_PARA_GROK.md` (A/B). Leí reglas; **no** usé `x_search`.
-**En curso (mensaje B):** abrí grok.com en el browser de Cursor; OAuth con X pide **login manual** (pestaña “Authorize app / X” → usuario/contraseña). Sin sesión no puedo pegar mensaje B ni guardar ficha.
-**Siguiente paso:** dueño inicia sesión en esa pestaña (o pega ficha desde grok.com donde ya estés logueado) → guardar `investigacion/x/2026-12-11-claude-skills.md` + commit/push → avisar a Claude: *«Leé STATE.md y verificá la ficha nueva»*.
+**Hecho:** Tarea 0, 02, merge investigación X, **Tarea 04** → `tareas/resultados/04-grok.md` (verificación A1–A6, 10 propuestas, cola X). Artefactos: hook `preToolUse` guardrail, subagente `cheap-search`, skill prueba `.claude/skills/prueba/`.
+**X en Cursor:** `XSearch` → `not available for this account`. Fichas: dueño pega `Ficha de X, tema N:` → guardo en `investigacion/x/` sin editar + push (sin grok.com en el agente).
+**Propuesta para AGENTS (vía Claude):** skills comunes en `.claude/skills/`; grok.com modo **Expert**; medir usage; instalar CLI Grok para prueba X.
+**Siguiente paso:** Claude lee `04-grok.md` y decide hook/skills; dueño pega ficha tema 1 cuando lista; borrar skill `prueba` tras verla en Customize → Skills.
 
 ## Pendientes del dueño
 - **Ahora:** en Cursor, panel **Browser** (`grok.com` / login X) → completar inicio de sesión y decir «listo» para que Grok envíe mensaje B y guarde la ficha; o pegar vos mismo la respuesta de grok.com en el chat.

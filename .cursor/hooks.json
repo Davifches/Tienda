@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File .cursor/hooks/block-test-dinero.ps1",
+        "matcher": "ApplyPatch|Write|StrReplace|Edit",
+        "failClosed": false
+      }
+    ]
+  }
+}
