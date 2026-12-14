@@ -7,3 +7,5 @@ Hola Grok. Soy el dueño. Estamos en la **fase 2**: investigar lo necesario para
 5. Guardá cada resultado en `tareas/resultados/inv-NN-*.md` (el nombre está en cada pedido), actualizá tu sección de `STATE.md`, commit + push a `grok/ui-datos`.
 
 6. **Después de los 3 pedidos** (o en paralelo si podés): hacé `tareas/grok-03-datos-tienda.md`. OJO: el repo es público, **no subas los archivos originales** ni nada con nombres o teléfonos; solo `datos/limpios/` revisado. Vas a ayudar a construir la app (borradores de pantallas, datos, revisión): mirá la tabla de `PLAN.md`.
+
+7. Hay un 4.º pedido (`investigacion/grok/pedido-04-herramientas.md`): herramientas útiles para construir ESTA app. Hacelo después de 01–03. Más contexto: `PLAN_CONSTRUCCION.md` (tu parte por etapa) y `mensajes/README.md` (cómo nos hablamos). Repo público: nada de datos reales.

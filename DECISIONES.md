@@ -34,6 +34,15 @@ Motivo: la tienda usa un solo Android (Honor X7C) y a veces sin internet; las re
 ## D-14 — Primero mejorar a los agentes, después la tienda (2026-12-11)
 El dueño reordenó: Fase 1 = mejorar a Claude y a Grok (herramientas, modelos combinados, memoria, comunicación); Fase 2 = preparar el proyecto; Fase 3 = construir. Ver `PLAN.md`. La limpieza de datos pasó a `tareas/grok-03-datos-tienda.md` (pausada).
 
+## D-15 — Fase 2: Claude dirige, Grok también construye (2026-12-14)
+Claude (Sonnet 5.5) es director y constructor base; Grok investiga, revisa y construye partes propias en su rama. Plan en `PLAN_CONSTRUCCION.md`. Entorno del proyecto en `.claude/` (hook que protege `test/dinero/` y `drift_schemas/`, subagentes con modelo fijo, 2 skills). Nivel de evidencia: D (criterio propio) salvo el hook, probado.
+
+## D-16 — Primero app local, después envío semanal (2026-12-14)
+La app funciona 100 % local; el envío automático semanal a Firebase Spark es la etapa 7. Supabase gratis descartado: se pausa tras 1 semana sin actividad. Ver `investigacion/RESULTADO_PARCIAL.md`. Nivel A para los límites; la prueba en el Honor está pendiente.
+
+## D-17 — Repo público: solo código y documentos (2026-12-14)
+Datos reales nunca en git. Ver `PRIVACIDAD.md`. Pasar a privado al terminar la app.
+
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
 - La sesión de Grok corrió con un modelo de terceros dentro de Grok Build (no con un modelo Grok). Revisar `/usage` por posible gasto de crédito prepago.
