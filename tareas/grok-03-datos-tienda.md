@@ -1,4 +1,4 @@
-# Tarea Grok 03 — Limpiar y unir los datos de la tienda (fase 2, PAUSADA hasta terminar la fase 1)
+# Tarea Grok 03 — Limpiar y unir los datos de la tienda (se puede hacer en paralelo con la investigación; no depende de ella)
 
 Rama: `grok/ui-datos`. Antes de empezar: `git fetch origin claude/lucid-heisenberg-uhw3sx` y `git merge origin/claude/lucid-heisenberg-uhw3sx` para traer `AGENTS.md`. Leer `AGENTS.md` completo.
 Modelo sugerido: Grok 4.7, esfuerzo `high` (es trabajo de criterio). Los scripts mecánicos pueden hacerse con Composer 2.5.
@@ -8,7 +8,7 @@ Dejar listos, para que Claude los cargue en la app, los productos y precios inic
 
 ## Entradas (están en la laptop del dueño, no en el repo)
 Archivos que el dueño ya tiene: `catalogo_maestro.csv` (~279 productos `P-0001…`, casi todos "Pendiente de verificar"), `Auditoria_Precios_Tienda.xlsx` (340 productos `T-001…`), `historial_compras.csv` (536 líneas, con ruido de OCR), `indice_paginas.csv` (244 páginas, con fechas basura) y `Catalogo_Historico_Tienda.xlsx` (nadie lo abrió todavía).
-Si no encontrás alguno, anotalo en `STATE.md` y seguí con los demás. Copiá los originales a `datos/originales/` (el repo es privado). **Antes de commitear, revisá que no haya teléfonos, nombres de clientes ni otros datos personales; si los hay, no los subas y avisalo.**
+Si no encontrás alguno, anotalo en `STATE.md` y seguí con los demás. **El repo es PÚBLICO desde el 14 dic: NO subas los originales ni nada con nombres, teléfonos o precios de proveedores.** Dejalos fuera del repo (`datos/originales/` queda en `.gitignore`) y subí solo `datos/limpios/` ya revisado. **Antes de commitear, revisá que no haya teléfonos, nombres de clientes ni otros datos personales; si los hay, no los subas y avisalo.**
 
 ## Qué hacer
 1. Mirar cada archivo y escribir en `datos/README.md` qué columnas tiene y qué problemas se ven (fechas raras, duplicados, unidades, precios en blanco).

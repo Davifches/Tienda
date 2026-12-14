@@ -28,3 +28,10 @@ Claude (nube) **planifica, construye y comprueba**. Grok (laptop) **investiga, r
 | `STATE.md` | cada uno su sección | — | — |
 
 Grok no edita `test/dinero/`. Cualquier cambio se anota en `STATE.md` y decide Claude.
+
+## Grok como ayudante de construcción (desde ya)
+Además de investigar, Grok construye partes propias que no se tocan con las de Claude (funciones de `FUNCIONES.json` con `"apoya": "grok"`):
+1. **Ahora, en paralelo a la investigación:** limpieza de datos (`tareas/grok-03-datos-tienda.md`). Es independiente. Los originales NO se suben (repo público).
+2. **Cuando exista el esquema (F01):** borradores de pantallas en `lib/ui/borradores/` (entrada rápida con fotos, F16; catálogo, F02; pantallas grandes, F14) y manejo de fotos chicas (F17). Claude los integra.
+3. **Siempre:** revisa lo de Claude leyendo la implementación (no solo el diff) y prueba en el teléfono real con ayuda del dueño.
+Orden: esquema (Claude) → pantallas (Grok borrador, Claude integra) → pruebas de punta a punta (Claude).
