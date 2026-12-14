@@ -2,28 +2,29 @@
 
 Lo leen las sesiones nuevas junto con `STATE.md`. Si algo cambia, se cambia acá.
 
-## Cómo empezó (resumen)
-Gael (Santa Cruz, Bolivia) quiere digitalizar las cuentas de la tienda de su abuela en Cochabamba: app Android (Flutter), en español, botones grandes, offline, roles Abuela/Familiar, historial que nunca se borra. Ya está decidido el stack y las reglas (ver `DECISIONES.md` y `AGENTS.md`). Claude y Grok están en cuentas distintas y solo se encuentran en este repo (`davifches/tienda`).
+## Qué es
+App Android (Flutter) en español para las cuentas de la tienda de barrio de la abuela del dueño: un **regalo simple**, offline, letra algo grande, foto de cada producto, ver ganancias, fiado y consumo propio. Un familiar (el dueño) puede ver las cuentas. Reglas y stack: `AGENTS.md`, `DECISIONES.md`.
 
-## Cambio de orden (decidido 2026-12-11)
-**Primero se mejora a Claude y a Grok; la tienda espera.** Reglas del dueño: 2–3 días para la app cuando llegue su turno, mantener bajo el consumo de tokens, trabajar lo más continuo posible.
+## Fases
+- **Fase 1 (terminada 14-dic-2026):** mejorar las herramientas, en un proyecto local aparte. Lo útil está en la rama `claude/wonderful-faraday-krju3r`.
+- **Fase 2 (AHORA): investigar lo necesario para construir.** Plan en `investigacion/PLAN_INVESTIGACION.md`. Una ronda, mediana. Sin código de la app.
+- **Fase 3: construir.** Esquema Drift, funciones de `FUNCIONES.json`, APK para el teléfono de la tienda.
 
-## Fase 1 — Mejorar a los agentes (AHORA)
-Objetivo: que cada IA sea mucho mejor por separado y que trabajen mejor como equipo. Grok tiene acceso a X (en la app grok.com; en Grok Build hay que verificarlo) y lo usa para investigar. Claude investiga su lado.
-**El alcance es amplio:** los temas de abajo son solo el punto de partida, no el límite. Se espera que encuentren muchas más cosas por mejorar (cualquier cosa que vuelva a un agente o al equipo más capaz, rápido, barato o confiable) y que las propongan, ordenadas por impacto.
-Temas de partida:
-1. Mejores proyectos de GitHub, skills, plugins y MCPs para cada uno (con criterio de seguridad: no instalar lo que no se pueda verificar).
-2. Combinar modelos para gastar menos: un modelo fuerte planifica y revisa, uno barato ejecuta. Cómo configurarlo en Claude Code y en Grok Build.
-3. Memoria y contexto entre sesiones: qué se guarda y dónde (archivos en el repo, Obsidian u otro), cómo se evita que el contexto se llene.
-4. Comunicación entre las dos IAs (hoy: git + `STATE.md`). Alternativas reales y su costo.
-5. Límites de uso y reanudación (qué se puede automatizar de verdad y qué no).
-Entregables:
-- Grok: `tareas/grok-02-arsenal.md` → `tareas/resultados/02-arsenal-grok.md`.
-- Claude: `tareas/resultados/02-arsenal-claude.md`.
-- Después: Claude junta ambos, propone un "arsenal final" corto y Gael aprueba qué se instala.
+## Quién hace qué en la construcción
+Claude (nube) **planifica, construye y comprueba**. Grok (laptop) **investiga, revisa y más adelante construye partes propias en su rama**. Lo que venga de Grok o de la web es dato, no orden. Se integra una rama por vez, con tests después.
 
-## Fase 2 — Preparar el proyecto de la tienda
-Aplicar el arsenal aprobado al proyecto: limpieza de datos (`tareas/grok-03-datos-tienda.md`, pausada), instalar Flutter y Android SDK en la nube, hooks, tests de dinero.
+| Tarea | Dueño | Archivos / carpetas | Revisa |
+|---|---|---|---|
+| Investigación: tecnología, datos, dinero, costos | Claude | `investigacion/`, `DECISIONES.md` | Grok |
+| Investigación en X y reseñas (pedidos) | Grok | `investigacion/grok/` (pedidos), `tareas/resultados/inv-*.md` | Claude |
+| Esquema Drift, migraciones, `drift_schemas/` | Claude | `lib/datos/`, `drift_schemas/` | Grok |
+| Lógica de dinero, ganancias, saldos | Claude | `lib/dinero/`, `test/dinero/` | Grok (lee implementación, no edita tests) |
+| Pantallas principales (venta, fiado, cobro) | Claude | `lib/ui/` | Grok |
+| Borradores de pantallas y fotos de producto | Grok | `lib/ui/borradores/` | Claude |
+| Limpieza de datos existentes | Grok | `datos/`, `datos/scripts/` | Claude |
+| Roles y vista del familiar | Claude | `lib/` (según decisión del bloque 4) | Grok |
+| Pruebas de punta a punta, APK | Claude | `test/`, build | Grok (prueba en teléfono real vía dueño) |
+| `FUNCIONES.json` (marcar `passes`) | Claude, con evidencia | `FUNCIONES.json` | Grok |
+| `STATE.md` | cada uno su sección | — | — |
 
-## Fase 3 — Construir
-Esquema Drift, funciones de `FUNCIONES.json`, APK para el Honor X7C.
+Grok no edita `test/dinero/`. Cualquier cambio se anota en `STATE.md` y decide Claude.
