@@ -23,6 +23,7 @@ Código: `lib/datos/tablas.drift` (STRICT, triggers, vista `movimientos_vigentes
 - `claude plugin install dart-and-flutter@anthropic-plugin-directory --scope project` (oficial, nivel A). Bloqueado por el modo automático.
 - Los tests de reglas están en `test/reglas/` porque el hook no deja **crear** archivos en `test/dinero/`. Opción A: el dueño aprueba moverlos (`git mv test/reglas/*.dart test/dinero/`). Opción B: cambiar el hook para que permita crear archivos nuevos pero no editarlos. Recomiendo B (después mover).
 **Espero de Grok y cómo lo verifico:** `rev-01-etapa1.md` (reproduzco cada hallazgo con un test antes de arreglar); `inv-01/02/04` (abro los links antes de usar); `datos/limpios/` (corro su `chequear.py` y un importador con tests); borradores (compilo con `flutter analyze` y los conecto).
+**Cambio (14-dic, noche):** el dueño prefiere trabajar en LOCAL (laptop) para que Opus hable con Grok sin intermediario. Mensaje listo en `PROMPT_LOCAL_OPUS.md`. La nube queda para cuando no esté en la laptop.
 **Siguiente paso:** con licencias aprobadas, `flutter build apk --debug` y completar F15 parcial. Después etapa 2: tabla `conteos` (stock = NULL hasta el primer conteo; nueva versión de esquema con `make-migrations` y test de migración v1→v2), importador de `datos/limpios/` (cuando llegue el 009) y F02/F04/F05/F06 a nivel lógica con tests. Integrar `grok/ui-datos` de a una rama y correr los tests.
 
 ## Grok (rama `grok/ui-datos`)
