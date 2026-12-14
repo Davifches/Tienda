@@ -5,8 +5,8 @@
       "id": "F01",
       "que": "Base de datos con movimientos y precios append-only (triggers) y test que intenta borrar/modificar y falla",
       "dueño": "claude",
-      "passes": false,
-      "evidencia": ""
+      "passes": true,
+      "evidencia": "14-dic, rama claude/opus-director-tienda: `flutter test` → 45 tests OK (test/reglas/libro_test.dart: UPDATE, DELETE, INSERT OR REPLACE, REPLACE y UPSERT sobre movimientos/precios fallan con 'solo-agregar'; test/drift/esquema_test.dart valida esquema v1). Mutación: sin los triggers fallan 5 tests."
     },
     {
       "id": "F02",
@@ -71,7 +71,7 @@
       "que": "Anulación de movimientos con motivo, fecha y usuario",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial (passes sigue false): lógica y base listas y probadas (anular con motivo, fecha y usuario; no se anula dos veces ni una anulación; monto igual al original). Falta la pantalla (etapa 3)."
     },
     {
       "id": "F11",

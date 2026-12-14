@@ -25,7 +25,7 @@ Motivo: la tienda usa un solo Android (Honor X7C) y a veces sin internet; las re
 
 **D-10 · Migraciones de Drift con `make-migrations` y tests generados**, obligatorios en cada cambio de esquema. Es lo que evita perder historial al actualizar la app.
 
-**D-11 · Herramientas oficiales de Flutter para agentes** (servidor MCP de Dart/Flutter, `flutter/agent-plugins`): se instalan cuando exista Flutter en el entorno de Claude. Hoy no hay Flutter ni Dart en la laptop ni verificado en la nube.
+**D-11 · Herramientas oficiales de Flutter para agentes** (servidor MCP de Dart/Flutter, `flutter/agent-plugins`): se instalan cuando exista Flutter en el entorno de Claude. (14-dic: Flutter ya está en la nube; la instalación del plugin quedó pendiente de aprobación del dueño.)
 
 **D-12 · Modelos en Grok.** Grok 4.7 (difícil/largo) y Composer 2.5 (mecánico), ambos del cupo semanal incluido. Nada de modelos de terceros dentro de Grok: se cobran aparte a precio de API desde crédito prepago, y no dan segunda opinión independiente. Fuente: docs de Grok Build, "Available models" y "Usage and limits".
 
@@ -42,6 +42,17 @@ La app funciona 100 % local; el envío automático semanal a Firebase Spark es l
 
 ## D-17 — Repo público: solo código y documentos (2026-12-14)
 Datos reales nunca en git. Ver `PRIVACIDAD.md`. Pasar a privado al terminar la app.
+
+## D-18 a D-25 — Director técnico, etapas 0 y 1 (2026-12-14)
+Detalle y nivel de evidencia en `PLAN_DIRECTOR.md`.
+- **D-18** Dinero: máximo 2 decimales; con más, la app avisa en vez de redondear («1.234» puede ser mil). Afina D-02.
+- **D-19** Firma del APK: clave propia desde el primer APK que se instale en el Honor, guardada fuera del repo. Si cambia la clave, actualizar obliga a desinstalar y se pierden los datos.
+- **D-20** Respaldo local (exportar archivo) adelantado a la etapa 3.
+- **D-21** Riverpod sin generación de código.
+- **D-22** Productos: se editan nombre, foto, estado y favorito, pero no se borran. Cuentas: no se borran ni cambian de tipo. Movimientos y precios: solo agregar (triggers).
+- **D-23** Consumo propio a precio de venta (provisional; decide el dueño).
+- **D-24** Usuarios en la base: `abuela` e `importacion`. Solo ellos ponen precios (regla 3 impuesta en la base). El familiar no escribe.
+- **D-25** `INSERT OR REPLACE` bloqueado (trigger por id repetido + `PRAGMA recursive_triggers = ON`): era un hueco real del append-only, encontrado por el revisor y probado.
 
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.

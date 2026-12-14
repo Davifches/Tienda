@@ -31,7 +31,7 @@ Grok no toca `test/dinero/`. Si hace falta cambiar algo ahí, se anota en `STATE
 Los tests de dinero **no se editan para que pasen**: se arregla la implementación. El que revisa mira también la implementación, no solo el diff del test.
 
 ## Cómo trabajamos
-- Claude trabaja en `claude/lucid-heisenberg-uhw3sx`. Grok en `grok/ui-datos`. Nadie empuja a `main`.
+- Claude trabaja en `claude/opus-director-tienda` (desde el 14-dic; antes `claude/lucid-heisenberg-uhw3sx`). Grok en `grok/ui-datos`. Nadie empuja a `main`.
 - Para ver lo del otro: `git fetch origin <rama>` y `git merge <rama>` en la propia rama. Se integra de a una rama, y se corren los tests después.
 - **Cada sesión termina con commit + push + el "siguiente paso" en `STATE.md`.** Una sesión nueva no tiene memoria: solo tiene el repo.
 - **Siempre que Claude le deja trabajo a Grok, también deja un mensaje corto listo para copiar y pegar en `MENSAJE_PARA_GROK.md`** (se reescribe cada vez), además de las instrucciones al dueño. El dueño no tiene que redactar nada.
@@ -52,7 +52,11 @@ Ante la duda de si dos productos son el mismo: **no se fusionan**, se marcan "Pe
 - Ver gasto con `/usage`; ver contexto con `/context`.
 
 ## Comandos
-Se completan cuando exista el proyecto Flutter (hoy no hay código):
-- Tests: _pendiente_
-- Build APK: _pendiente_
-- Migraciones Drift: `dart run drift_dev make-migrations` y correr los tests de migración en cada cambio de esquema.
+En la nube, Flutter está en `/opt/flutter` (si no está, ver `STATE.md`): antes de todo, `export PATH=/opt/flutter/bin:$PATH`.
+- Dependencias: `flutter pub get`
+- Generar código de Drift (después de tocar `lib/datos/`): `dart run build_runner build`
+- Tests (todos): `flutter test` · solo reglas: `flutter test test/reglas test/drift`
+- Análisis: `flutter analyze` (tiene que decir «No issues found!»)
+- Build APK: `flutter build apk --debug` (necesita Android SDK en `/opt/android-sdk` con licencias aceptadas; ver `STATE.md`)
+- Migraciones Drift: subir `schemaVersion` en `lib/datos/base_datos.dart`, `dart run drift_dev make-migrations`, y correr los tests de `test/drift/` en cada cambio de esquema.
+- Prueba de mutación al cerrar una etapa de dinero/esquema: en una copia, quitar un trigger y comprobar que algún test falla.

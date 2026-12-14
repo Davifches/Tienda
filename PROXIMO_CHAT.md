@@ -1,3 +1,3 @@
 # Mensaje para abrir el próximo chat con Claude (copiar y pegar)
 
-Leé `STATE.md`, `PLAN.md` y `AGENTS.md` en el repo y seguí con tu "Siguiente paso". Estamos en la **Fase 1**: mejorar a Claude y a Grok (cada uno y como equipo), en amplio: no solo los temas listados, buscá todo lo que nos haga mejores. La tienda está en pausa hasta la Fase 2. Recordá: cada vez que le dejes trabajo a Grok, preparame un mensaje corto para pegarle (`MENSAJE_PARA_GROK.md`) además de mis instrucciones. Respondeme en español, corto, y no hagas docs gigantes.
+Leé `STATE.md` (sección Claude), `AGENTS.md` y `PLAN_DIRECTOR.md` en la rama `claude/opus-director-tienda` y seguí con el «Siguiente paso». Estamos en la **Fase 3 (construir)**: etapas 0 y 1 hechas. Respondeme en español, corto. Cada vez que le dejes trabajo a Grok, preparame `MENSAJE_PARA_GROK.md`.

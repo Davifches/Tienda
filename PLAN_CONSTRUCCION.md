@@ -1,9 +1,9 @@
 # Plan de construcción (14 dic 2026)
 
-Estado: **solo planificado. No hay código de la app.** Se empieza cuando el dueño apruebe la sección "Puerta 0".
+Estado (14 dic, noche): **Puerta 0 aprobada. Etapas 0 y 1 hechas** (falta el APK: licencias del Android SDK). Cambios del director en `PLAN_DIRECTOR.md` (★ en la tabla de etapas).
 
 ## Roles
-- **Claude (Sonnet 5.5) = director y constructor base:** planifica, construye, comprueba, decide con evidencia. Opus solo para esquema/dinero o una revisión final delicada, y lo decide el dueño (gasta más cupo).
+- **Claude = director y constructor base:** planifica, construye, comprueba, decide con evidencia. El esquema y el dinero ya los hizo Opus (14 dic); de acá en adelante alcanza Sonnet, salvo una revisión final delicada que decide el dueño.
 - **Grok (laptop) = investigador, revisor y constructor de partes propias** en `grok/ui-datos`. Único con búsqueda en X.
 - **Dueño:** aprueba puertas, pega mensajes cortos, prueba en el teléfono real.
 
@@ -20,10 +20,10 @@ Estado: **solo planificado. No hay código de la app.** Se empieza cuando el due
 Cada etapa termina con evidencia en `FUNCIONES.json` (`passes: true` solo con comando y resultado).
 | Etapa | Qué | Claude | Grok | Listo cuando |
 |---|---|---|---|---|
-| **0 · Preparar** | Flutter + Dart + Android SDK en la nube; plugin oficial; proyecto vacío que compila | instala y verifica | revisa la lista de herramientas | `flutter test` y `flutter build apk --debug` corren en la nube (hoy: **no hay Flutter**; solo Java) |
-| **1 · Base y dinero** | Esquema Drift, triggers append-only, dinero en centavos, tests, migraciones (F01, F10) | todo | revisa implementación | test que borra/modifica un movimiento **falla**; tests de migración pasan |
+| **0 · Preparar** ✅ (falta APK) | Flutter + Dart + Android SDK en la nube; plugin oficial; proyecto vacío que compila | instala y verifica | revisa la lista de herramientas | `flutter test` ✅; `flutter build apk --debug` ⏳ licencias del SDK |
+| **1 · Base y dinero** ✅ | Esquema Drift, triggers append-only, dinero en centavos, tests, migraciones (F01, F10) | todo | revisa implementación (`mensajes/007`) | 45 tests ✅; borrar/modificar/REPLACE **fallan** ✅; esquema v1 validado ✅ |
 | **2 · Catálogo** | Productos, 4 estados, importar datos limpios (F02–F06) | esquema e importador | limpia los datos (`grok-03`), borrador de lista | catálogo carga sin stock inventado |
-| **3 · Movimientos** | Ventas, fiado, **consumo propio**, compras, anulación, cierre (F07–F09, F11, F18) | todo | revisa | saldos calculados == a mano en un caso de prueba |
+| **3 · Movimientos** ★ | Pantalla «Vender» con fotos, caja de hoy, fiado, **consumo propio**, compras, anulación, cierre, **respaldo local** (F07–F11, F13, F18); **primer APK al Honor** | todo | borradores (`mensajes/010`), revisa | saldos == a mano; la abuela anota una venta real |
 | **4 · Ganancias** | Ganancia día/semana/mes (F19) | cálculo | borrador de la pantalla | coincide con cuenta a mano |
 | **5 · Pantallas para ella** | Letra algo grande, botones grandes, **foto por producto**, entrada rápida (F14, F16, F17) | integra y prueba | **borradores** en `lib/ui/borradores/` y fotos chicas | la abuela anota una venta en ≤3 toques (prueba real) |
 | **6 · Roles y respaldo** | Abuela/Familiar, respaldo local (F12, F13) | todo | revisa | restaurar un respaldo deja los mismos saldos |
