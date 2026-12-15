@@ -15,7 +15,7 @@ CREATE TABLE productos (
   favorito INTEGER NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1)),
   creado_en INTEGER NOT NULL
 ) STRICT;
--- No hay columna de stock: stock desconocido = NULL (regla 4). Se calculará desde conteos (etapa 2).
+-- No hay columna de stock: stock desconocido = NULL (regla 4). Se calcula desde conteos (D-26).
 
 CREATE TABLE cuentas (
   id TEXT NOT NULL PRIMARY KEY
@@ -113,6 +113,36 @@ BEGIN
   SELECT RAISE(ABORT, 'precios es solo-agregar: ese id ya existe');
 END;
 
+-- Conteos de stock (D-26): lo que la abuela contó con sus ojos. Solo-agregar, como los precios.
+CREATE TABLE conteos (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  producto_id TEXT NOT NULL REFERENCES productos (id),
+  cantidad INTEGER NOT NULL CHECK (cantidad >= 0),
+  fecha INTEGER NOT NULL,
+  usuario TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')),
+  nota TEXT,
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX conteos_por_producto ON conteos (producto_id, fecha);
+
+CREATE TRIGGER conteos_sin_update BEFORE UPDATE ON conteos
+BEGIN
+  SELECT RAISE(ABORT, 'conteos es solo-agregar: un conteo nuevo es una fila nueva');
+END;
+
+CREATE TRIGGER conteos_sin_delete BEFORE DELETE ON conteos
+BEGIN
+  SELECT RAISE(ABORT, 'conteos es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER conteos_sin_reemplazo BEFORE INSERT ON conteos
+WHEN EXISTS (SELECT 1 FROM conteos WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'conteos es solo-agregar: ese id ya existe');
+END;
+
 CREATE TRIGGER productos_sin_delete BEFORE DELETE ON productos
 BEGIN
   SELECT RAISE(ABORT, 'productos no se borran: se marcan inactivo o descontinuado');
@@ -170,3 +200,17 @@ cajaEntre: SELECT coalesce(sum(CASE
 
 -- Movimientos con fecha dudosa (regla 8): no entran en la caja hasta que alguien los revise.
 porRevisarFecha: SELECT count(*) AS n FROM movimientos WHERE fecha IS NULL OR revisar_fecha = 1;
+
+-- Stock estimado (D-26): último conteo + compras con cantidad - salidas, después del conteo.
+-- Sin conteo no hay fila: el llamador lo lee como NULL (desconocido), nunca 0 (regla 4).
+stockEstimado: WITH ult AS (
+    SELECT cantidad, fecha FROM conteos WHERE producto_id = :producto
+    ORDER BY fecha DESC, creado_en DESC LIMIT 1)
+  SELECT ult.cantidad + coalesce((
+    SELECT sum(CASE
+        WHEN v.tipo = 'compra' THEN v.cantidad
+        WHEN v.tipo IN ('venta', 'fiado', 'consumo_propio') THEN -v.cantidad
+        ELSE 0 END)
+    FROM movimientos_vigentes v
+    WHERE v.producto_id = :producto AND v.fecha > ult.fecha), 0) AS stock
+  FROM ult;

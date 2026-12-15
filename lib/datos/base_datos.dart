@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import 'base_datos.steps.dart';
+
 part 'base_datos.g.dart';
 
 /// Base local de la tienda (SQLite vía Drift). Tablas y triggers en `tablas.drift`.
@@ -13,11 +15,21 @@ class BaseDatos extends _$BaseDatos {
     : super(executor ?? driftDatabase(name: 'tienda'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: stepByStep(
+      // v1 -> v2 (D-26): tabla de conteos, con sus triggers de solo-agregar.
+      from1To2: (m, schema) async {
+        await m.create(schema.conteos);
+        await m.create(schema.conteosPorProducto);
+        await m.create(schema.conteosSinUpdate);
+        await m.create(schema.conteosSinDelete);
+        await m.create(schema.conteosSinReemplazo);
+      },
+    ),
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       // Sin esto, INSERT OR REPLACE borra filas sin disparar los triggers de DELETE.

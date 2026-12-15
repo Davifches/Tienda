@@ -2349,6 +2349,465 @@ class MovimientosCompanion extends UpdateCompanion<Movimiento> {
   }
 }
 
+class Conteos extends Table with TableInfo<Conteos, Conteo> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Conteos(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB \'*[^0-9a-f-]*\' AND substr(id, 9, 1) = \'-\' AND substr(id, 14, 1) = \'-\' AND substr(id, 19, 1) = \'-\' AND substr(id, 24, 1) = \'-\')',
+  );
+  static const VerificationMeta _productoIdMeta = const VerificationMeta(
+    'productoId',
+  );
+  late final GeneratedColumn<String> productoId = GeneratedColumn<String>(
+    'producto_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES productos(id)',
+  );
+  static const VerificationMeta _cantidadMeta = const VerificationMeta(
+    'cantidad',
+  );
+  late final GeneratedColumn<int> cantidad = GeneratedColumn<int>(
+    'cantidad',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (cantidad >= 0)',
+  );
+  static const VerificationMeta _fechaMeta = const VerificationMeta('fecha');
+  late final GeneratedColumn<int> fecha = GeneratedColumn<int>(
+    'fecha',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _usuarioMeta = const VerificationMeta(
+    'usuario',
+  );
+  late final GeneratedColumn<String> usuario = GeneratedColumn<String>(
+    'usuario',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL CHECK (usuario IN (\'abuela\', \'importacion\'))',
+  );
+  static const VerificationMeta _notaMeta = const VerificationMeta('nota');
+  late final GeneratedColumn<String> nota = GeneratedColumn<String>(
+    'nota',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _creadoEnMeta = const VerificationMeta(
+    'creadoEn',
+  );
+  late final GeneratedColumn<int> creadoEn = GeneratedColumn<int>(
+    'creado_en',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    productoId,
+    cantidad,
+    fecha,
+    usuario,
+    nota,
+    creadoEn,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'conteos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Conteo> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('producto_id')) {
+      context.handle(
+        _productoIdMeta,
+        productoId.isAcceptableOrUnknown(data['producto_id']!, _productoIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_productoIdMeta);
+    }
+    if (data.containsKey('cantidad')) {
+      context.handle(
+        _cantidadMeta,
+        cantidad.isAcceptableOrUnknown(data['cantidad']!, _cantidadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cantidadMeta);
+    }
+    if (data.containsKey('fecha')) {
+      context.handle(
+        _fechaMeta,
+        fecha.isAcceptableOrUnknown(data['fecha']!, _fechaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fechaMeta);
+    }
+    if (data.containsKey('usuario')) {
+      context.handle(
+        _usuarioMeta,
+        usuario.isAcceptableOrUnknown(data['usuario']!, _usuarioMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_usuarioMeta);
+    }
+    if (data.containsKey('nota')) {
+      context.handle(
+        _notaMeta,
+        nota.isAcceptableOrUnknown(data['nota']!, _notaMeta),
+      );
+    }
+    if (data.containsKey('creado_en')) {
+      context.handle(
+        _creadoEnMeta,
+        creadoEn.isAcceptableOrUnknown(data['creado_en']!, _creadoEnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_creadoEnMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Conteo map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Conteo(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      productoId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}producto_id'],
+      )!,
+      cantidad: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cantidad'],
+      )!,
+      fecha: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fecha'],
+      )!,
+      usuario: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}usuario'],
+      )!,
+      nota: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nota'],
+      ),
+      creadoEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}creado_en'],
+      )!,
+    );
+  }
+
+  @override
+  Conteos createAlias(String alias) {
+    return Conteos(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class Conteo extends DataClass implements Insertable<Conteo> {
+  final String id;
+  final String productoId;
+  final int cantidad;
+  final int fecha;
+  final String usuario;
+  final String? nota;
+  final int creadoEn;
+  const Conteo({
+    required this.id,
+    required this.productoId,
+    required this.cantidad,
+    required this.fecha,
+    required this.usuario,
+    this.nota,
+    required this.creadoEn,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['producto_id'] = Variable<String>(productoId);
+    map['cantidad'] = Variable<int>(cantidad);
+    map['fecha'] = Variable<int>(fecha);
+    map['usuario'] = Variable<String>(usuario);
+    if (!nullToAbsent || nota != null) {
+      map['nota'] = Variable<String>(nota);
+    }
+    map['creado_en'] = Variable<int>(creadoEn);
+    return map;
+  }
+
+  ConteosCompanion toCompanion(bool nullToAbsent) {
+    return ConteosCompanion(
+      id: Value(id),
+      productoId: Value(productoId),
+      cantidad: Value(cantidad),
+      fecha: Value(fecha),
+      usuario: Value(usuario),
+      nota: nota == null && nullToAbsent ? const Value.absent() : Value(nota),
+      creadoEn: Value(creadoEn),
+    );
+  }
+
+  factory Conteo.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Conteo(
+      id: serializer.fromJson<String>(json['id']),
+      productoId: serializer.fromJson<String>(json['producto_id']),
+      cantidad: serializer.fromJson<int>(json['cantidad']),
+      fecha: serializer.fromJson<int>(json['fecha']),
+      usuario: serializer.fromJson<String>(json['usuario']),
+      nota: serializer.fromJson<String?>(json['nota']),
+      creadoEn: serializer.fromJson<int>(json['creado_en']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'producto_id': serializer.toJson<String>(productoId),
+      'cantidad': serializer.toJson<int>(cantidad),
+      'fecha': serializer.toJson<int>(fecha),
+      'usuario': serializer.toJson<String>(usuario),
+      'nota': serializer.toJson<String?>(nota),
+      'creado_en': serializer.toJson<int>(creadoEn),
+    };
+  }
+
+  Conteo copyWith({
+    String? id,
+    String? productoId,
+    int? cantidad,
+    int? fecha,
+    String? usuario,
+    Value<String?> nota = const Value.absent(),
+    int? creadoEn,
+  }) => Conteo(
+    id: id ?? this.id,
+    productoId: productoId ?? this.productoId,
+    cantidad: cantidad ?? this.cantidad,
+    fecha: fecha ?? this.fecha,
+    usuario: usuario ?? this.usuario,
+    nota: nota.present ? nota.value : this.nota,
+    creadoEn: creadoEn ?? this.creadoEn,
+  );
+  Conteo copyWithCompanion(ConteosCompanion data) {
+    return Conteo(
+      id: data.id.present ? data.id.value : this.id,
+      productoId: data.productoId.present
+          ? data.productoId.value
+          : this.productoId,
+      cantidad: data.cantidad.present ? data.cantidad.value : this.cantidad,
+      fecha: data.fecha.present ? data.fecha.value : this.fecha,
+      usuario: data.usuario.present ? data.usuario.value : this.usuario,
+      nota: data.nota.present ? data.nota.value : this.nota,
+      creadoEn: data.creadoEn.present ? data.creadoEn.value : this.creadoEn,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Conteo(')
+          ..write('id: $id, ')
+          ..write('productoId: $productoId, ')
+          ..write('cantidad: $cantidad, ')
+          ..write('fecha: $fecha, ')
+          ..write('usuario: $usuario, ')
+          ..write('nota: $nota, ')
+          ..write('creadoEn: $creadoEn')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, productoId, cantidad, fecha, usuario, nota, creadoEn);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Conteo &&
+          other.id == this.id &&
+          other.productoId == this.productoId &&
+          other.cantidad == this.cantidad &&
+          other.fecha == this.fecha &&
+          other.usuario == this.usuario &&
+          other.nota == this.nota &&
+          other.creadoEn == this.creadoEn);
+}
+
+class ConteosCompanion extends UpdateCompanion<Conteo> {
+  final Value<String> id;
+  final Value<String> productoId;
+  final Value<int> cantidad;
+  final Value<int> fecha;
+  final Value<String> usuario;
+  final Value<String?> nota;
+  final Value<int> creadoEn;
+  final Value<int> rowid;
+  const ConteosCompanion({
+    this.id = const Value.absent(),
+    this.productoId = const Value.absent(),
+    this.cantidad = const Value.absent(),
+    this.fecha = const Value.absent(),
+    this.usuario = const Value.absent(),
+    this.nota = const Value.absent(),
+    this.creadoEn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ConteosCompanion.insert({
+    required String id,
+    required String productoId,
+    required int cantidad,
+    required int fecha,
+    required String usuario,
+    this.nota = const Value.absent(),
+    required int creadoEn,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       productoId = Value(productoId),
+       cantidad = Value(cantidad),
+       fecha = Value(fecha),
+       usuario = Value(usuario),
+       creadoEn = Value(creadoEn);
+  static Insertable<Conteo> custom({
+    Expression<String>? id,
+    Expression<String>? productoId,
+    Expression<int>? cantidad,
+    Expression<int>? fecha,
+    Expression<String>? usuario,
+    Expression<String>? nota,
+    Expression<int>? creadoEn,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (productoId != null) 'producto_id': productoId,
+      if (cantidad != null) 'cantidad': cantidad,
+      if (fecha != null) 'fecha': fecha,
+      if (usuario != null) 'usuario': usuario,
+      if (nota != null) 'nota': nota,
+      if (creadoEn != null) 'creado_en': creadoEn,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ConteosCompanion copyWith({
+    Value<String>? id,
+    Value<String>? productoId,
+    Value<int>? cantidad,
+    Value<int>? fecha,
+    Value<String>? usuario,
+    Value<String?>? nota,
+    Value<int>? creadoEn,
+    Value<int>? rowid,
+  }) {
+    return ConteosCompanion(
+      id: id ?? this.id,
+      productoId: productoId ?? this.productoId,
+      cantidad: cantidad ?? this.cantidad,
+      fecha: fecha ?? this.fecha,
+      usuario: usuario ?? this.usuario,
+      nota: nota ?? this.nota,
+      creadoEn: creadoEn ?? this.creadoEn,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (productoId.present) {
+      map['producto_id'] = Variable<String>(productoId.value);
+    }
+    if (cantidad.present) {
+      map['cantidad'] = Variable<int>(cantidad.value);
+    }
+    if (fecha.present) {
+      map['fecha'] = Variable<int>(fecha.value);
+    }
+    if (usuario.present) {
+      map['usuario'] = Variable<String>(usuario.value);
+    }
+    if (nota.present) {
+      map['nota'] = Variable<String>(nota.value);
+    }
+    if (creadoEn.present) {
+      map['creado_en'] = Variable<int>(creadoEn.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConteosCompanion(')
+          ..write('id: $id, ')
+          ..write('productoId: $productoId, ')
+          ..write('cantidad: $cantidad, ')
+          ..write('fecha: $fecha, ')
+          ..write('usuario: $usuario, ')
+          ..write('nota: $nota, ')
+          ..write('creadoEn: $creadoEn, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class MovimientosVigente extends DataClass {
   final String id;
   final String tipo;
@@ -2725,6 +3184,23 @@ abstract class _$BaseDatos extends GeneratedDatabase {
     'CREATE TRIGGER precios_sin_reemplazo BEFORE INSERT ON precios WHEN EXISTS (SELECT 1 FROM precios WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'precios es solo-agregar: ese id ya existe\'); END',
     'precios_sin_reemplazo',
   );
+  late final Conteos conteos = Conteos(this);
+  late final Index conteosPorProducto = Index(
+    'conteos_por_producto',
+    'CREATE INDEX conteos_por_producto ON conteos (producto_id, fecha)',
+  );
+  late final Trigger conteosSinUpdate = Trigger(
+    'CREATE TRIGGER conteos_sin_update BEFORE UPDATE ON conteos BEGIN SELECT RAISE (ABORT, \'conteos es solo-agregar: un conteo nuevo es una fila nueva\'); END',
+    'conteos_sin_update',
+  );
+  late final Trigger conteosSinDelete = Trigger(
+    'CREATE TRIGGER conteos_sin_delete BEFORE DELETE ON conteos BEGIN SELECT RAISE (ABORT, \'conteos es solo-agregar: no se borra historial\'); END',
+    'conteos_sin_delete',
+  );
+  late final Trigger conteosSinReemplazo = Trigger(
+    'CREATE TRIGGER conteos_sin_reemplazo BEFORE INSERT ON conteos WHEN EXISTS (SELECT 1 FROM conteos WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'conteos es solo-agregar: ese id ya existe\'); END',
+    'conteos_sin_reemplazo',
+  );
   late final Trigger productosSinDelete = Trigger(
     'CREATE TRIGGER productos_sin_delete BEFORE DELETE ON productos BEGIN SELECT RAISE (ABORT, \'productos no se borran: se marcan inactivo o descontinuado\'); END',
     'productos_sin_delete',
@@ -2780,6 +3256,14 @@ abstract class _$BaseDatos extends GeneratedDatabase {
     ).map((QueryRow row) => row.read<int>('n'));
   }
 
+  Selectable<int> stockEstimado(String? producto) {
+    return customSelect(
+      'WITH ult AS (SELECT cantidad, fecha FROM conteos WHERE producto_id = ?1 ORDER BY fecha DESC, creado_en DESC LIMIT 1) SELECT ult.cantidad + coalesce((SELECT sum(CASE WHEN v.tipo = \'compra\' THEN v.cantidad WHEN v.tipo IN (\'venta\', \'fiado\', \'consumo_propio\') THEN -v.cantidad ELSE 0 END) FROM movimientos_vigentes AS v WHERE v.producto_id = ?1 AND v.fecha > ult.fecha), 0) AS stock FROM ult',
+      variables: [Variable<String>(producto)],
+      readsFrom: {this.conteos, this.movimientos, this.productos, this.cuentas},
+    ).map((QueryRow row) => row.read<int>('stock'));
+  }
+
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2800,6 +3284,11 @@ abstract class _$BaseDatos extends GeneratedDatabase {
     preciosSinDelete,
     movimientosSinReemplazo,
     preciosSinReemplazo,
+    conteos,
+    conteosPorProducto,
+    conteosSinUpdate,
+    conteosSinDelete,
+    conteosSinReemplazo,
     productosSinDelete,
     cuentasSinCambiarTipo,
     cuentasSinDelete,
@@ -2846,6 +3335,27 @@ abstract class _$BaseDatos extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'precios',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conteos',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conteos',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conteos',
         limitUpdateKind: UpdateKind.insert,
       ),
       result: [],
@@ -2944,6 +3454,25 @@ final class $ProductosReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<Conteos, List<Conteo>> _conteosRefsTable(
+    _$BaseDatos db,
+  ) => MultiTypedResultKey.fromTable(
+    db.conteos,
+    aliasName: 'productos__id__conteos__producto_id',
+  );
+
+  $ConteosProcessedTableManager get conteosRefs {
+    final manager = $ConteosTableManager(
+      $_db,
+      $_db.conteos,
+    ).filter((f) => f.productoId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_conteosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $ProductosFilterComposer extends Composer<_$BaseDatos, Productos> {
@@ -3035,6 +3564,31 @@ class $ProductosFilterComposer extends Composer<_$BaseDatos, Productos> {
           }) => $MovimientosFilterComposer(
             $db: $db,
             $table: $db.movimientos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> conteosRefs(
+    Expression<bool> Function($ConteosFilterComposer f) f,
+  ) {
+    final $ConteosFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.conteos,
+      getReferencedColumn: (t) => t.productoId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $ConteosFilterComposer(
+            $db: $db,
+            $table: $db.conteos,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3177,6 +3731,31 @@ class $ProductosAnnotationComposer extends Composer<_$BaseDatos, Productos> {
     );
     return f(composer);
   }
+
+  Expression<T> conteosRefs<T extends Object>(
+    Expression<T> Function($ConteosAnnotationComposer a) f,
+  ) {
+    final $ConteosAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.conteos,
+      getReferencedColumn: (t) => t.productoId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $ConteosAnnotationComposer(
+            $db: $db,
+            $table: $db.conteos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $ProductosTableManager
@@ -3192,7 +3771,11 @@ class $ProductosTableManager
           $ProductosUpdateCompanionBuilder,
           (Producto, $ProductosReferences),
           Producto,
-          PrefetchHooks Function({bool preciosRefs, bool movimientosRefs})
+          PrefetchHooks Function({
+            bool preciosRefs,
+            bool movimientosRefs,
+            bool conteosRefs,
+          })
         > {
   $ProductosTableManager(_$BaseDatos db, Productos table)
     : super(
@@ -3258,12 +3841,17 @@ class $ProductosTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({preciosRefs = false, movimientosRefs = false}) {
+              ({
+                preciosRefs = false,
+                movimientosRefs = false,
+                conteosRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (preciosRefs) db.precios,
                     if (movimientosRefs) db.movimientos,
+                    if (conteosRefs) db.conteos,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -3303,6 +3891,22 @@ class $ProductosTableManager
                           referencedColumn: 'producto_id',
                           typedResults: items,
                         ),
+                      if (conteosRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Producto,
+                          Productos,
+                          Conteo,
+                          Conteos
+                        >(
+                          currentTable: table,
+                          referencedTable: $ProductosReferences
+                              ._conteosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $ProductosReferences(db, table, p0).conteosRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'producto_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -3323,7 +3927,11 @@ typedef $ProductosProcessedTableManager =
       $ProductosUpdateCompanionBuilder,
       (Producto, $ProductosReferences),
       Producto,
-      PrefetchHooks Function({bool preciosRefs, bool movimientosRefs})
+      PrefetchHooks Function({
+        bool preciosRefs,
+        bool movimientosRefs,
+        bool conteosRefs,
+      })
     >;
 typedef $CuentasCreateCompanionBuilder = CuentasCompanion Function({
   required String id,
@@ -4686,6 +5294,355 @@ typedef $MovimientosProcessedTableManager =
       Movimiento,
       PrefetchHooks Function({bool productoId, bool cuentaId, bool anulaId})
     >;
+typedef $ConteosCreateCompanionBuilder = ConteosCompanion Function({
+  required String id,
+  required String productoId,
+  required int cantidad,
+  required int fecha,
+  required String usuario,
+  Value<String?> nota,
+  required int creadoEn,
+  Value<int> rowid,
+});
+typedef $ConteosUpdateCompanionBuilder = ConteosCompanion Function({
+  Value<String> id,
+  Value<String> productoId,
+  Value<int> cantidad,
+  Value<int> fecha,
+  Value<String> usuario,
+  Value<String?> nota,
+  Value<int> creadoEn,
+  Value<int> rowid,
+});
+
+final class $ConteosReferences
+    extends BaseReferences<_$BaseDatos, Conteos, Conteo> {
+  $ConteosReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Productos _productoIdTable(_$BaseDatos db) =>
+      db.productos.createAlias('conteos__producto_id__productos__id');
+
+  $ProductosProcessedTableManager get productoId {
+    final $_column = $_itemColumn<String>('producto_id')!;
+
+    final manager = $ProductosTableManager(
+      $_db,
+      $_db.productos,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_productoIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $ConteosFilterComposer extends Composer<_$BaseDatos, Conteos> {
+  $ConteosFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cantidad => $composableBuilder(
+    column: $table.cantidad,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get usuario => $composableBuilder(
+    column: $table.usuario,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nota => $composableBuilder(
+    column: $table.nota,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get creadoEn => $composableBuilder(
+    column: $table.creadoEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $ProductosFilterComposer get productoId {
+    final $ProductosFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productoId,
+      referencedTable: $db.productos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $ProductosFilterComposer(
+            $db: $db,
+            $table: $db.productos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $ConteosOrderingComposer extends Composer<_$BaseDatos, Conteos> {
+  $ConteosOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cantidad => $composableBuilder(
+    column: $table.cantidad,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get usuario => $composableBuilder(
+    column: $table.usuario,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nota => $composableBuilder(
+    column: $table.nota,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get creadoEn => $composableBuilder(
+    column: $table.creadoEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $ProductosOrderingComposer get productoId {
+    final $ProductosOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productoId,
+      referencedTable: $db.productos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $ProductosOrderingComposer(
+            $db: $db,
+            $table: $db.productos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $ConteosAnnotationComposer extends Composer<_$BaseDatos, Conteos> {
+  $ConteosAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get cantidad =>
+      $composableBuilder(column: $table.cantidad, builder: (column) => column);
+
+  GeneratedColumn<int> get fecha =>
+      $composableBuilder(column: $table.fecha, builder: (column) => column);
+
+  GeneratedColumn<String> get usuario =>
+      $composableBuilder(column: $table.usuario, builder: (column) => column);
+
+  GeneratedColumn<String> get nota =>
+      $composableBuilder(column: $table.nota, builder: (column) => column);
+
+  GeneratedColumn<int> get creadoEn =>
+      $composableBuilder(column: $table.creadoEn, builder: (column) => column);
+
+  $ProductosAnnotationComposer get productoId {
+    final $ProductosAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productoId,
+      referencedTable: $db.productos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $ProductosAnnotationComposer(
+            $db: $db,
+            $table: $db.productos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $ConteosTableManager
+    extends
+        RootTableManager<
+          _$BaseDatos,
+          Conteos,
+          Conteo,
+          $ConteosFilterComposer,
+          $ConteosOrderingComposer,
+          $ConteosAnnotationComposer,
+          $ConteosCreateCompanionBuilder,
+          $ConteosUpdateCompanionBuilder,
+          (Conteo, $ConteosReferences),
+          Conteo,
+          PrefetchHooks Function({bool productoId})
+        > {
+  $ConteosTableManager(_$BaseDatos db, Conteos table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $ConteosFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $ConteosOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $ConteosAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> productoId = const Value.absent(),
+                Value<int> cantidad = const Value.absent(),
+                Value<int> fecha = const Value.absent(),
+                Value<String> usuario = const Value.absent(),
+                Value<String?> nota = const Value.absent(),
+                Value<int> creadoEn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ConteosCompanion(
+                id: id,
+                productoId: productoId,
+                cantidad: cantidad,
+                fecha: fecha,
+                usuario: usuario,
+                nota: nota,
+                creadoEn: creadoEn,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String productoId,
+                required int cantidad,
+                required int fecha,
+                required String usuario,
+                Value<String?> nota = const Value.absent(),
+                required int creadoEn,
+                Value<int> rowid = const Value.absent(),
+              }) => ConteosCompanion.insert(
+                id: id,
+                productoId: productoId,
+                cantidad: cantidad,
+                fecha: fecha,
+                usuario: usuario,
+                nota: nota,
+                creadoEn: creadoEn,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<Conteos, Conteo>(table),
+                  $ConteosReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({productoId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (productoId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.productoId,
+                        referencedTable: $ConteosReferences._productoIdTable(
+                          db,
+                        ),
+                        referencedColumn: $ConteosReferences
+                            ._productoIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $ConteosProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseDatos,
+      Conteos,
+      Conteo,
+      $ConteosFilterComposer,
+      $ConteosOrderingComposer,
+      $ConteosAnnotationComposer,
+      $ConteosCreateCompanionBuilder,
+      $ConteosUpdateCompanionBuilder,
+      (Conteo, $ConteosReferences),
+      Conteo,
+      PrefetchHooks Function({bool productoId})
+    >;
 
 class $BaseDatosManager {
   final _$BaseDatos _db;
@@ -4696,4 +5653,5 @@ class $BaseDatosManager {
   $PreciosTableManager get precios => $PreciosTableManager(_db, _db.precios);
   $MovimientosTableManager get movimientos =>
       $MovimientosTableManager(_db, _db.movimientos);
+  $ConteosTableManager get conteos => $ConteosTableManager(_db, _db.conteos);
 }
