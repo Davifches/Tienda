@@ -106,6 +106,13 @@ class CuentaVista {
   final bool propia;
 }
 
+/// Una cuenta con lo que debe hoy (calculado de los movimientos, nunca guardado).
+class SaldoCuenta {
+  SaldoCuenta(this.cuenta, this.saldoCentavos);
+  final CuentaVista cuenta;
+  final int saldoCentavos;
+}
+
 /// Tipos de venta de un producto: contado, fiado a un cliente o consumo de la abuela.
 enum TipoSalida { venta, fiado, consumoPropio }
 
@@ -527,6 +534,70 @@ class Libro {
           ),
         )
         .toList();
+  }
+
+  /// Clientes con su saldo, del que más debe al que menos (empate: por nombre).
+  Future<List<SaldoCuenta>> saldosClientes() async {
+    final clientes = await cuentasClientes();
+    final lista = <SaldoCuenta>[
+      for (final c in clientes) SaldoCuenta(c, await saldoCuenta(c.id)),
+    ];
+    // sort de Dart no es estable: el desempate por nombre ya viene en `clientes`,
+    // así que se compara también la posición original.
+    final orden = {for (var i = 0; i < clientes.length; i++) clientes[i].id: i};
+    lista.sort((a, b) {
+      final c = b.saldoCentavos.compareTo(a.saldoCentavos);
+      return c != 0 ? c : orden[a.cuenta.id]!.compareTo(orden[b.cuenta.id]!);
+    });
+    return lista;
+  }
+
+  /// Movimientos de una cuenta (sin las filas de anulación), del más nuevo al más viejo.
+  Future<List<MovimientoVista>> movimientosDeCuenta(String cuentaId) async {
+    final filas = await db
+        .customSelect(
+          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.nota, '
+          'p.nombre AS producto, c.nombre AS cuenta, '
+          'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado '
+          'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
+          'LEFT JOIN cuentas c ON c.id = m.cuenta_id '
+          "WHERE m.tipo <> 'anulacion' AND m.cuenta_id = ? "
+          'ORDER BY m.fecha DESC, m.creado_en DESC, m.rowid DESC',
+          variables: [Variable.withString(cuentaId)],
+          readsFrom: {db.movimientos, db.productos, db.cuentas},
+        )
+        .get();
+    return filas
+        .map(
+          (r) => MovimientoVista(
+            id: r.read<String>('id'),
+            tipo: r.read<String>('tipo'),
+            fecha: r.read<int?>('fecha'),
+            montoCentavos: r.read<int>('monto_centavos'),
+            anulado: r.read<int>('anulado') == 1,
+            producto: r.read<String?>('producto'),
+            cuenta: r.read<String?>('cuenta'),
+            cantidad: r.read<int?>('cantidad'),
+            nota: r.read<String?>('nota'),
+          ),
+        )
+        .toList();
+  }
+
+  /// Lo que la abuela sacó para la casa, o NULL si todavía no sacó nada (no crea la cuenta).
+  Future<SaldoCuenta?> saldoPropio() async {
+    final r = await db
+        .customSelect(
+          "SELECT id, nombre FROM cuentas WHERE tipo = 'propia'",
+          readsFrom: {db.cuentas},
+        )
+        .getSingleOrNull();
+    if (r == null) return null;
+    final id = r.read<String>('id');
+    return SaldoCuenta(
+      CuentaVista(id, r.read<String>('nombre'), true),
+      await saldoCuenta(id),
+    );
   }
 
   /// La cuenta de consumo propio de la abuela; la crea la primera vez.

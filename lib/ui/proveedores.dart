@@ -48,9 +48,21 @@ final movimientosHoyProvider = FutureProvider<List<MovimientoVista>>((ref) {
   return ref.watch(libroProvider).movimientosEntre(desde, hasta);
 });
 
+/// Clientes con su saldo, del que más debe al que menos.
+final saldosClientesProvider = FutureProvider<List<SaldoCuenta>>(
+  (ref) => ref.watch(libroProvider).saldosClientes(),
+);
+
+/// Lo que la abuela sacó para la casa (NULL si todavía nada).
+final saldoPropioProvider = FutureProvider<SaldoCuenta?>(
+  (ref) => ref.watch(libroProvider).saldoPropio(),
+);
+
 /// Después de anotar algo, se vuelven a leer las pantallas.
 void refrescarTodo(WidgetRef ref) {
   ref.invalidate(productosVentaProvider);
   ref.invalidate(resumenHoyProvider);
   ref.invalidate(movimientosHoyProvider);
+  ref.invalidate(saldosClientesProvider);
+  ref.invalidate(saldoPropioProvider);
 }
