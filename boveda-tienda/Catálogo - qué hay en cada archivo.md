@@ -2,7 +2,7 @@
 
 > **Operaciones, 15-dic:** los originales ya están en la laptop (ver [[Datos y catálogo]]). Se contaron las filas y coinciden con esta tabla.
 
-Descripción de los 5 archivos que el dueño adjuntó en el chat origen. **Solo estructura y conteos: ningún dato real.** Los originales no están en el repo (es público).
+Descripción de los 5 archivos que el dueño adjuntó en el chat origen. **Solo estructura y conteos: ningún dato real.** Los originales están en el repo privado `Tiendiita`.
 
 | Archivo | Qué es | Tamaño |
 |---|---|---|

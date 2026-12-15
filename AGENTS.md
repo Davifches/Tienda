@@ -17,22 +17,35 @@ Roles de la app: **Abuela** (todo) y **Familiar** (solo lectura). Hay respaldos.
 8. **Fechas ambiguas (OCR) no se adivinan:** se dejan `NULL` y se marcan para revisión manual.
 9. **Cada movimiento lleva un UUID generado en el teléfono** (evita duplicados al sincronizar después).
 10. **Lo que no está verificado se escribe "NO VERIFICADO"**, con la fuente si la hay. No se inventan datos.
-11. **Sin secretos ni datos personales en el repo** (claves, teléfonos, correos, nombres de clientes).
+11. **Sin secretos ni datos personales en este repo** (claves, teléfonos, correos, nombres de clientes). Los datos reales van en el repo privado `Davifches/Tiendiita`; las claves, en ninguno.
+
+## Dos repos (D-31): no hace falta volver a avisarlo
+- **`Tienda` es público a propósito.** El dueño ya lo sabe y lo decidió. No frenar, no advertirle de nuevo ni proponerle hacerlo privado. Acá van código y notas.
+- **`Tiendiita` es privado.** Ahí van los datos reales: `originales/` (no se modifican) y `limpios/`. En la laptop: `Documents/Tiendiita`.
+- Avisarle solo si aparece un dato real o una clave **ya subidos** a `Tienda`, o si una tarea obliga a publicarlos.
 
 ## Quién es dueño de qué
 | Cosa | Dueño |
 |---|---|
 | Esquema Drift, `drift_schemas/`, `pubspec.yaml`/`pubspec.lock`, lógica de dinero, `test/dinero/` | **Claude** |
 | `AGENTS.md`, `DECISIONES.md`, `FUNCIONES.json` | **Claude** (Grok propone en `STATE.md`) |
-| `datos/` (limpieza y scripts), `lib/ui/borradores/`, `tareas/resultados/` | **Grok** |
+| `datos/` (limpieza y scripts), `lib/ui/borradores/`, `tareas/resultados/`, y las pantallas que se le encarguen | **Grok** |
 | `STATE.md` | Cada uno escribe **solo su sección** (para no pisarse) |
 
 Grok no toca `test/dinero/`. Si hace falta cambiar algo ahí, se anota en `STATE.md` con el motivo y lo decide Claude.
 Los tests de dinero **no se editan para que pasen**: se arregla la implementación. El que revisa mira también la implementación, no solo el diff del test.
 
+## Grok es parte del equipo, no solo el que investiga (D-31)
+- **Construye, limpia datos, investiga y revisa.** Al repartir trabajo, preguntarse primero qué puede hacer Grok en paralelo.
+- **Puede haber varios Grok a la vez:** uno por tarea, hasta 3, cada uno con su carpeta y su rama `grok/<tarea>` (opción `--worktree` del CLI). Grok también puede abrir sus propios subagentes, siempre con modelos de Grok. El cupo semanal es compartido: mirar `/usage` antes de abrir varios. Varios a la vez todavía está SIN PROBAR: empezar con 2.
+- **Dos agentes nunca tocan los mismos archivos.** Grok puede hacer pantallas completas y scripts; el esquema, la lógica de dinero y `test/dinero/` siguen siendo de Claude.
+- **Solo Operaciones (laptop) lanza a Grok y une su trabajo**, después de leerlo y correr las pruebas. La nube lo pide por el buzón.
+- **Grok corre en la laptop sobre carpetas locales:** no necesita entrar a GitHub, ni que `Tiendiita` sea público. Si una tarea usa datos reales, Operaciones le prepara con un script una copia **sin el nombre ni el teléfono** que traen los originales.
+- Sin agentes de Grok en la nube: su costo está NO VERIFICADO.
+
 ## Cómo trabajamos
-- **Departamentos (desde el 15-dic, lo pidió el dueño):** el chat de la **nube es Dirección** (decide, ordena, revisa; no escribe código) y el de la **laptop es Operaciones** (ejecuta, habla con Grok, único que escribe código). Se hablan por `boveda-tienda/Buzon/`. Todo se ordena desde `boveda-tienda/Inicio.md`.
-- Claude trabaja en `claude/laughing-heisenberg-iuzjrk` (desde el 14-dic noche; antes `claude/opus-director-tienda` y `claude/lucid-heisenberg-uhw3sx`). Grok en `grok/ui-datos`. Nadie empuja a `main`.
+- **Departamentos (desde el 15-dic, lo pidió el dueño):** el chat de la **nube es Dirección** (decide, ordena, revisa; no escribe código) y el de la **laptop es Operaciones** (ejecuta, lanza a los Grok, y es el único que une código). Se hablan por `boveda-tienda/Buzon/`. Todo se ordena desde `boveda-tienda/Inicio.md`.
+- Claude trabaja en `claude/laughing-heisenberg-iuzjrk` (desde el 14-dic noche; antes `claude/opus-director-tienda` y `claude/lucid-heisenberg-uhw3sx`). Grok en `grok/ui-datos` o `grok/<tarea>`. Nadie empuja a `main`.
 - Para ver lo del otro: `git fetch origin <rama>` y `git merge <rama>` en la propia rama. Se integra de a una rama, y se corren los tests después.
 - **Cada sesión termina con commit + push + el "siguiente paso" en `STATE.md`.** Una sesión nueva no tiene memoria: solo tiene el repo.
 - **Siempre que Claude le deja trabajo a Grok, también deja un mensaje corto listo para copiar y pegar en `MENSAJE_PARA_GROK.md`** (se reescribe cada vez), además de las instrucciones al dueño. El dueño no tiene que redactar nada.

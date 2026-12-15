@@ -64,7 +64,7 @@ Detalle completo en `DECISIONES.md` (rama `claude/lucid-heisenberg-uhw3sx`).
 - Datos que faltan: modelo de Android de la abuela, clientes que fían y deudas, deudas con proveedores, pagos por QR, gastos fijos, quién de la familia ve datos, transcripción literal del audio 2, confirmar con la abuela los 14 productos de "Prioridad 1".
 - Reportes y SIN/SIAT: sin investigar en este chat.
 - Consumo propio a precio de venta o de compra, y firma definitiva del APK (anotados en `Pendientes.md`).
-- Si el repo `Tienda` seguirá público. Hoy lo está porque Grok no podía usarlo privado **(según el dueño; no lo comprobé)**.
+- ~~Si el repo `Tienda` seguirá público.~~ **Decidido el 15-dic (D-31): sigue público y los datos reales van en `Tiendiita`, privado.** Hoy lo está porque Grok no podía usarlo privado **(según el dueño; no lo comprobé)**.
 
 ## 7. Dónde está cada cosa (verificado el 15-dic)
 - El repo `Davifches/Tienda` es **público** (consultado con la API de GitHub).

@@ -2,6 +2,8 @@
 
 **Modelo:** Grok 4.7 `high` para el criterio (fusionar o no, fechas dudosas); **Composer 2.5** para escribir y correr los scripts. Nada de modelos de terceros.
 
+> **Cambio del 15-dic (D-31), manda sobre lo de abajo:** en `Tienda` se suben **solo los scripts**. Las salidas (`datos/limpios/`, git la ignora) las guarda Operaciones en el repo privado `Tiendiita`, carpeta `limpios/`. El informe lleva conteos, no productos ni precios. Grok trabaja sobre la copia sin nombre ni teléfono que le prepara Operaciones.
+
 ## Objetivo único
 Hacer `tareas/grok-03-datos-tienda.md`, pero con las salidas en el **formato exacto** de abajo, para que Claude las importe en la etapa 2 sin traducir nada.
 **Repo público:** los originales NO se suben (`datos/originales/` está en `.gitignore`). Nada de nombres de clientes, teléfonos ni precios de proveedores identificables. Ante la duda, no lo subas y avisá.

@@ -1,5 +1,7 @@
 # Privacidad del repo (público)
 
+> **Resuelto el 15-dic (D-31):** los datos reales van al repo privado `Tiendiita` y este sigue público a propósito. No hace falta volver a avisarle al dueño. Las reglas de abajo valen para `Tienda`; «Cómo cerrar el tema» quedó superado.
+
 ## Qué riesgo hay (sin dramatizar)
 1. **Lo borrado sigue en el historial de git.** Si un día se sube por error un cuaderno, una foto o una lista de clientes, borrarlo después no lo quita: cualquiera puede verlo en commits viejos. Para sacarlo hay que reescribir el historial o borrar el repo.
 2. **Los datos reales son de otras personas.** Una lista de fiado = nombres de vecinos y cuánto deben. Es información de terceros que no dieron permiso. Y precios de proveedores le sirven a la competencia.
@@ -8,7 +10,7 @@
 
 ## Reglas
 - Prohibido en el repo: datos de clientes, teléfonos, fotos de cuadernos, precios reales de proveedores, claves, `google-services.json` con datos reales.
-- `datos/originales/` está en `.gitignore`; el repo solo recibe `datos/limpios/` ya revisado y anonimizado (clientes = «Cliente 1», «Cliente 2»).
+- `datos/originales/` está en `.gitignore`; `datos/limpios/` también (desde D-31): los dos van a `Tiendiita`.
 - Las cuentas reales viven solo en el teléfono y en Firebase (con reglas), nunca en git.
 - Antes de cada push: `cerrar-sesion` revisa esto.
 

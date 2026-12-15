@@ -9,7 +9,7 @@
 - Se prueba **primero en el celular del dueño** (Honor X7C, mismo modelo que el de ella) y recién después en el de ella.
 
 ## Lo que falta o no está comprobado
-- **Catálogo real: los 8 archivos originales ya están en la laptop** (`datos/originales/`, git la ignora; el repo es público). Falta limpiarlos e importarlos a la app. Guía: `boveda-tienda/Catálogo - qué hay en cada archivo.md`.
+- **Catálogo real: los 8 archivos originales ya están en la laptop** (`datos/originales/`) y en el repo privado `Tiendiita`. Falta limpiarlos e importarlos a la app. Guía: `boveda-tienda/Catálogo - qué hay en cada archivo.md`.
 - **Informe de precios reales de venta: no se hizo.** El pedido recién quedó escrito (`investigacion/grok/pedido-09-precios-referencia.md`) y necesita la lista de productos.
 - **Importar catálogo:** el código existe y está probado con datos inventados, pero la app no tiene botón para usarlo.
 - **Fotos:** la base guarda la ruta y «Vender» la muestra, pero no hay forma de sacar ni elegir una foto.
@@ -18,7 +18,7 @@
 ## Orden recomendado
 1. Lo que el dueño encuentre al probar la beta.
 2. **Fotos** (F17): cámara y galería, guardadas chicas. Grok recomienda `image_picker` (oficial de flutter.dev, achica la foto solo): ver `inv-08-herramientas-ui.md` en `grok/ui-datos` y abrir el link antes de instalar. Decidir si el respaldo incluye las fotos: hoy copia solo la base.
-3. **Catálogo real:** pedir los archivos, limpiarlos (`mensajes/009`) y poner el botón de importar. Decidir cómo llega el CSV al teléfono sin pasar por el repo.
+3. **Catálogo real:** pedir los archivos, limpiarlos (`mensajes/009`) y poner el botón de importar. Decidir cómo llega el CSV al teléfono sin pasar por `Tienda`.
 4. **Precio de referencia:** con la lista en mano, lanzar el pedido 09 a Grok: precio, fecha, lugar y link por producto; «no pude confirmar» si no hay fuente. Guardarlo aparte del precio de venta y mostrarlo como guía. Los precios de barrio casi no están en internet: el historial de compras y la abuela valen más.
 5. **Firma definitiva (D-19)** antes de que haya datos reales en un teléfono. Explicarle al dueño y esperar su sí.
 6. Compras, cierre del día y ganancias. D-23 (consumo propio a costo o a venta) se decide antes de las ganancias.

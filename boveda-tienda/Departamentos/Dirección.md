@@ -1,7 +1,7 @@
 # Dirección (chat de la nube)
 
 **Hace:** entiende lo que pide el dueño, decide el orden, escribe las órdenes, revisa lo que vuelve.
-**No hace:** no escribe código de la app, no arma el APK, no habla con Grok (no puede: Grok vive en la laptop).
+**No hace:** no escribe código de la app, no arma el APK, no habla con Grok directamente (Grok vive en la laptop). Pero **cuenta con Grok**: en cada orden dice qué parte conviene darle.
 
 **Escribe en:** [[De Dirección a Operaciones]], [[Lo que quiere el dueño]], [[Pendientes]] y `DECISIONES.md`.
 

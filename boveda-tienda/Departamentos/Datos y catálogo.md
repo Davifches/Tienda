@@ -10,7 +10,9 @@
 - `datos/originales/`: la copia que usan los scripts. No modificarla.
 - `boveda-tienda/Originales (privado)/`: copia igual, para verla en Obsidian.
 
-Git ignora las dos. **Nunca al repo `Tienda`: es público**, y los originales traen el nombre de una persona y un teléfono. La nube no los ve.
+- Repo privado `Davifches/Tiendiita`: `originales/` y, cuando exista, `limpios/`. La nube los ve si el dueño agrega ese repo al chat.
+
+Nada de esto se sube a `Tienda`. Los originales traen el nombre de una persona y un teléfono: se quitan con un script antes de pasarle datos a Grok.
 
 ## Después
 Limpiar (`mensajes/009`) → botón de importar → precios de referencia (pedido 09) → la abuela corrige y completa con el uso.
