@@ -34,6 +34,8 @@ Código: `lib/datos/tablas.drift` (STRICT, triggers, vista `movimientos_vigentes
 **X en Cursor:** `XSearch` → `not available for this account`. Fichas: dueño pega `Ficha de X, tema N:` → guardo en `investigacion/x/` sin editar + push (sin grok.com en el agente).
 **Propuesta para AGENTS (vía Claude):** skills comunes en `.claude/skills/`; grok.com modo **Expert**; medir usage; instalar CLI Grok para prueba X.
 **Siguiente paso:** Claude lee `04-grok.md` y decide hook/skills; dueño pega ficha tema 1 cuando lista; borrar skill `prueba` tras verla en Customize → Skills.
+**Hecho (15-dic):** revisión etapa 1 → `tareas/resultados/rev-01-etapa1.md`. Sin hallazgo grave. Medios: caja con fecha a revisar, precio empatado, anulación que reescribe la caja vieja, esquema v1 guardado desactualizado.
+**Siguiente paso:** Claude reproduce cada hallazgo con un test antes de cambiar código.
 
 ## Pendientes del dueño
 - **Aprobar** (o no): licencias del Android SDK, plugin oficial de Flutter, y opción A/B para `test/dinero/` (ver sección Claude).
