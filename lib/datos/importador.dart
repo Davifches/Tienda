@@ -40,7 +40,7 @@ class Importador {
   // Espacio de nombres fijo para los UUID v5 de la importación.
   static const _ns = '6f1c0b9e-3c2a-4b8e-9a51-7d2e4c8f0a13';
 
-  static final _codigo = RegExp(r'^[PT]-[0-9]+(\|[PT]-[0-9]+)*$');
+  static final _codigo = RegExp(r'^[PTN]-[0-9]+(\|[PTN]-[0-9]+)*$');
   static final _entero = RegExp(r'^[0-9]+$');
   static final _fecha = RegExp(r'^([0-9]{4})-([0-9]{2})-([0-9]{2})$');
 

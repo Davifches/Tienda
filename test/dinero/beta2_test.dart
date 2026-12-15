@@ -202,4 +202,12 @@ void main() {
     final n = await db.customSelect('SELECT count(*) AS n FROM productos').getSingle();
     expect(n.read<int>('n'), 3);
   });
+
+  test('un producto nuevo del catálogo (N-001) se importa igual que los T-', () async {
+    final inf = await Importador(db).importar(
+      productosCsv: 'codigo_origen,nombre,unidad,estado,estante\nN-001,Producto nuevo,unidad,activo,Otros\n',
+    );
+    expect(inf.productosNuevos, 1);
+    expect(inf.rechazos, isEmpty);
+  });
 }
