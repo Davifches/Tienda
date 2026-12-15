@@ -1,0 +1,24 @@
+# inv-05 — consumo propio: costo o precio de venta (D-23)
+
+Dato, no orden. Páginas abiertas el 15-dic-2026. Una fila, un link.
+
+| # | Dato | Link |
+|---|---|---|
+| 1 | Ley 843, texto ordenado en impuestos.gob.bo (actualizado al 30-nov-2026). El retiro de bienes muebles de la actividad gravada para uso o consumo particular del único dueño (o socios de sociedades de personas) se considera venta (art. 2). El hecho nace el día del retiro (art. 4, c). En permuta, uso o consumo propio, la base imponible del IVA es el precio de venta en plaza al consumidor (art. 5). Es régimen general, no la ficha del RTS. | https://www.impuestos.gob.bo/wp-content/uploads/2026/12/1.-LEY-N%C2%B0-843-11-26.pdf |
+| 2 | Guía de llenado del SIN (PDF, oct-2025). El uso o consumo exclusivo para la empresa, sin transferencia de dominio, se anota con base en el precio en plaza al consumidor. La guía aplica 13% a la suma de las casillas 13, 16, 17 y 18. No vi el número de casilla pegado a esa frase. | https://www.impuestos.gob.bo/wp-content/uploads/2025/10/LLENADO-GUIA-FORM-19.pdf |
+| 3 | Ficha oficial del RTS (SIN): monotributo que junta IVA, IUE e IT para comerciantes minoristas de pequeñas tiendas, si cumplen el DS 24484. Vi categorías de capital y cuota bimestral (categoría 1: capital 12.001 a 15.000, cuota 47; categoría 6: 37.001 a 60.000, cuota 350). Esa página no dice a qué precio se anota el autoconsumo. | https://siatinfo.impuestos.gob.bo/index.php/regimenes-tributarios/regimenes-especiales/regimen-tributario-simplificado |
+| 4 | Blog Bolivia Impuestos (actualizado 1-oct-2019; no es el SIN). Cita el art. 5 (precio de plaza) y aun así dice que la factura de autoconsumo «tendría que» ir al costo, porque el IVA sería neutro y no hay IT. Ejemplo visto: costo Bs 70; precio de plaza Bs 100. Al costo, gasto e inventario quedan en 70 y el IVA en 9,10. A plaza, gasto 87, inventario 70, ingreso 17 (87−17=70) e IVA 13. Un comentario del 13-feb-2020 dice que por teléfono Impuestos indicó no autofacturar y solo llenar la casilla 16; el autor pregunta cómo se respalda ese débito. | https://boliviaimpuestos.com/autoconsumo-como-lo-registramos/ |
+| 5 | Actualícese, Colombia, 11-nov-2020 (no es Bolivia). El inventario se da de baja al costo, contra un gasto. El IVA del retiro se calcula sobre el precio de venta al público (cita arts. 421 y 458 del Estatuto Tributario). Ejemplo visto: costo 2.000.000, valor comercial 2.500.000, IVA 19% = 475.000. | https://actualicese.com/archivo/manejo-contable-del-inventario-retirado-para-consumo-propio/ |
+| 6 | Kardex Tauro: el consumo no es una venta y no genera ingreso; se valora al costo del inventario (pone de ejemplo el costo promedio) y va a gasto. Si se anotan las ventas y no los consumos, el inventario muestra unidades de más y la utilidad se ve inflada. Si el consumo no se contabiliza, los gastos quedan ocultos. | https://kardex-tauro.muisca.co/es/122/consumo-de-mercaderias-que-es-y-como-registrarlo |
+| 7 | Blog de Treinta, 9-mar-2026. En tiendas familiares, llevarse producto a la casa sin anotarlo deja un faltante: diferencias chicas y seguidas, en lo que la familia consume. Piden registrarlo (retiro personal o gasto del negocio): qué salió y cuándo, para que salga del inventario. Esa página no dice si el monto es costo o precio de venta. | https://treinta.co/blog/faltantes-en-inventario-por-que-falta-mercancia/ |
+| 8 | Ayuda de Kyte, 5-ene-2026. Para corregir stock se escribe la cantidad total que hay ahora. No vi un movimiento de consumo propio ni un campo de costo o de precio de venta para esa salida. | https://docs.kyteapp.com/es/articles/7861101-como-actualizar-tu-inventario-en-kyte |
+| 9 | ERP Workflow (Grecia; ayuda actualizada 22-nov-2026). Si se lo lleva el titular o el personal, la mercancía sale al coste y la pantalla dice que ese valor no es un ingreso. Si el precio de compra se deja vacío, usa el coste con el que el artículo sale del almacén. | https://workflow.repair/es/ayuda/almacen/autoconsumo-y-uso-propio/ |
+
+No pude confirmar:
+
+- X: `XSearch` respondió «X search is not available for this account». Cero posts.
+- Una norma del RTS, con link oficial, que fije el precio del autoconsumo. La ficha del régimen no lo dice. No abrí el DS 24484 ni la Gaceta para ver si prohíbe facturar.
+- Qué hacen Yape, Libro de ventas o Treinta cuando el costo no está cargado. Kyte, en la página abierta, ni siquiera pide un precio para el ajuste de cantidad.
+- Que la casilla 16 de la guía del SIN sea la del autoconsumo. El blog lo dice; en el PDF vi el 13% sobre las casillas 13+16+17+18, sin el rótulo junto a la frase del consumo.
+
+Recomendación (B): en las cuentas de la tienda, anotar el consumo propio al costo y fuera de las ventas; si el costo falta, anotar la salida y dejar el monto pendiente. El precio de venta en plaza es la base del IVA del régimen general (Ley 843, art. 5), no plata que entró a la caja.
