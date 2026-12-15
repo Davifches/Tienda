@@ -465,7 +465,7 @@ class Libro {
           'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
           'LEFT JOIN cuentas c ON c.id = m.cuenta_id '
           "WHERE m.tipo <> 'anulacion' AND m.fecha >= ? AND m.fecha < ? "
-          'ORDER BY m.fecha DESC, m.creado_en DESC',
+          'ORDER BY m.fecha DESC, m.creado_en DESC, m.rowid DESC',
           variables: [Variable.withInt(desde), Variable.withInt(hasta)],
           readsFrom: {db.movimientos, db.productos, db.cuentas},
         )

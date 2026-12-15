@@ -19,10 +19,10 @@ El plan está bien encaminado (local primero, reglas en la base, Grok en paralel
 ## Etapas (cambios marcados ★)
 | Etapa | Qué | Estado |
 |---|---|---|
-| 0 · Preparar | Flutter 3.50.3 + Dart 3.14.3, proyecto, `flutter test` | **Hecho** salvo APK: falta aceptar licencias del Android SDK (pide aprobación) |
+| 0 · Preparar | Flutter 3.50.3 + Dart 3.14.3, proyecto, `flutter test`, APK debug | **Hecho** (15-dic) |
 | 1 · Base y dinero | Esquema, triggers, centavos, UUID, anulación, tests, esquema v1 guardado | **Hecho** (45 tests; mutación: quitar triggers hace fallar 5) |
-| 2 · Catálogo | Productos, 4 estados, importar `datos/limpios/` de Grok, **conteos de stock** (stock = NULL hasta el primer conteo) | siguiente |
-| ★ 3 · Vender y ver la caja | Pantalla «Vender» con fotos + «Caja de hoy» + fiado + consumo propio + **respaldo local (exportar archivo)**; primer APK al Honor | adelanta F13 y la prueba real |
+| 2 · Catálogo | Productos, 4 estados, importar `datos/limpios/` de Grok, **conteos de stock** (stock = NULL hasta el primer conteo) | **Hecho a nivel lógica** (15-dic; esquema v2, importador probado con datos inventados) |
+| ★ 3 · Vender y ver la caja | Pantalla «Vender» con fotos + «Caja de hoy» + fiado + consumo propio + **respaldo local (exportar archivo)**; primer APK al Honor | **Empezada** (15-dic): «Vender», «Caja de hoy», «Guardar respaldo»; falta cobro de fiado y prueba en el Honor |
 | 4 · Ganancias | día/semana/mes; si falta el costo, dice «ganancia incompleta: faltan N precios de compra» (no inventa) | |
 | 5 · Pulir pantallas | letra, botones, fotos chicas, favoritos, repetir última venta | con borradores de Grok |
 | 6 · Roles | Familiar solo lectura (el respaldo ya está en la 3) | |

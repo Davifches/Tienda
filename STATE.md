@@ -3,36 +3,32 @@
 Cada agente edita **solo su sección**. Al terminar una sesión: commit + push + actualizar "Siguiente paso".
 
 ## Claude (rama `claude/opus-director-tienda`)
-**Resumen para el dueño (10 líneas, lo cuenta Sonnet):**
-1. Ya empezamos a construir. Flutter 3.50.3 y Dart 3.14.3 están instalados en la nube y el proyecto compila y pasa los tests.
-2. Está hecha la base de datos de la tienda: productos, precios, clientes de fiado, la cuenta propia de la abuela y el libro de movimientos.
-3. El dinero se guarda siempre en centavos enteros. Si alguien escribe «1.234», la app pregunta en vez de adivinar si son mil.
-4. Nada se puede borrar ni modificar: para corregir se agrega una «anulación» con motivo. Lo prueban 45 tests automáticos.
-5. Probé que los tests sirven: si saco las protecciones, los tests fallan (prueba de mutación).
-6. Un revisor automático encontró un hueco real (`INSERT OR REPLACE` podía pisar datos). Ya está cerrado y probado.
-7. Cambios al plan: llevar una versión usable al teléfono antes (etapa 3), con respaldo local desde ahí. Además, decidir ya la «firma» del APK para no perder datos al actualizar.
-8. A Grok le dejé 4 tareas en orden: revisar mi trabajo, investigar con X, limpiar los datos y hacer borradores de pantallas.
-9. Falta aprobar: aceptar las licencias de Android (sin eso no sale el APK) e instalar el plugin oficial de Flutter.
-10. Siguiente: etapa 2 (catálogo de productos e importar los datos que limpie Grok).
+**Resumen para el dueño (15-dic, 10 líneas):**
+1. Ya sale el APK de prueba (de depuración): compila en la nube. No está probado en un teléfono porque acá no hay emulador.
+2. Etapa 2 hecha a nivel lógica: catálogo con 4 estados, búsqueda sin tildes, historial de precios, conteos de stock (si nunca se contó, el stock es «desconocido», no 0).
+3. Hay un importador para los datos limpios de Grok. Se probó con datos inventados: si se importa dos veces no duplica, y lo dudoso va a una lista de revisión.
+4. Etapa 3 empezada: pantalla «Vender» con foto grande por producto (2 columnas), «Cobrar», «Fiado» y «Para mí». Una venta se anota en 3 toques.
+5. «Caja de hoy»: muestra cuánto se vendió, cobró y gastó, y cuánto queda en caja. Tiene un botón «Anular» que pide el motivo (no borra nada).
+6. «Guardar respaldo»: hace una copia completa de la base y la comparte (WhatsApp, Drive, etc.). Probado: la copia da los mismos saldos.
+7. 91 tests automáticos, incluidas las pautas de accesibilidad de Flutter (botones grandes y contraste). El revisor encontró 4 fallas graves en el importador y ya están arregladas.
+8. Ya están el plugin oficial de Flutter y el cambio del guardián de tests (los tests de dinero quedaron protegidos en `test/dinero/`).
+9. A Grok le quedan, en orden: 007 (revisar), 008 (investigar con X), 011 (pedidos 05–08: consumo propio, firma del APK, vista del familiar, herramientas) y 010 (borradores). Todavía no entregó nada nuevo.
+10. Te toca decidir: el precio del consumo propio (D-23) y la firma del APK (D-19) antes de instalarlo en el Honor.
 
-**Hecho (14-dic, noche):** etapa 0 (menos APK) y etapa 1. `PLAN_DIRECTOR.md` (arquitectura, riesgos, etapas ★), D-18 a D-25, `AGENTS.md` → «Comandos» reales, F01 `passes: true` con evidencia, F10 parcial. Mensajes 007–010 para Grok y `MENSAJE_PARA_GROK.md`.
-Código: `lib/datos/tablas.drift` (STRICT, triggers, vista `movimientos_vigentes`), `lib/datos/libro.dart`, `lib/dinero/dinero.dart`, tests en `test/reglas/` y `test/drift/`, esquema v1 en `drift_schemas/`.
-**Entorno nuevo «Tienda» (15-dic):** creado, con un script que instala Flutter 3.50.3 (sha256 verificado) y corre `flutter pub get`. Elegirlo en el menú de entorno al abrir la próxima sesión. Esta sesión no pudo pasarse a ese entorno.
-**Entorno (se pierde al cerrar el contenedor):** Flutter en `/opt/flutter` (bajado de storage.googleapis.com, sha256 verificado). Android cmdline-tools en `/opt/android-sdk/cmdline-tools/latest` (sha1 verificado), **sin licencias aceptadas → sin plataformas → sin APK**. Si una sesión nueva no tiene `/opt/flutter`, reinstalar: ver la URL y el sha256 en `PLAN_DIRECTOR.md` → Herramientas (3.50.3 estable).
-**Bloqueado, espera al dueño:**
-- Aceptar licencias del Android SDK (`sdkmanager --licenses`) e instalar `platforms;android-36`, `build-tools`, `platform-tools` → después `flutter build apk --debug`. El modo automático lo bloqueó.
-- `claude plugin install dart-and-flutter@anthropic-plugin-directory --scope project` (oficial, nivel A). Bloqueado por el modo automático.
-- Los tests de reglas están en `test/reglas/` porque el hook no deja **crear** archivos en `test/dinero/`. Opción A: el dueño aprueba moverlos (`git mv test/reglas/*.dart test/dinero/`). Opción B: cambiar el hook para que permita crear archivos nuevos pero no editarlos. Recomiendo B (después mover).
-**Espero de Grok y cómo lo verifico:** `rev-01-etapa1.md` (reproduzco cada hallazgo con un test antes de arreglar); `inv-01/02/04` (abro los links antes de usar); `datos/limpios/` (corro su `chequear.py` y un importador con tests); borradores (compilo con `flutter analyze` y los conecto).
-**Siguiente paso:** con licencias aprobadas, `flutter build apk --debug` y completar F15 parcial. Después etapa 2: tabla `conteos` (stock = NULL hasta el primer conteo; nueva versión de esquema con `make-migrations` y test de migración v1→v2), importador de `datos/limpios/` (cuando llegue el 009) y F02/F04/F05/F06 a nivel lógica con tests. Integrar `grok/ui-datos` de a una rama y correr los tests.
+**Hecho (15-dic):** licencias del SDK aceptadas y `flutter build apk --debug` OK (`build/app/outputs/flutter-apk/app-debug.apk`, no se sube al repo). Plugin `dart-and-flutter` instalado (scope proyecto). Hook: deja crear archivos nuevos en `test/dinero/` pero no editarlos (probado: Write nuevo → 0, Edit → 2). Tests movidos a `test/dinero/`. Pedidos 05–08 + mensaje 011. Etapa 2: esquema v2 (`conteos`, código de origen único), migración v1→v2 con tests, `Libro` (catálogo, stock, historial), `Importador`; revisión del revisor aplicada (D-26 a D-28). Etapa 3: `lib/ui/` (Riverpod sin codegen), `lib/datos/respaldo.dart`. Pruebas de mutación de las etapas 1 y 2: los tests fallan al quitar las protecciones.
+**Nota:** este trabajo lo hice en la nube (no en la laptop) y en esta rama, no en `claude/laughing-heisenberg-iuzjrk` como dice `PLAN_NOCHE.md`, porque esta sesión solo puede subir a `claude/opus-director-tienda`. La laptop puede traerla con `git fetch origin claude/opus-director-tienda`. Desde acá no puedo usar la CLI `grok`: Grok sigue con `MENSAJE_PARA_GROK.md`.
+**Entorno:** el entorno nuevo «Tienda» instala Flutter solo. El Android SDK (en `/opt/android-sdk`) no está en ese script: en una sesión nueva, reinstalar cmdline-tools (URL y sha1 en `PLAN_DIRECTOR.md`), `sdkmanager --licenses`, y `sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0"`.
+**Espero de Grok y cómo lo verifico:** `rev-01-etapa1.md` (reproduzco cada hallazgo con un test antes de arreglar); `inv-0*.md` (abro los links antes de usarlos); borradores (los compilo y tomo de ellos lo que mejore «Vender» y «Caja de hoy»).
+**Siguiente paso:** (1) Pantalla de fiado: lista de deudas con saldo y botón «Me pagó» (F08). (2) Pantalla de catálogo: agregar producto, sacar foto chica (F05, F17; esperar `inv-08` para elegir el paquete), cambiar precio y estado. (3) Restaurar un respaldo (F13). (4) Integrar `grok/ui-datos` cuando entregue 007/008/011/010. (5) Probar el APK en un teléfono (pide al dueño) solo después de decidir D-19.
 
 ## Grok (rama `grok/ui-datos`)
 **Hecho (2026-12-11):** Tarea 0 → `tareas/resultados/00-mejoras.md`.
 **Siguiente paso:** traer la rama de Claude (`git merge origin/claude/lucid-heisenberg-uhw3sx`), leer `AGENTS.md` y `PLAN.md`, y hacer `tareas/grok-02-arsenal.md` (Fase 1). La tarea de datos (`grok-03-datos-tienda.md`) queda pausada.
 
 ## Pendientes del dueño
-- **Aprobar** (o no): licencias del Android SDK, plugin oficial de Flutter, y opción A/B para `test/dinero/` (ver sección Claude).
-- **Decidir:** ¿el consumo propio de la abuela se anota a precio de venta (hoy) o a precio de compra? (D-23)
-- **Decidir:** la firma del APK (D-19). Propuesta: Claude genera la clave una vez, el dueño la guarda en la laptop (nunca en el repo), y todos los APK se firman con ella.
-- Pegarle a Grok `MENSAJE_PARA_GROK.md`.
-- Revisar `/usage` en Grok: la Tarea 0 corrió con un modelo de terceros dentro de Grok Build, que se cobra aparte.
+- **Decidir D-23:** consumo propio a precio de venta (hoy) o de compra. Grok trae información (pedido 05).
+- **Decidir D-19:** dónde guardar la clave de firma del APK. Grok trae información (pedido 06). Hasta entonces, el APK de prueba **no** se instala en el Honor.
+- Pegarle a Grok `MENSAJE_PARA_GROK.md` (o que lo lance Claude desde la laptop).
+- Dónde están los archivos originales de la tienda (para el 009).
+- En la próxima sesión en la nube, elegir el entorno «Tienda» (instala Flutter solo).
+- Revisar `/usage` en Grok: la Tarea 0 corrió con un modelo de terceros dentro de Grok Build.

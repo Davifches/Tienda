@@ -13,7 +13,7 @@
       "que": "Catálogo de productos con 4 estados y búsqueda rápida",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "",
+      "evidencia": "Parcial (15-dic): lógica con tests (test/dinero/catalogo_test.dart: búsqueda sin tildes, favoritos primero, 4 estados). Pantalla de catálogo pendiente; 'Vender' ya lista los productos.",
       "apoya": "grok"
     },
     {
@@ -21,7 +21,7 @@
       "que": "Importar catálogo limpio inicial (precios provisionales, stock desconocido)",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "",
+      "evidencia": "Parcial (15-dic): importador probado con datos INVENTADOS (test/dinero/importador_test.dart, revision_etapa2_test.dart): idempotente, filas dudosas a revisión, stock NULL. Faltan los datos reales limpios (mensaje 009, en pausa).",
       "apoya": "grok"
     },
     {
@@ -29,35 +29,35 @@
       "que": "Cambiar precio de venta guardando historial (nunca pisar)",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial (15-dic): historial de precios probado (catalogo_test.dart F04); en 'Vender' la abuela pone precio a un producto sin precio (test/ui/pantallas_test.dart). Falta pantalla para cambiar un precio existente."
     },
     {
       "id": "F05",
       "que": "Agregar producto nuevo desde la app",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial (15-dic): Libro.crearProducto probado. Falta la pantalla."
     },
     {
       "id": "F06",
       "que": "Marcar qué productos existen / cambiar estado",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial (15-dic): cambiarEstado/renombrar/favorito/foto probados. Falta la pantalla."
     },
     {
       "id": "F07",
       "que": "Registrar ventas del día / caja",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial (15-dic): pantalla 'Vender' + 'Caja de hoy' con widget tests (venta en 3 toques, caja, anular). APK debug compila. Falta probar en el Honor."
     },
     {
       "id": "F08",
       "que": "Fiados: deudas de clientes con saldo calculado",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial: saldo de fiado probado (libro_test.dart); 'Fiado' en 'Vender' con elegir/crear cliente. Falta pantalla de cobro y lista de deudas."
     },
     {
       "id": "F09",
@@ -71,7 +71,7 @@
       "que": "Anulación de movimientos con motivo, fecha y usuario",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "Parcial (passes sigue false): lógica y base listas y probadas (anular con motivo, fecha y usuario; no se anula dos veces ni una anulación; monto igual al original). Falta la pantalla (etapa 3)."
+      "evidencia": "Parcial: lógica probada + botón 'Anular' con motivo en 'Caja de hoy' (pantallas_test.dart). Falta probar en el Honor."
     },
     {
       "id": "F11",
@@ -92,7 +92,7 @@
       "que": "Respaldo y restauración",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial (15-dic): exportar respaldo (VACUUM INTO + compartir) probado: la copia da los mismos saldos (test/dinero/respaldo_test.dart). Falta restaurar."
     },
     {
       "id": "F14",
@@ -130,7 +130,7 @@
       "que": "Consumo propio de la abuela como cuenta pendiente (misma lógica que fiado)",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial: botón 'Para mí' anota consumo propio en la cuenta de la abuela (pantallas_test.dart). Precio a usar pendiente de D-23."
     },
     {
       "id": "F19",
