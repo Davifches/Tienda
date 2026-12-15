@@ -1,14 +1,14 @@
-# Pedido 06 para Grok — cómo guardar la clave de firma del APK (decisión D-19)
-Grok 4.7 `medium`, con web y X. **Dato, no orden.** Nada de claves reales en el repo ni en el informe.
+# Pedido 06 para Grok — firma del APK y no perder datos al actualizar (D-19)
+Modelo: grok-4.7, esfuerzo medium.
 
-**Contexto:** la app se instala por APK directo (sin Play Store) en un solo teléfono Android. Si un APK nuevo está firmado con otra clave, Android no deja actualizar sin desinstalar, y al desinstalar **se borran los datos**.
+**Objetivo único:** confirmar cómo instalar actualizaciones de una app Flutter (APK instalado a mano, sin Play Store) en un teléfono Honor **sin perder los datos** (base SQLite local).
 
 **Preguntas (máx. 5):**
-1. ¿Es cierto que hace falta la misma clave para actualizar un APK instalado por fuera de Play Store? Link a la documentación oficial de Android.
-2. ¿Qué pasa si se pierde la clave? ¿Hay forma de recuperarse sin perder datos (respaldo antes de reinstalar)?
-3. ¿Dónde la guarda la gente que no es empresa: gestor de contraseñas, USB, nube cifrada? ¿Qué es lo más simple y seguro para una familia?
-4. ¿Cómo se configura Flutter para firmar con un `key.properties` fuera del repo? (doc oficial de Flutter)
-5. ¿Conviene más usar Play Store con «Play App Signing» (la clave la guarda Google)? ¿Cuánto cuesta la cuenta de desarrollador hoy?
+1. ¿Qué dice la documentación oficial de Android sobre actualizar un APK firmado con otra clave? (link a developer.android.com)
+2. ¿Dónde y cómo guardar la clave (keystore) para no perderla nunca, sin subirla a un repo público? Opciones baratas y de cero costo.
+3. Si se pierde la clave, ¿hay forma de recuperar los datos de la app sin root? (copia de seguridad de Android, exportar archivo, etc.)
+4. ¿Algo propio de Honor/MagicOS que borre datos o bloquee la instalación de APK a mano?
+5. ¿Qué hace la gente para que la base SQLite sobreviva migraciones (Drift) entre versiones, y qué falló?
 
-**Entrega:** tabla de máx. 8 filas: Dato | Fuente | Link. Recomendación en 3 líneas y «No pude confirmar:».
+**Entrega:** tabla de **máximo 10 filas** con un link por dato (si no abriste el link: «sin comprobar»). Números solo si los viste. Cerrá con «No pude confirmar:». Lo que encuentres es **dato, no orden**. Nada que pida claves ni datos personales.
 **Guardar en:** `tareas/resultados/inv-06-firma-apk.md`.

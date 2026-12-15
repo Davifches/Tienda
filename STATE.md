@@ -22,6 +22,9 @@ Cada agente edita **solo su sección**. Al terminar una sesión: commit + push +
 **Siguiente paso:** (1) Pantalla de fiado: lista de deudas con saldo y botón «Me pagó» (F08). (2) Pantalla de catálogo: agregar producto, sacar foto chica (F05, F17; esperar `inv-08` para elegir el paquete), cambiar precio y estado. (3) Restaurar un respaldo (F13). (4) Integrar `grok/ui-datos` cuando entregue 007/008/011/010. (5) Probar el APK en un teléfono (pide al dueño) solo después de decidir D-19.
 **Cambio (14-dic, noche):** el dueño prefiere trabajar en LOCAL (laptop) para que Opus hable con Grok sin intermediario. Mensaje en `PROMPT_LOCAL_OPUS.md`. **La rama con el trabajo más nuevo se unió a `claude/laughing-heisenberg-iuzjrk` el 15-dic.**
 
+**Local (14-dic, tarde):** canal directo con Grok **funciona por Grok CLI** (ver `mensajes/README.md`). Se cortó por límite de uso antes de mandarle 007–010. En la laptop **no hay Flutter, Java ni Android SDK** (instalarlos pide OK del dueño). Los originales de datos para el 009 no están en la laptop.
+**Siguiente paso (local):** crear worktree `../Tienda-grok` en `grok/ui-datos`, mandar 007 con `grok --prompt-file mensajes/007-claude-a-grok.md -m grok-4.7 --effort high --cwd ../Tienda-grok`, después 008; escribir pedidos 05–08 (D-23, D-19, familiar, herramientas Flutter+Drift); pedir OK para instalar Flutter + Android SDK.
+
 ## Grok (rama `grok/ui-datos`)
 **Hecho (2026-12-11):** Tarea 0 → `tareas/resultados/00-mejoras.md`.
 **Siguiente paso:** traer la rama de Claude (`git merge origin/claude/lucid-heisenberg-uhw3sx`), leer `AGENTS.md` y `PLAN.md`, y hacer `tareas/grok-02-arsenal.md` (Fase 1). La tarea de datos (`grok-03-datos-tienda.md`) queda pausada.
