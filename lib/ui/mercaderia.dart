@@ -1,0 +1,801 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/libro.dart';
+import '../dinero/dinero.dart';
+import 'piezas/estilo.dart';
+import 'proveedores.dart';
+
+/// Barra con volver. El título puede partirse en dos líneas: no se corta.
+class BarraVolver extends StatelessWidget {
+  const BarraVolver(this.titulo, {super.key});
+
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Volver',
+              iconSize: 32,
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back, color: Estilo.azul),
+            ),
+            Expanded(
+              child: Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 27,
+                  fontWeight: FontWeight.w800,
+                  color: Estilo.azul,
+                  height: 1.15,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+final _tecla = FilledButton.styleFrom(
+  minimumSize: const Size(0, Estilo.botonAlto),
+  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+  backgroundColor: Colors.white,
+  foregroundColor: Estilo.azul,
+  textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+);
+
+ButtonStyle _relleno(Color fondo, Color tinta) => FilledButton.styleFrom(
+  minimumSize: const Size(0, Estilo.botonAlto),
+  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+  textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+  backgroundColor: fondo,
+  foregroundColor: tinta,
+);
+
+/// «Llegó mercadería» desde Inicio: buscar un producto y anotar la llegada,
+/// o anotar solo el total pagado.
+class PantallaMercaderia extends ConsumerStatefulWidget {
+  const PantallaMercaderia({super.key});
+
+  @override
+  ConsumerState<PantallaMercaderia> createState() => _PantallaMercaderiaState();
+}
+
+class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
+  final _buscar = TextEditingController();
+  late Future<List<ProductoVista>> _lista = _leer();
+
+  @override
+  void dispose() {
+    _buscar.dispose();
+    super.dispose();
+  }
+
+  Future<List<ProductoVista>> _leer() => ref.read(libroProvider).buscarProductos(
+    _buscar.text,
+    estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Estilo.fondo,
+      body: Column(
+        children: [
+          const BarraVolver('Llegó mercadería'),
+          Expanded(
+            child: FutureBuilder(
+              future: _lista,
+              builder: (context, snap) {
+                if (snap.hasError) {
+                  return Center(child: Text('Error: ${snap.error}'));
+                }
+                final lista = snap.data;
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  children: [
+                    TextField(
+                      key: const Key('buscar'),
+                      controller: _buscar,
+                      style: const TextStyle(fontSize: 22),
+                      decoration: const InputDecoration(
+                        labelText: 'Buscar producto',
+                        prefixIcon: Icon(Icons.search, size: 32),
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                      onChanged: (_) => setState(() => _lista = _leer()),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      key: const Key('solo_total'),
+                      style: _relleno(Estilo.azul, Colors.white),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PantallaPagoSuelto(),
+                        ),
+                      ),
+                      child: const Text(
+                        'Solo el total pagado',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    if (lista == null)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (lista.isEmpty)
+                      const Text(
+                        'No hay productos con ese nombre.',
+                        style: TextStyle(fontSize: 22),
+                      )
+                    else
+                      for (final p in lista)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: FilledButton(
+                            key: Key('mercaderia_${p.id}'),
+                            style: _relleno(Colors.white, Estilo.azul),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    PantallaLlegada(productoId: p.id),
+                              ),
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                p.precioVenta == null
+                                    ? p.nombre
+                                    : '${p.nombre}\n${textoDesdeCentavos(p.precioVenta!)}',
+                                textAlign: TextAlign.left,
+                              ),
+                            ),
+                          ),
+                        ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Solo el total, sin producto. Sale de la caja.
+class PantallaPagoSuelto extends ConsumerStatefulWidget {
+  const PantallaPagoSuelto({super.key});
+
+  @override
+  ConsumerState<PantallaPagoSuelto> createState() => _PantallaPagoSueltoState();
+}
+
+class _PantallaPagoSueltoState extends ConsumerState<PantallaPagoSuelto> {
+  int? _monto;
+  String? _aviso;
+  String? _error;
+  bool _ocupado = false;
+
+  Future<void> _anotar() async {
+    final monto = _monto;
+    if (monto == null || monto <= 0) {
+      setState(() => _error = 'Escribí cuánto pagaste.');
+      return;
+    }
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    final libro = ref.read(libroProvider);
+    try {
+      await libro.registrarCompra(monto, nota: 'Llegó mercadería');
+    } on ReglaRota catch (e) {
+      if (mounted) {
+        setState(() {
+          _ocupado = false;
+          _error = e.mensaje;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _ocupado = false;
+      _error = null;
+      _aviso = 'Anotado. Salieron ${textoDesdeCentavos(monto)} de la caja.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Estilo.fondo,
+      body: Column(
+        children: [
+          const BarraVolver('Llegó mercadería'),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              children: [
+                if (_aviso != null) ...[
+                  Text(
+                    _aviso!,
+                    key: const Key('aviso'),
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Estilo.deuda,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const Key('listo'),
+                    style: _relleno(Estilo.azul, Colors.white),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Listo'),
+                  ),
+                ] else ...[
+                  const Text(
+                    '¿Cuánto pagaste en total?',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Sale de la caja. No hace falta elegir un producto.',
+                    style: TextStyle(fontSize: 18, height: 1.25),
+                  ),
+                  const SizedBox(height: 12),
+                  TecladoMonto(alCambiar: (c) => _monto = c),
+                  if (_error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _error!,
+                      style: const TextStyle(fontSize: 18, color: Estilo.deuda),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('anotar_pago'),
+                    style: _relleno(Estilo.cobrar, Colors.white),
+                    onPressed: _ocupado ? null : _anotar,
+                    child: const Text('Anotar', textAlign: TextAlign.center),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cuántos llegaron y, si se sabe, cuánto se pagó.
+/// Con monto: una compra (sale de la caja).
+/// «No sé» y ya contado: conteo nuevo = lo que había + lo que llegó.
+/// «No sé» y sin contar: pregunta el total. Nunca se asume 0.
+class PantallaLlegada extends ConsumerStatefulWidget {
+  const PantallaLlegada({
+    super.key,
+    required this.productoId,
+    this.soloConteo = false,
+  });
+
+  final String productoId;
+
+  /// «Contar»: solo cuántos hay ahora. No es una compra.
+  final bool soloConteo;
+
+  @override
+  ConsumerState<PantallaLlegada> createState() => _PantallaLlegadaState();
+}
+
+enum _Paso { cuantos, pago, total, aviso }
+
+class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
+  _Paso _paso = _Paso.cuantos;
+  String? _nombre;
+  int? _numero;
+  int? _llegaron;
+  int? _monto;
+  String? _aviso;
+  String? _error;
+  bool _ocupado = false;
+  bool _cargo = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+  }
+
+  Future<void> _cargar() async {
+    final libro = ref.read(libroProvider);
+    final todos = await libro.buscarProductos(
+      '',
+      estados: EstadoProducto.values.toSet(),
+    );
+    if (!mounted) return;
+    String? nombre;
+    for (final p in todos) {
+      if (p.id == widget.productoId) nombre = p.nombre;
+    }
+    setState(() {
+      _nombre = nombre;
+      _cargo = true;
+    });
+  }
+
+  void _atras() {
+    if (_paso == _Paso.pago) {
+      setState(() {
+        _paso = _Paso.cuantos;
+        _numero = null;
+        _error = null;
+      });
+    } else if (_paso == _Paso.total) {
+      setState(() {
+        _paso = _Paso.pago;
+        _error = null;
+      });
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  Future<void> _listoCantidad() async {
+    final n = _numero;
+    if (widget.soloConteo || _paso == _Paso.total) {
+      if (n == null) {
+        setState(
+          () => _error = widget.soloConteo
+              ? 'Escribí cuántos hay.'
+              : 'Escribí cuántos hay en total.',
+        );
+        return;
+      }
+      await _anotarConteo(n, llego: _paso == _Paso.total);
+      return;
+    }
+    if (n == null || n < 1) {
+      setState(() => _error = 'Escribí cuántos llegaron.');
+      return;
+    }
+    setState(() {
+      _llegaron = n;
+      _paso = _Paso.pago;
+      _monto = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _anotarConteo(int n, {required bool llego}) async {
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    final libro = ref.read(libroProvider);
+    try {
+      await libro.registrarConteo(
+        widget.productoId,
+        n,
+        nota: llego ? 'Total contado al llegar, sin monto' : 'Conté',
+      );
+    } on ReglaRota catch (e) {
+      if (mounted) {
+        setState(() {
+          _ocupado = false;
+          _error = e.mensaje;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _ocupado = false;
+      _paso = _Paso.aviso;
+      _aviso = llego
+          ? 'Conteo anotado: $n. No anoté un pago.'
+          : 'Conteo anotado: $n.';
+    });
+  }
+
+  Future<void> _anotarPago() async {
+    final monto = _monto;
+    final llegaron = _llegaron;
+    if (monto == null || monto <= 0 || llegaron == null) {
+      setState(() => _error = 'Escribí cuánto pagaste o tocá No sé.');
+      return;
+    }
+    if (_ocupado) return;
+    setState(() => _ocupado = true);
+    final libro = ref.read(libroProvider);
+    try {
+      await libro.registrarCompra(
+        monto,
+        productoId: widget.productoId,
+        cantidad: llegaron,
+        nota: 'Llegaron más',
+      );
+    } on ReglaRota catch (e) {
+      if (mounted) {
+        setState(() {
+          _ocupado = false;
+          _error = e.mensaje;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _ocupado = false;
+      _paso = _Paso.aviso;
+      _aviso = 'Anotado. Salieron ${textoDesdeCentavos(monto)} de la caja.';
+    });
+  }
+
+  Future<void> _noSe() async {
+    final llegaron = _llegaron;
+    if (llegaron == null || _ocupado) return;
+    setState(() => _ocupado = true);
+    final libro = ref.read(libroProvider);
+    final habia = await libro.stock(widget.productoId);
+    if (!mounted) return;
+    if (habia == null) {
+      setState(() {
+        _ocupado = false;
+        _paso = _Paso.total;
+        _numero = null;
+        _error = null;
+      });
+      return;
+    }
+    final total = habia + llegaron;
+    try {
+      await libro.registrarConteo(
+        widget.productoId,
+        total,
+        nota: 'Llegaron $llegaron, sin monto',
+      );
+    } on ReglaRota catch (e) {
+      if (mounted) {
+        setState(() {
+          _ocupado = false;
+          _error = e.mensaje;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _ocupado = false;
+      _paso = _Paso.aviso;
+      _aviso = 'Conteo anotado: $total. No anoté un pago.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final titulo = widget.soloConteo ? 'Contar' : 'Llegaron más';
+    return PopScope(
+      canPop: _paso == _Paso.cuantos || _paso == _Paso.aviso,
+      onPopInvokedWithResult: (salio, _) {
+        if (salio) return;
+        _atras();
+      },
+      child: Scaffold(
+        backgroundColor: Estilo.fondo,
+        body: Column(
+          children: [
+            BarraVolver(titulo),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [
+                  if (!_cargo)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_nombre == null)
+                    const Text(
+                      'No está ese producto.',
+                      style: TextStyle(fontSize: 22),
+                    )
+                  else ...[
+                    Text(
+                      _nombre!,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: Estilo.azul,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_paso == _Paso.aviso) ...[
+                      Text(
+                        _aviso ?? '',
+                        key: const Key('aviso'),
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        key: const Key('listo'),
+                        style: _relleno(Estilo.azul, Colors.white),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Listo'),
+                      ),
+                    ] else if (_paso == _Paso.pago) ...[
+                      Text(
+                        'Llegaron $_llegaron.',
+                        style: const TextStyle(fontSize: 22),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        '¿Cuánto pagaste?',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Si ponés el monto, sale de la caja.',
+                        style: TextStyle(fontSize: 18, height: 1.25),
+                      ),
+                      const SizedBox(height: 12),
+                      TecladoMonto(alCambiar: (c) => _monto = c),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        key: const Key('anotar_pago'),
+                        style: _relleno(Estilo.cobrar, Colors.white),
+                        onPressed: _ocupado ? null : _anotarPago,
+                        child: const Text('Anotar', textAlign: TextAlign.center),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        key: const Key('no_se'),
+                        style: _relleno(Colors.white, Estilo.azul),
+                        onPressed: _ocupado ? null : _noSe,
+                        child: const Text('No sé', textAlign: TextAlign.center),
+                      ),
+                    ] else ...[
+                      Text(
+                        _paso == _Paso.total
+                            ? 'Llegaron $_llegaron.'
+                            : (widget.soloConteo
+                                  ? '¿Cuántos hay ahora?'
+                                  : '¿Cuántos llegaron?'),
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          height: 1.2,
+                        ),
+                      ),
+                      if (_paso == _Paso.total) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          '¿Cuántos hay en total?',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Si no lo escribís, no anoto nada.',
+                          style: TextStyle(fontSize: 18, height: 1.25),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      TecladoCantidad(
+                        key: ValueKey(_paso),
+                        alCambiar: (n) => _numero = n,
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        key: const Key('cant_listo'),
+                        style: _relleno(Estilo.azul, Colors.white),
+                        onPressed: _ocupado ? null : _listoCantidad,
+                        child: const Text('Listo', textAlign: TextAlign.center),
+                      ),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _error!,
+                        style: const TextStyle(fontSize: 18, color: Estilo.deuda),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Teclado de un monto. Mismas teclas que el de piezas (`tecla_1`, `tecla_borrar`).
+/// La etiqueta «Borrar» entra en 360 px con la letra al 130 %.
+class TecladoMonto extends StatefulWidget {
+  const TecladoMonto({super.key, required this.alCambiar});
+
+  final ValueChanged<int?> alCambiar;
+
+  @override
+  State<TecladoMonto> createState() => _TecladoMontoState();
+}
+
+class _TecladoMontoState extends State<TecladoMonto> {
+  String _texto = '';
+
+  void _tocar(String t) {
+    var nuevo = _texto;
+    if (t == 'borrar') {
+      nuevo = _texto.isEmpty ? '' : _texto.substring(0, _texto.length - 1);
+    } else if (t == ',') {
+      if (_texto.contains(',')) return;
+      nuevo = _texto.isEmpty ? '0,' : '$_texto,';
+    } else {
+      final partes = _texto.split(',');
+      if (partes.length > 1 && partes[1].length >= 2) return;
+      if (partes[0].length >= 7) return;
+      nuevo = _texto + t;
+    }
+    setState(() => _texto = nuevo);
+    widget.alCambiar(_centavos());
+  }
+
+  int? _centavos() {
+    if (_texto.isEmpty) return null;
+    try {
+      return centavosDesdeTexto(_texto);
+    } on MontoInvalido {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tecla(String t, {String? etiqueta}) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: FilledButton(
+          key: Key('tecla_$t'),
+          style: _tecla,
+          onPressed: () => _tocar(t),
+          child: Text(
+            etiqueta ?? t,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: etiqueta == null ? 26 : 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+    );
+    Widget fila(List<String> ts) => Row(children: [for (final t in ts) tecla(t)]);
+
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          color: Colors.white,
+          child: Text(
+            'Bs ${_texto.isEmpty ? '0' : _texto}',
+            key: const Key('monto_escrito'),
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 36,
+              fontWeight: FontWeight.w800,
+              color: Estilo.azul,
+            ),
+          ),
+        ),
+        fila(['1', '2', '3']),
+        fila(['4', '5', '6']),
+        fila(['7', '8', '9']),
+        Row(
+          children: [
+            tecla(','),
+            tecla('0'),
+            tecla('borrar', etiqueta: 'Borrar'),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Números enteros: cuántos hay o cuántos llegaron. Vacío no es 0.
+class TecladoCantidad extends StatefulWidget {
+  const TecladoCantidad({super.key, required this.alCambiar});
+
+  final ValueChanged<int?> alCambiar;
+
+  @override
+  State<TecladoCantidad> createState() => _TecladoCantidadState();
+}
+
+class _TecladoCantidadState extends State<TecladoCantidad> {
+  String _texto = '';
+
+  void _tocar(String t) {
+    final nuevo = t == 'borrar'
+        ? (_texto.isEmpty ? '' : _texto.substring(0, _texto.length - 1))
+        : (_texto.length >= 6 ? _texto : _texto + t);
+    setState(() => _texto = nuevo);
+    widget.alCambiar(_texto.isEmpty ? null : int.parse(_texto));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tecla(String t, {String? etiqueta}) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: FilledButton(
+          key: Key('cant_$t'),
+          style: _tecla,
+          onPressed: () => _tocar(t),
+          child: Text(
+            etiqueta ?? t,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: etiqueta == null ? 26 : 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+    );
+    Widget fila(List<String> ts) => Row(children: [for (final t in ts) tecla(t)]);
+
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          color: Colors.white,
+          child: Text(
+            _texto.isEmpty ? '—' : _texto,
+            key: const Key('cantidad_escrita'),
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontSize: 36,
+              fontWeight: FontWeight.w800,
+              color: Estilo.azul,
+            ),
+          ),
+        ),
+        fila(['1', '2', '3']),
+        fila(['4', '5', '6']),
+        fila(['7', '8', '9']),
+        Row(
+          children: [
+            tecla('borrar', etiqueta: 'Borrar'),
+            tecla('0'),
+            const Expanded(child: SizedBox.shrink()),
+          ],
+        ),
+      ],
+    );
+  }
+}

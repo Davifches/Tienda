@@ -1,0 +1,532 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../datos/libro.dart';
+import '../dinero/dinero.dart';
+import 'mercaderia.dart';
+import 'piezas/cartelito_precio.dart';
+import 'piezas/estilo.dart';
+import 'piezas/foto_producto.dart';
+import 'proveedores.dart';
+
+const _pasoCentavos = 50;
+
+const _meses = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+class _Ficha {
+  const _Ficha(this.producto, this.stock, this.costo, this.referencias);
+  final ProductoVista producto;
+  final int? stock;
+  final int? costo;
+  final List<ReferenciaVista> referencias;
+}
+
+/// Un producto: foto, nombre, estante, favorito, precio de a 0,50 y guía.
+/// El + y el − solo cambian el número. Se escribe una fila al guardar.
+class PantallaProducto extends ConsumerStatefulWidget {
+  const PantallaProducto({super.key, required this.id, this.elegirFoto});
+
+  final String id;
+
+  /// Si está, la usa la prueba en vez de la cámara. true = cámara.
+  final Future<String?> Function(bool camara)? elegirFoto;
+
+  @override
+  ConsumerState<PantallaProducto> createState() => _PantallaProductoState();
+}
+
+class _PantallaProductoState extends ConsumerState<PantallaProducto> {
+  final _nombre = TextEditingController();
+  late Future<_Ficha?> _datos = _leer();
+  var _nombreListo = false;
+  var _precioListo = false;
+  int? _precioVisto;
+  var _borrador = _pasoCentavos;
+  var _ticket = 0;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    super.dispose();
+  }
+
+  Future<_Ficha?> _leer() async {
+    final ticket = ++_ticket;
+    final libro = ref.read(libroProvider);
+    final todos = await libro.buscarProductos(
+      '',
+      estados: EstadoProducto.values.toSet(),
+    );
+    ProductoVista? p;
+    for (final x in todos) {
+      if (x.id == widget.id) p = x;
+    }
+    if (p == null) return null;
+    final stock = await libro.stock(p.id);
+    final costo = await libro.precioActual(p.id, esVenta: false);
+    final refs = await libro.referencias(p.id);
+    final ficha = _Ficha(p, stock, costo, refs);
+    if (!mounted || ticket != _ticket) return ficha;
+    if (!_nombreListo) {
+      _nombre.text = p.nombre;
+      _nombreListo = true;
+    }
+    if (!_precioListo || _precioVisto != p.precioVenta) {
+      _precioListo = true;
+      _precioVisto = p.precioVenta;
+      final base = p.precioVenta;
+      _borrador = base == null || base < _pasoCentavos ? _pasoCentavos : base;
+    }
+    return ficha;
+  }
+
+  void _releer() {
+    refrescarTodo(ref);
+    setState(() => _datos = _leer());
+  }
+
+  void _mover(int delta) {
+    final n = _borrador + delta;
+    if (n < _pasoCentavos) return;
+    setState(() {
+      _borrador = n;
+      _error = null;
+    });
+  }
+
+  Future<void> _guardar(ProductoVista p) async {
+    if (_borrador < _pasoCentavos) {
+      setState(() => _error = 'El mínimo es Bs 0,50.');
+      return;
+    }
+    final libro = ref.read(libroProvider);
+    final igual = p.precioVenta != null && _borrador == p.precioVenta;
+    try {
+      if (igual) {
+        await libro.confirmarPrecio(p.id);
+      } else {
+        await libro.nuevoPrecio(p.id, esVenta: true, centavos: _borrador);
+      }
+    } on ReglaRota catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+      return;
+    }
+    if (mounted) _releer();
+  }
+
+  Future<void> _guardarNombre() async {
+    final nombre = _nombre.text;
+    if (nombre.trim().isEmpty) {
+      setState(() => _error = 'El nombre no puede quedar vacío.');
+      return;
+    }
+    final libro = ref.read(libroProvider);
+    try {
+      await libro.renombrar(widget.id, nombre);
+    } on ReglaRota catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+      return;
+    }
+    if (!mounted) return;
+    _nombre.text = nombre.trim();
+    setState(() => _error = null);
+    _releer();
+  }
+
+  Future<void> _foto(bool camara) async {
+    final elegir = widget.elegirFoto;
+    String? ruta;
+    if (elegir != null) {
+      ruta = await elegir(camara);
+    } else {
+      try {
+        final x = await ImagePicker().pickImage(
+          source: camara ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 1024,
+          imageQuality: 60,
+        );
+        if (x == null) return;
+        ruta = await _copiar(x.path);
+      } catch (_) {
+        if (mounted) setState(() => _error = 'No pude abrir la foto.');
+        return;
+      }
+    }
+    if (ruta == null || !mounted) return;
+    final libro = ref.read(libroProvider);
+    try {
+      await libro.ponerFoto(widget.id, ruta);
+    } on ReglaRota catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+      return;
+    }
+    if (mounted) _releer();
+  }
+
+  Future<String> _copiar(String origen) async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final carpeta = Directory('${dir.path}${Platform.pathSeparator}fotos');
+      await carpeta.create(recursive: true);
+      final destino = File(
+        '${carpeta.path}${Platform.pathSeparator}${widget.id}.jpg',
+      );
+      await File(origen).copy(destino.path);
+      return destino.path;
+    } catch (_) {
+      return origen;
+    }
+  }
+
+  Future<void> _estante(String nombre) async {
+    final libro = ref.read(libroProvider);
+    try {
+      await libro.ponerEstante(widget.id, nombre);
+    } on ReglaRota catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+      return;
+    }
+    if (mounted) _releer();
+  }
+
+  Future<void> _favorito(ProductoVista p) async {
+    final libro = ref.read(libroProvider);
+    await libro.marcarFavorito(p.id, !p.favorito);
+    if (mounted) _releer();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Estilo.fondo,
+      body: Column(
+        children: [
+          const BarraVolver('Producto'),
+          Expanded(
+            child: FutureBuilder(
+              future: _datos,
+              builder: (context, snap) {
+                if (snap.hasError) {
+                  return Center(child: Text('Error: ${snap.error}'));
+                }
+                if (!snap.hasData && snap.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final ficha = snap.data;
+                if (ficha == null) {
+                  return const Center(
+                    child: Text(
+                      'No está ese producto.',
+                      style: TextStyle(fontSize: 22),
+                    ),
+                  );
+                }
+                return _cuerpo(ficha);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cuerpo(_Ficha ficha) {
+    final p = ficha.producto;
+    final sucio = p.precioVenta != _borrador;
+    final guardar = sucio
+        ? 'Guardar ${textoDesdeCentavos(_borrador)}'
+        : 'Este precio está bien';
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        Center(
+          child: FotoProducto(
+            fotoRuta: p.fotoRuta,
+            codigoOrigen: p.codigoOrigen,
+            estante: p.estante,
+            lado: 140,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                key: const Key('camara'),
+                style: _relleno(Estilo.azul, Colors.white),
+                onPressed: () => _foto(true),
+                icon: const Icon(Icons.photo_camera),
+                label: const Text('Cámara', textAlign: TextAlign.center),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                key: const Key('galeria'),
+                style: _relleno(Colors.white, Estilo.azul),
+                onPressed: () => _foto(false),
+                icon: const Icon(Icons.photo_library),
+                label: const Text('Galería', textAlign: TextAlign.center),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('nombre'),
+          controller: _nombre,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            labelText: 'Nombre',
+            filled: true,
+            fillColor: Colors.white,
+          ),
+          onSubmitted: (_) => _guardarNombre(),
+        ),
+        const SizedBox(height: 8),
+        FilledButton(
+          key: const Key('guardar_nombre'),
+          style: _relleno(Colors.white, Estilo.azul),
+          onPressed: _guardarNombre,
+          child: const Text('Guardar nombre', textAlign: TextAlign.center),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          key: const Key('favorito'),
+          style: _relleno(Colors.white, Estilo.textoOscuro),
+          onPressed: () => _favorito(p),
+          icon: Icon(
+            p.favorito ? Icons.star : Icons.star_border,
+            color: Estilo.azul,
+          ),
+          label: Text(
+            p.favorito ? 'Favorito' : 'Marcar favorito',
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: sucio
+              ? Column(
+                  children: [
+                    Text(
+                      textoDesdeCentavos(_borrador),
+                      key: const Key('precio_numero'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const Text('Sin guardar', style: TextStyle(fontSize: 18)),
+                  ],
+                )
+              : CartelitoPrecio(
+                  centavos: p.precioVenta,
+                  confirmado: p.precioConfirmado,
+                  tamano: 32,
+                ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                key: const Key('menos_050'),
+                style: _relleno(Colors.white, Estilo.azul),
+                onPressed: () => _mover(-_pasoCentavos),
+                child: const Text('− 0,50', textAlign: TextAlign.center),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                key: const Key('mas_050'),
+                style: _relleno(Colors.white, Estilo.azul),
+                onPressed: () => _mover(_pasoCentavos),
+                child: const Text('+ 0,50', textAlign: TextAlign.center),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          key: const Key('guardar_precio'),
+          style: _relleno(sucio ? Estilo.azul : Estilo.cobrar, Colors.white),
+          onPressed: () => _guardar(p),
+          child: Text(guardar, textAlign: TextAlign.center),
+        ),
+        ..._guia(ficha.costo, ficha.referencias),
+        const Divider(height: 32, thickness: 2),
+        const Text(
+          'Cuántos hay',
+          style: TextStyle(fontSize: 18, color: Color(0xFF4A5068)),
+        ),
+        Text(
+          ficha.stock == null ? 'Sin contar' : '${ficha.stock}',
+          key: const Key('stock'),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                key: const Key('contar'),
+                style: _relleno(Estilo.azul, Colors.white),
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PantallaLlegada(
+                        productoId: p.id,
+                        soloConteo: true,
+                      ),
+                    ),
+                  );
+                  if (mounted) _releer();
+                },
+                child: const Text('Contar', textAlign: TextAlign.center),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                key: const Key('llegaron'),
+                style: _relleno(Estilo.azul, Colors.white),
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PantallaLlegada(productoId: p.id),
+                    ),
+                  );
+                  if (mounted) _releer();
+                },
+                child: const Text('Llegaron más', textAlign: TextAlign.center),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Estante',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        for (final nombre in Estilo.estantes)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FilledButton(
+              key: Key('estante_$nombre'),
+              style: _relleno(
+                p.estante == nombre ? Estilo.azul : Colors.white,
+                p.estante == nombre ? Colors.white : Estilo.azul,
+              ),
+              onPressed: () => _estante(nombre),
+              child: Text(
+                p.estante == nombre ? '$nombre, elegido' : nombre,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _error!,
+            style: const TextStyle(fontSize: 18, color: Estilo.deuda),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+ButtonStyle _relleno(Color fondo, Color tinta) => FilledButton.styleFrom(
+  minimumSize: const Size(0, Estilo.botonAlto),
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+  textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+  backgroundColor: fondo,
+  foregroundColor: tinta,
+);
+
+List<Widget> _guia(int? costo, List<ReferenciaVista> refs) {
+  final elegidas = _unaPorTipo(refs);
+  if (costo == null && elegidas.isEmpty) return const [];
+  return [
+    const Divider(height: 32, thickness: 2),
+    if (costo != null)
+      _linea(
+        'Te costó',
+        textoDesdeCentavos(costo),
+        'guia_te_costo',
+      ),
+    for (final r in elegidas)
+      _linea(_etiqueta(r.lugarTipo), _textoRef(r), 'guia_${r.lugarTipo}'),
+  ];
+}
+
+/// La más nueva de cada tipo. [refs] ya viene de la más nueva a la más vieja.
+List<ReferenciaVista> _unaPorTipo(List<ReferenciaVista> refs) {
+  final porTipo = <String, ReferenciaVista>{};
+  for (final r in refs) {
+    porTipo.putIfAbsent(r.lugarTipo, () => r);
+  }
+  const orden = ['supermercado', 'mercado', 'barrio'];
+  return [
+    for (final t in orden)
+      if (porTipo.containsKey(t)) porTipo[t]!,
+    for (final e in porTipo.entries)
+      if (!orden.contains(e.key)) e.value,
+  ];
+}
+
+String _etiqueta(String tipo) => switch (tipo) {
+  'supermercado' => 'En supermercado',
+  'mercado' => 'En mercado',
+  'barrio' => 'En barrio',
+  _ => 'En $tipo',
+};
+
+String _textoRef(ReferenciaVista r) {
+  final precio = textoDesdeCentavos(r.centavos);
+  final fecha = r.fecha;
+  if (fecha == null) return precio;
+  final mes = _meses[DateTime.fromMillisecondsSinceEpoch(fecha).month - 1];
+  return '$precio en $mes';
+}
+
+Widget _linea(String titulo, String valor, String clave) => Padding(
+  padding: const EdgeInsets.only(bottom: 10),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        titulo,
+        style: const TextStyle(fontSize: 18, color: Color(0xFF4A5068)),
+      ),
+      Text(
+        valor,
+        key: Key(clave),
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+      ),
+    ],
+  ),
+);
