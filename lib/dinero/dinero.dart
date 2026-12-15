@@ -74,3 +74,43 @@ int montoLinea(int precioUnitarioCentavos, int cantidad) {
   }
   return precioUnitarioCentavos * cantidad;
 }
+
+/// Billetes y monedas de Bolivia para dar vuelto, en centavos, de mayor a menor.
+const denominaciones = [
+  20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, //
+];
+
+/// Vuelto = lo que pagó menos el total. Si pagó de menos, avisa (nunca devuelve negativo).
+int vuelto(int totalCentavos, int pagoCentavos) {
+  if (totalCentavos < 0 || pagoCentavos < 0) {
+    throw ArgumentError('Los montos no pueden ser negativos.');
+  }
+  if (pagoCentavos < totalCentavos) {
+    throw ArgumentError.value(
+      pagoCentavos,
+      'pago',
+      'es menos que el total (faltan ${totalCentavos - pagoCentavos} centavos)',
+    );
+  }
+  return pagoCentavos - totalCentavos;
+}
+
+/// Reparto del vuelto en billetes y monedas (denominación → cantidad), de mayor a menor.
+/// NULL si no se puede dar exacto (la moneda más chica es de 0,10): entonces se muestra solo el monto.
+Map<int, int>? repartoVuelto(int vueltoCentavos) {
+  if (vueltoCentavos < 0) {
+    throw ArgumentError.value(vueltoCentavos, 'vuelto', 'no puede ser negativo');
+  }
+  var resto = vueltoCentavos;
+  final reparto = <int, int>{};
+  for (final d in denominaciones) {
+    final n = resto ~/ d;
+    if (n > 0) reparto[d] = n;
+    resto -= n * d;
+  }
+  return resto == 0 ? reparto : null;
+}
+
+/// Compara la plata contada con la que debería haber: >0 sobra, <0 falta, 0 está justo.
+int diferenciaCaja({required int contado, required int esperado}) =>
+    contado - esperado;

@@ -122,4 +122,30 @@ void main() {
     );
     await db.close();
   });
+
+  test('v3 → v4 conserva todo y agrega conteos_caja protegida', () async {
+    final schema = await verifier.schemaAt(3);
+    const p = '11111111-1111-4111-8111-111111111111';
+    schema.rawDatabase.execute(
+      "INSERT INTO productos (id, codigo_origen, nombre, creado_en) VALUES ('$p', 'T-001', 'Pan', 1)",
+    );
+    final db = BaseDatos(schema.newConnection());
+    await verifier.migrateAndValidate(db, 4);
+    final n = await db.customSelect('SELECT count(*) AS n FROM productos').getSingle();
+    expect(n.read<int>('n'), 1);
+    const c = '77777777-7777-4777-8777-777777777777';
+    await db.customStatement(
+      "INSERT INTO conteos_caja (id, centavos, fecha, usuario, creado_en) VALUES ('$c', 0, 1, 'abuela', 1)",
+    );
+    await expectLater(db.customStatement('UPDATE conteos_caja SET centavos = 5'), throwsA(anything));
+    await expectLater(db.customStatement('DELETE FROM conteos_caja'), throwsA(anything));
+    await expectLater(
+      db.customStatement(
+        "INSERT INTO conteos_caja (id, centavos, fecha, usuario, creado_en) "
+        "VALUES ('88888888-8888-4888-8888-888888888888', -1, 1, 'abuela', 1)",
+      ),
+      throwsA(anything),
+    );
+    await db.close();
+  });
 }

@@ -1906,6 +1906,414 @@ class PreciosCompanion extends UpdateCompanion<Precio> {
   }
 }
 
+class ConteosCaja extends Table with TableInfo<ConteosCaja, ConteosCajaData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  ConteosCaja(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB \'*[^0-9a-f-]*\' AND substr(id, 9, 1) = \'-\' AND substr(id, 14, 1) = \'-\' AND substr(id, 19, 1) = \'-\' AND substr(id, 24, 1) = \'-\')',
+  );
+  static const VerificationMeta _centavosMeta = const VerificationMeta(
+    'centavos',
+  );
+  late final GeneratedColumn<int> centavos = GeneratedColumn<int>(
+    'centavos',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (centavos >= 0)',
+  );
+  static const VerificationMeta _fechaMeta = const VerificationMeta('fecha');
+  late final GeneratedColumn<int> fecha = GeneratedColumn<int>(
+    'fecha',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _usuarioMeta = const VerificationMeta(
+    'usuario',
+  );
+  late final GeneratedColumn<String> usuario = GeneratedColumn<String>(
+    'usuario',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (usuario IN (\'abuela\'))',
+  );
+  static const VerificationMeta _notaMeta = const VerificationMeta('nota');
+  late final GeneratedColumn<String> nota = GeneratedColumn<String>(
+    'nota',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _creadoEnMeta = const VerificationMeta(
+    'creadoEn',
+  );
+  late final GeneratedColumn<int> creadoEn = GeneratedColumn<int>(
+    'creado_en',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    centavos,
+    fecha,
+    usuario,
+    nota,
+    creadoEn,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'conteos_caja';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ConteosCajaData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('centavos')) {
+      context.handle(
+        _centavosMeta,
+        centavos.isAcceptableOrUnknown(data['centavos']!, _centavosMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_centavosMeta);
+    }
+    if (data.containsKey('fecha')) {
+      context.handle(
+        _fechaMeta,
+        fecha.isAcceptableOrUnknown(data['fecha']!, _fechaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fechaMeta);
+    }
+    if (data.containsKey('usuario')) {
+      context.handle(
+        _usuarioMeta,
+        usuario.isAcceptableOrUnknown(data['usuario']!, _usuarioMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_usuarioMeta);
+    }
+    if (data.containsKey('nota')) {
+      context.handle(
+        _notaMeta,
+        nota.isAcceptableOrUnknown(data['nota']!, _notaMeta),
+      );
+    }
+    if (data.containsKey('creado_en')) {
+      context.handle(
+        _creadoEnMeta,
+        creadoEn.isAcceptableOrUnknown(data['creado_en']!, _creadoEnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_creadoEnMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ConteosCajaData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ConteosCajaData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      centavos: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}centavos'],
+      )!,
+      fecha: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fecha'],
+      )!,
+      usuario: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}usuario'],
+      )!,
+      nota: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nota'],
+      ),
+      creadoEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}creado_en'],
+      )!,
+    );
+  }
+
+  @override
+  ConteosCaja createAlias(String alias) {
+    return ConteosCaja(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class ConteosCajaData extends DataClass implements Insertable<ConteosCajaData> {
+  final String id;
+  final int centavos;
+  final int fecha;
+  final String usuario;
+  final String? nota;
+  final int creadoEn;
+  const ConteosCajaData({
+    required this.id,
+    required this.centavos,
+    required this.fecha,
+    required this.usuario,
+    this.nota,
+    required this.creadoEn,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['centavos'] = Variable<int>(centavos);
+    map['fecha'] = Variable<int>(fecha);
+    map['usuario'] = Variable<String>(usuario);
+    if (!nullToAbsent || nota != null) {
+      map['nota'] = Variable<String>(nota);
+    }
+    map['creado_en'] = Variable<int>(creadoEn);
+    return map;
+  }
+
+  ConteosCajaCompanion toCompanion(bool nullToAbsent) {
+    return ConteosCajaCompanion(
+      id: Value(id),
+      centavos: Value(centavos),
+      fecha: Value(fecha),
+      usuario: Value(usuario),
+      nota: nota == null && nullToAbsent ? const Value.absent() : Value(nota),
+      creadoEn: Value(creadoEn),
+    );
+  }
+
+  factory ConteosCajaData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ConteosCajaData(
+      id: serializer.fromJson<String>(json['id']),
+      centavos: serializer.fromJson<int>(json['centavos']),
+      fecha: serializer.fromJson<int>(json['fecha']),
+      usuario: serializer.fromJson<String>(json['usuario']),
+      nota: serializer.fromJson<String?>(json['nota']),
+      creadoEn: serializer.fromJson<int>(json['creado_en']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'centavos': serializer.toJson<int>(centavos),
+      'fecha': serializer.toJson<int>(fecha),
+      'usuario': serializer.toJson<String>(usuario),
+      'nota': serializer.toJson<String?>(nota),
+      'creado_en': serializer.toJson<int>(creadoEn),
+    };
+  }
+
+  ConteosCajaData copyWith({
+    String? id,
+    int? centavos,
+    int? fecha,
+    String? usuario,
+    Value<String?> nota = const Value.absent(),
+    int? creadoEn,
+  }) => ConteosCajaData(
+    id: id ?? this.id,
+    centavos: centavos ?? this.centavos,
+    fecha: fecha ?? this.fecha,
+    usuario: usuario ?? this.usuario,
+    nota: nota.present ? nota.value : this.nota,
+    creadoEn: creadoEn ?? this.creadoEn,
+  );
+  ConteosCajaData copyWithCompanion(ConteosCajaCompanion data) {
+    return ConteosCajaData(
+      id: data.id.present ? data.id.value : this.id,
+      centavos: data.centavos.present ? data.centavos.value : this.centavos,
+      fecha: data.fecha.present ? data.fecha.value : this.fecha,
+      usuario: data.usuario.present ? data.usuario.value : this.usuario,
+      nota: data.nota.present ? data.nota.value : this.nota,
+      creadoEn: data.creadoEn.present ? data.creadoEn.value : this.creadoEn,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConteosCajaData(')
+          ..write('id: $id, ')
+          ..write('centavos: $centavos, ')
+          ..write('fecha: $fecha, ')
+          ..write('usuario: $usuario, ')
+          ..write('nota: $nota, ')
+          ..write('creadoEn: $creadoEn')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, centavos, fecha, usuario, nota, creadoEn);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ConteosCajaData &&
+          other.id == this.id &&
+          other.centavos == this.centavos &&
+          other.fecha == this.fecha &&
+          other.usuario == this.usuario &&
+          other.nota == this.nota &&
+          other.creadoEn == this.creadoEn);
+}
+
+class ConteosCajaCompanion extends UpdateCompanion<ConteosCajaData> {
+  final Value<String> id;
+  final Value<int> centavos;
+  final Value<int> fecha;
+  final Value<String> usuario;
+  final Value<String?> nota;
+  final Value<int> creadoEn;
+  final Value<int> rowid;
+  const ConteosCajaCompanion({
+    this.id = const Value.absent(),
+    this.centavos = const Value.absent(),
+    this.fecha = const Value.absent(),
+    this.usuario = const Value.absent(),
+    this.nota = const Value.absent(),
+    this.creadoEn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ConteosCajaCompanion.insert({
+    required String id,
+    required int centavos,
+    required int fecha,
+    required String usuario,
+    this.nota = const Value.absent(),
+    required int creadoEn,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       centavos = Value(centavos),
+       fecha = Value(fecha),
+       usuario = Value(usuario),
+       creadoEn = Value(creadoEn);
+  static Insertable<ConteosCajaData> custom({
+    Expression<String>? id,
+    Expression<int>? centavos,
+    Expression<int>? fecha,
+    Expression<String>? usuario,
+    Expression<String>? nota,
+    Expression<int>? creadoEn,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (centavos != null) 'centavos': centavos,
+      if (fecha != null) 'fecha': fecha,
+      if (usuario != null) 'usuario': usuario,
+      if (nota != null) 'nota': nota,
+      if (creadoEn != null) 'creado_en': creadoEn,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ConteosCajaCompanion copyWith({
+    Value<String>? id,
+    Value<int>? centavos,
+    Value<int>? fecha,
+    Value<String>? usuario,
+    Value<String?>? nota,
+    Value<int>? creadoEn,
+    Value<int>? rowid,
+  }) {
+    return ConteosCajaCompanion(
+      id: id ?? this.id,
+      centavos: centavos ?? this.centavos,
+      fecha: fecha ?? this.fecha,
+      usuario: usuario ?? this.usuario,
+      nota: nota ?? this.nota,
+      creadoEn: creadoEn ?? this.creadoEn,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (centavos.present) {
+      map['centavos'] = Variable<int>(centavos.value);
+    }
+    if (fecha.present) {
+      map['fecha'] = Variable<int>(fecha.value);
+    }
+    if (usuario.present) {
+      map['usuario'] = Variable<String>(usuario.value);
+    }
+    if (nota.present) {
+      map['nota'] = Variable<String>(nota.value);
+    }
+    if (creadoEn.present) {
+      map['creado_en'] = Variable<int>(creadoEn.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ConteosCajaCompanion(')
+          ..write('id: $id, ')
+          ..write('centavos: $centavos, ')
+          ..write('fecha: $fecha, ')
+          ..write('usuario: $usuario, ')
+          ..write('nota: $nota, ')
+          ..write('creadoEn: $creadoEn, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class PreciosReferencia extends Table
     with TableInfo<PreciosReferencia, PreciosReferenciaData> {
   @override
@@ -3776,6 +4184,23 @@ abstract class _$BaseDatos extends GeneratedDatabase {
     'precios_por_producto',
     'CREATE INDEX precios_por_producto ON precios (producto_id, tipo, vigente_desde)',
   );
+  late final ConteosCaja conteosCaja = ConteosCaja(this);
+  late final Index conteosCajaPorFecha = Index(
+    'conteos_caja_por_fecha',
+    'CREATE INDEX conteos_caja_por_fecha ON conteos_caja (fecha)',
+  );
+  late final Trigger conteosCajaSinUpdate = Trigger(
+    'CREATE TRIGGER conteos_caja_sin_update BEFORE UPDATE ON conteos_caja BEGIN SELECT RAISE (ABORT, \'conteos_caja es solo-agregar: un conteo nuevo es una fila nueva\'); END',
+    'conteos_caja_sin_update',
+  );
+  late final Trigger conteosCajaSinDelete = Trigger(
+    'CREATE TRIGGER conteos_caja_sin_delete BEFORE DELETE ON conteos_caja BEGIN SELECT RAISE (ABORT, \'conteos_caja es solo-agregar: no se borra historial\'); END',
+    'conteos_caja_sin_delete',
+  );
+  late final Trigger conteosCajaSinReemplazo = Trigger(
+    'CREATE TRIGGER conteos_caja_sin_reemplazo BEFORE INSERT ON conteos_caja WHEN EXISTS (SELECT 1 FROM conteos_caja WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'conteos_caja es solo-agregar: ese id ya existe\'); END',
+    'conteos_caja_sin_reemplazo',
+  );
   late final PreciosReferencia preciosReferencia = PreciosReferencia(this);
   late final Index preciosReferenciaPorProducto = Index(
     'precios_referencia_por_producto',
@@ -3941,6 +4366,11 @@ abstract class _$BaseDatos extends GeneratedDatabase {
     unaSolaCuentaPropia,
     precios,
     preciosPorProducto,
+    conteosCaja,
+    conteosCajaPorFecha,
+    conteosCajaSinUpdate,
+    conteosCajaSinDelete,
+    conteosCajaSinReemplazo,
     preciosReferencia,
     preciosReferenciaPorProducto,
     preciosReferenciaSinUpdate,
@@ -3967,6 +4397,27 @@ abstract class _$BaseDatos extends GeneratedDatabase {
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conteos_caja',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conteos_caja',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'conteos_caja',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'precios_referencia',
@@ -5749,6 +6200,230 @@ typedef $PreciosProcessedTableManager =
       Precio,
       PrefetchHooks Function({bool productoId})
     >;
+typedef $ConteosCajaCreateCompanionBuilder = ConteosCajaCompanion Function({
+  required String id,
+  required int centavos,
+  required int fecha,
+  required String usuario,
+  Value<String?> nota,
+  required int creadoEn,
+  Value<int> rowid,
+});
+typedef $ConteosCajaUpdateCompanionBuilder = ConteosCajaCompanion Function({
+  Value<String> id,
+  Value<int> centavos,
+  Value<int> fecha,
+  Value<String> usuario,
+  Value<String?> nota,
+  Value<int> creadoEn,
+  Value<int> rowid,
+});
+
+class $ConteosCajaFilterComposer extends Composer<_$BaseDatos, ConteosCaja> {
+  $ConteosCajaFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get centavos => $composableBuilder(
+    column: $table.centavos,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get usuario => $composableBuilder(
+    column: $table.usuario,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nota => $composableBuilder(
+    column: $table.nota,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get creadoEn => $composableBuilder(
+    column: $table.creadoEn,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $ConteosCajaOrderingComposer extends Composer<_$BaseDatos, ConteosCaja> {
+  $ConteosCajaOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get centavos => $composableBuilder(
+    column: $table.centavos,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get usuario => $composableBuilder(
+    column: $table.usuario,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nota => $composableBuilder(
+    column: $table.nota,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get creadoEn => $composableBuilder(
+    column: $table.creadoEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $ConteosCajaAnnotationComposer
+    extends Composer<_$BaseDatos, ConteosCaja> {
+  $ConteosCajaAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get centavos =>
+      $composableBuilder(column: $table.centavos, builder: (column) => column);
+
+  GeneratedColumn<int> get fecha =>
+      $composableBuilder(column: $table.fecha, builder: (column) => column);
+
+  GeneratedColumn<String> get usuario =>
+      $composableBuilder(column: $table.usuario, builder: (column) => column);
+
+  GeneratedColumn<String> get nota =>
+      $composableBuilder(column: $table.nota, builder: (column) => column);
+
+  GeneratedColumn<int> get creadoEn =>
+      $composableBuilder(column: $table.creadoEn, builder: (column) => column);
+}
+
+class $ConteosCajaTableManager
+    extends
+        RootTableManager<
+          _$BaseDatos,
+          ConteosCaja,
+          ConteosCajaData,
+          $ConteosCajaFilterComposer,
+          $ConteosCajaOrderingComposer,
+          $ConteosCajaAnnotationComposer,
+          $ConteosCajaCreateCompanionBuilder,
+          $ConteosCajaUpdateCompanionBuilder,
+          (
+            ConteosCajaData,
+            BaseReferences<_$BaseDatos, ConteosCaja, ConteosCajaData>,
+          ),
+          ConteosCajaData,
+          PrefetchHooks Function()
+        > {
+  $ConteosCajaTableManager(_$BaseDatos db, ConteosCaja table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $ConteosCajaFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $ConteosCajaOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $ConteosCajaAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> centavos = const Value.absent(),
+                Value<int> fecha = const Value.absent(),
+                Value<String> usuario = const Value.absent(),
+                Value<String?> nota = const Value.absent(),
+                Value<int> creadoEn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ConteosCajaCompanion(
+                id: id,
+                centavos: centavos,
+                fecha: fecha,
+                usuario: usuario,
+                nota: nota,
+                creadoEn: creadoEn,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int centavos,
+                required int fecha,
+                required String usuario,
+                Value<String?> nota = const Value.absent(),
+                required int creadoEn,
+                Value<int> rowid = const Value.absent(),
+              }) => ConteosCajaCompanion.insert(
+                id: id,
+                centavos: centavos,
+                fecha: fecha,
+                usuario: usuario,
+                nota: nota,
+                creadoEn: creadoEn,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<ConteosCaja, ConteosCajaData>(table),
+                  BaseReferences<_$BaseDatos, ConteosCaja, ConteosCajaData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $ConteosCajaProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseDatos,
+      ConteosCaja,
+      ConteosCajaData,
+      $ConteosCajaFilterComposer,
+      $ConteosCajaOrderingComposer,
+      $ConteosCajaAnnotationComposer,
+      $ConteosCajaCreateCompanionBuilder,
+      $ConteosCajaUpdateCompanionBuilder,
+      (
+        ConteosCajaData,
+        BaseReferences<_$BaseDatos, ConteosCaja, ConteosCajaData>,
+      ),
+      ConteosCajaData,
+      PrefetchHooks Function()
+    >;
 typedef $PreciosReferenciaCreateCompanionBuilder =
     PreciosReferenciaCompanion Function({
       required String id,
@@ -6848,6 +7523,8 @@ class $BaseDatosManager {
   $ConteosTableManager get conteos => $ConteosTableManager(_db, _db.conteos);
   $CuentasTableManager get cuentas => $CuentasTableManager(_db, _db.cuentas);
   $PreciosTableManager get precios => $PreciosTableManager(_db, _db.precios);
+  $ConteosCajaTableManager get conteosCaja =>
+      $ConteosCajaTableManager(_db, _db.conteosCaja);
   $PreciosReferenciaTableManager get preciosReferencia =>
       $PreciosReferenciaTableManager(_db, _db.preciosReferencia);
   $MovimientosTableManager get movimientos =>

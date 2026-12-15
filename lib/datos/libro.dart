@@ -432,6 +432,69 @@ class Libro {
     return f?.read<String?>('codigo_origen');
   }
 
+  // ===== Orden 2: caja exacta y venta completa =====
+
+  /// La abuela contó la plata que hay en la caja. Fila nueva: no se corrige un conteo, se hace otro.
+  Future<String> registrarConteoCaja(int centavos, {String? nota}) async {
+    if (centavos < 0) throw ReglaRota('La plata contada no puede ser negativa.');
+    final id = _nuevoId();
+    final ahora = _reloj();
+    await db.customInsert(
+      'INSERT INTO conteos_caja (id, centavos, fecha, usuario, nota, creado_en) '
+      'VALUES (?, ?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(id),
+        Variable.withInt(centavos),
+        Variable.withInt(ahora),
+        Variable.withString(Usuario.abuela.name),
+        Variable<String>(nota),
+        Variable.withInt(ahora),
+      ],
+      updates: {db.conteosCaja},
+    );
+    return id;
+  }
+
+  /// Último conteo de caja: (centavos, fecha) o NULL si nunca contó (caja desconocida, no 0).
+  Future<({int centavos, int fecha})?> ultimoConteoCaja() async {
+    final f = await db
+        .customSelect(
+          'SELECT centavos, fecha FROM conteos_caja ORDER BY fecha DESC, creado_en DESC, rowid DESC LIMIT 1',
+          readsFrom: {db.conteosCaja},
+        )
+        .getSingleOrNull();
+    if (f == null) return null;
+    return (centavos: f.read<int>('centavos'), fecha: f.read<int>('fecha'));
+  }
+
+  /// Plata que debería haber en la caja: último conteo + lo que entró y salió después.
+  /// NULL = nunca se contó. Un movimiento de la misma fecha exacta que el conteo ya está incluido en él.
+  Future<int?> cajaEsperada() async {
+    final c = await ultimoConteoCaja();
+    if (c == null) return null;
+    final despues = await cajaEntre(c.fecha + 1, _reloj() + 1);
+    return c.centavos + despues;
+  }
+
+  /// Anula una venta entera (todos sus productos) por su grupo, con motivo. Todo o nada.
+  /// Devuelve los ids de las anulaciones. Lo ya anulado no se anula dos veces.
+  Future<List<String>> anularGrupo(String grupoId, String motivo) async {
+    if (motivo.trim().isEmpty) throw ReglaRota('Escribí por qué se anula.');
+    return db.transaction(() async {
+      final filas = await db
+          .customSelect(
+            'SELECT id FROM movimientos_vigentes WHERE grupo_id = ? ORDER BY creado_en',
+            variables: [Variable.withString(grupoId)],
+            readsFrom: {db.movimientos},
+          )
+          .get();
+      if (filas.isEmpty) throw ReglaRota('Esa venta no existe o ya está anulada.');
+      return [
+        for (final f in filas) await _anular(f.read<String>('id'), motivo.trim()),
+      ];
+    });
+  }
+
   // ===== Beta 2: precio confirmado, repaso, más vendidos, monto suelto =====
 
   /// La abuela dice «este precio está bien»: se agrega una fila nueva con el mismo
@@ -528,6 +591,7 @@ class Libro {
     TipoSalida tipo = TipoSalida.venta,
     String? cuentaId,
     String? nota,
+    String? grupoId,
   }) {
     if (montoCentavos <= 0) throw ReglaRota('Poné cuánto es.');
     return db.transaction(() async {
@@ -537,6 +601,7 @@ class Libro {
         1,
         tipo: tipo,
         cuentaId: cuentaId,
+        grupoId: grupoId,
         precioPuesto: montoCentavos,
       );
     });
@@ -819,14 +884,28 @@ class Libro {
   });
 
   /// Vende varios productos juntos (un «ticket»): todos con el mismo grupo, todo o nada.
+  ///
+  /// [montosSueltos] suma montos sin producto (caramelos, pan) a la misma venta.
+  /// A la caja entra el total de la venta; el billete con que pagan no se guarda (el vuelto se calcula).
   Future<String> registrarVentaVarios(
     Map<String, int> cantidades, {
     TipoSalida tipo = TipoSalida.venta,
     String? cuentaId,
+    List<int> montosSueltos = const [],
   }) async {
-    if (cantidades.isEmpty) throw ReglaRota('No hay nada para cobrar.');
+    if (cantidades.isEmpty && montosSueltos.isEmpty) {
+      throw ReglaRota('No hay nada para cobrar.');
+    }
     final grupo = _nuevoId();
     return await db.transaction(() async {
+      for (final m in montosSueltos) {
+        await registrarMontoSuelto(
+          m,
+          tipo: tipo,
+          cuentaId: cuentaId,
+          grupoId: grupo,
+        );
+      }
       for (final e in cantidades.entries) {
         await registrarSalida(
           e.key,
