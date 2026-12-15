@@ -91,7 +91,10 @@ class Importador {
   ) async {
     const archivo = 'productos.csv';
     final res = r.productos;
-    await for (final f in _filas(csv, archivo, ['nombre'], res)) {
+    await for (final f in _filas(csv, archivo, [
+      'codigo_origen',
+      'nombre',
+    ], res)) {
       try {
         final codigo = f.dato('codigo_origen');
         final partes = _partes(codigo).toList();
