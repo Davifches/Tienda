@@ -7,8 +7,8 @@
 - [ ] Probar la beta en su Honor y anotar abajo qué encontró
 - [ ] Decir que sí a la firma definitiva (D-19). Recomendado: que Operaciones cree la clave en la laptop y el dueño guarde una copia en un USB. No frena nada hasta usar datos reales
 - [ ] Preguntarle a la abuela: si cobra con QR, a quién le debe y quién le debe hoy (para la beta 3)
-- [ ] Apuntar la cámara al QR de una factura de la tienda y contar qué muestra la página (¿fecha, total, productos?)
-- [ ] Averiguar si la abuela tiene NIT, en qué régimen está y si los proveedores le facturan con ese NIT
+- [x] Probar el QR de una factura: el dueño dice que funciona (15-dic). Qué datos muestra la página: sin confirmar
+- [x] La abuela compra con su NIT (lo dijo el dueño, 15-dic). Régimen: sin confirmar
 - [ ] Decidir si el consumo propio va a precio de venta o de compra (D-23). Mientras no decida, sigue a precio de venta
 
 ## De Operaciones, en orden
@@ -16,7 +16,7 @@ En cada punto, ver qué puede hacer Grok en paralelo.
 - [ ] **Beta 2** (orden 1 del buzón, [[Plan de la beta 2]]): catálogo, fotos, precios de referencia, repaso de precios, pantallas nuevas
 - [ ] Arreglar lo que salga de la beta
 - [ ] Firma definitiva, con el sí del dueño, y fotos dentro de la copia: antes de dársela a la abuela
-- [ ] Beta 3: cierre del día, QR, deudas con proveedores y ganancias
+- [ ] Beta 3: cierre del día, QR, deudas con proveedores, ganancias y los ajustes de [[Plan del catálogo]]
 
 ## Lo que encontró el dueño en la beta
 -

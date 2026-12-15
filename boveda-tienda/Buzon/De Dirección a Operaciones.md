@@ -4,6 +4,15 @@ Escribe solo [[Dirección]]. La orden más nueva va arriba. No se borran las vie
 Formato: número · fecha · qué hacer · cuándo está listo · estado (nueva / anulada).
 
 ---
+## Orden 3 · 15-dic-2026 · Que el dueño pueda ver la beta 2 · estado: nueva
+1. Unir las pantallas (015, 016 y 017), conectar Repasar y Mercadería en Inicio, arreglar las pruebas viejas que cambiaron por diseño, y pasar `flutter test` y `flutter analyze`. Las de `test/dinero/` no se cambian.
+2. **Armar el APK sin esperar las 340 fotos:** las que faltan usan el dibujo del estante. Las demás llegan en la versión siguiente.
+3. Comprobar que abre con 340 productos y que N-001 y N-002 están.
+4. Decirle al dueño dónde está el APK y cómo instalarlo en su Honor, sin borrar lo que tenga cargado.
+5. Las fotos siguen por tandas, primero lo que más se vende. Los ajustes de [[Plan del catálogo]] son de la beta 3: no sumarlos ahora.
+
+**Listo cuando:** el dueño tiene un APK de la beta 2 y la respuesta está en el buzón, con lo que quedó sin probar.
+
 ## Orden 2 · 15-dic-2026 · Cobro con vuelto y caja exacta · estado: nueva
 Se suma a la orden 1, no la reemplaza. Lo pidió el dueño: su abuela vende una Coca, le dan un billete de 20, da el cambio y la caja se calcula sola.
 1. **Base v3 (si todavía no la cerraste; si ya está unida, v4):** tabla `conteos_caja`, solo-agregar como `conteos`: centavos (0 o más), fecha, usuario, nota. Sin conteo, la caja es «desconocida», no 0.
