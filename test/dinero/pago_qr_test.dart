@@ -243,7 +243,7 @@ void main() {
           "VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '$id', 'billetes', 1)",
         ),
         throwsA(
-          predicate((e) => '$e'.contains('no se borra historial'), 'lo frena el trigger de borrado'),
+          predicate((e) => '$e'.contains('medios_pago es solo-agregar'), 'lo frena un trigger de solo-agregar'),
         ),
       );
       expect(await Libro(nueva).medioDe(id), MedioPago.qr);
