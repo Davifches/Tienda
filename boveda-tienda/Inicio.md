@@ -1,6 +1,6 @@
 # Tienda: inicio
 
-Oficina del proyecto. Se ve en Obsidian (laptop) y en GitHub (nube): es la misma carpeta, `boveda/`.
+Oficina del proyecto. Se ve en Obsidian (laptop) y en GitHub (nube): es la misma carpeta, `boveda-tienda/`.
 
 > El repo es **público**: acá no van el catálogo real, precios reales, nombres de clientes, teléfonos ni claves.
 

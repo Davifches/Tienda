@@ -1,4 +1,4 @@
-> Los mensajes para abrir los chats nuevos están en `boveda/Mensajes/`. Este archivo queda como contexto de la beta.
+> Los mensajes para abrir los chats nuevos están en `boveda-tienda/Mensajes/`. Este archivo queda como contexto de la beta.
 
 # Contexto para el próximo chat
 

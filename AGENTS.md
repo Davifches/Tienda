@@ -31,7 +31,7 @@ Grok no toca `test/dinero/`. Si hace falta cambiar algo ahí, se anota en `STATE
 Los tests de dinero **no se editan para que pasen**: se arregla la implementación. El que revisa mira también la implementación, no solo el diff del test.
 
 ## Cómo trabajamos
-- **Departamentos (desde el 15-dic, lo pidió el dueño):** el chat de la **nube es Dirección** (decide, ordena, revisa; no escribe código) y el de la **laptop es Operaciones** (ejecuta, habla con Grok, único que escribe código). Se hablan por `boveda/Buzon/`. Todo se ordena desde `boveda/Inicio.md`.
+- **Departamentos (desde el 15-dic, lo pidió el dueño):** el chat de la **nube es Dirección** (decide, ordena, revisa; no escribe código) y el de la **laptop es Operaciones** (ejecuta, habla con Grok, único que escribe código). Se hablan por `boveda-tienda/Buzon/`. Todo se ordena desde `boveda-tienda/Inicio.md`.
 - Claude trabaja en `claude/laughing-heisenberg-iuzjrk` (desde el 14-dic noche; antes `claude/opus-director-tienda` y `claude/lucid-heisenberg-uhw3sx`). Grok en `grok/ui-datos`. Nadie empuja a `main`.
 - Para ver lo del otro: `git fetch origin <rama>` y `git merge <rama>` en la propia rama. Se integra de a una rama, y se corren los tests después.
 - **Cada sesión termina con commit + push + el "siguiente paso" en `STATE.md`.** Una sesión nueva no tiene memoria: solo tiene el repo.
