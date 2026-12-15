@@ -67,6 +67,10 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
       'Producto nuevo',
     );
     if (nombre == null || !mounted) return;
+    if (nombre.trim().isEmpty) {
+      _avisar(context, 'Escribí el nombre del producto.');
+      return;
+    }
     try {
       final id = await ref
           .read(libroProvider)
@@ -78,8 +82,8 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => PantallaProducto(id: id)));
       _releer();
-    } on ArgumentError {
-      _avisar(context, 'Escribí el nombre del producto.');
+    } on ReglaRota catch (e) {
+      if (mounted) _avisar(context, e.mensaje);
     }
   }
 
@@ -243,7 +247,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
         _avisar(context, 'Precio guardado: ${textoDesdeCentavos(centavos)}');
       }
     } on MontoInvalido catch (e) {
-      _avisar(context, 'No entendí el precio: ${e.motivo}');
+      if (mounted) _avisar(context, 'No entendí el precio: ${e.motivo}');
     }
   }
 

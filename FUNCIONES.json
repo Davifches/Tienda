@@ -13,7 +13,7 @@
       "que": "Catálogo de productos con 4 estados y búsqueda rápida",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "Parcial (15-dic): lógica con tests (test/dinero/catalogo_test.dart: búsqueda sin tildes, favoritos primero, 4 estados). Pantalla de catálogo pendiente; 'Vender' ya lista los productos.",
+      "evidencia": "Parcial (15-dic): lógica con tests (test/dinero/catalogo_test.dart: búsqueda sin tildes, favoritos primero, 4 estados). Pantalla 'Productos' con widget tests (test/ui/productos_test.dart). Falta probar en el Honor.",
       "apoya": "grok"
     },
     {
@@ -29,21 +29,21 @@
       "que": "Cambiar precio de venta guardando historial (nunca pisar)",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "Parcial (15-dic): historial de precios probado (catalogo_test.dart F04); en 'Vender' la abuela pone precio a un producto sin precio (test/ui/pantallas_test.dart). Falta pantalla para cambiar un precio existente."
+      "evidencia": "Parcial (15-dic): historial de precios probado (catalogo_test.dart F04); en 'Vender' la abuela pone precio a un producto sin precio (test/ui/pantallas_test.dart). 'Cambiar precio' en 'Productos' agrega fila nueva (productos_test.dart). Falta probar en el Honor."
     },
     {
       "id": "F05",
       "que": "Agregar producto nuevo desde la app",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "Parcial (15-dic): Libro.crearProducto probado. Falta la pantalla."
+      "evidencia": "Parcial (15-dic): Libro.crearProducto y botón 'Agregar producto' (productos_test.dart). Falta probar en el Honor."
     },
     {
       "id": "F06",
       "que": "Marcar qué productos existen / cambiar estado",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "Parcial (15-dic): cambiarEstado/renombrar/favorito/foto probados. Falta la pantalla."
+      "evidencia": "Parcial (15-dic): cambiarEstado/renombrar/favorito/foto probados; pantalla con estado y favorito. Faltan botones de renombrar y de foto."
     },
     {
       "id": "F07",
@@ -57,7 +57,7 @@
       "que": "Fiados: deudas de clientes con saldo calculado",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "Parcial: saldo de fiado probado (libro_test.dart); 'Fiado' en 'Vender' con elegir/crear cliente. Falta pantalla de cobro y lista de deudas."
+      "evidencia": "Parcial: saldo de fiado probado (libro_test.dart); 'Fiado' en 'Vender' con elegir/crear cliente. Pantalla 'Fiado' con deudas y 'Me pagó' (test/ui/fiado_test.dart). Falta probar en el Honor."
     },
     {
       "id": "F09",
@@ -92,7 +92,7 @@
       "que": "Respaldo y restauración",
       "dueño": "claude",
       "passes": false,
-      "evidencia": "Parcial (15-dic): exportar respaldo (VACUUM INTO + compartir) probado: la copia da los mismos saldos (test/dinero/respaldo_test.dart). Falta restaurar."
+      "evidencia": "Parcial (15-dic): exportar respaldo (VACUUM INTO + compartir) probado: la copia da los mismos saldos (test/dinero/respaldo_test.dart). Restaurar desde respaldos del mismo teléfono probado (restaurar_test.dart). Falta restaurar desde un archivo de afuera e incluir fotos."
     },
     {
       "id": "F14",

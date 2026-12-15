@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../datos/base_datos.dart';
 import '../datos/libro.dart';
@@ -14,6 +17,17 @@ final baseDatosProvider = Provider<BaseDatos>((ref) {
   final db = BaseDatos();
   ref.onDispose(db.close);
   return db;
+});
+
+/// Carpeta donde se guardan los respaldos. En los tests se reemplaza por una temporal.
+final carpetaRespaldosProvider = FutureProvider<Directory>(
+  (ref) => getApplicationDocumentsDirectory(),
+);
+
+/// Archivo de la base del teléfono (el que usa `driftDatabase(name: 'tienda')`).
+final archivoBaseProvider = FutureProvider<File>((ref) async {
+  final c = await ref.watch(carpetaRespaldosProvider.future);
+  return File('${c.path}${Platform.pathSeparator}tienda.sqlite');
 });
 
 final libroProvider = Provider<Libro>(

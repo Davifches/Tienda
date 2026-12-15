@@ -5,6 +5,9 @@ import 'package:share_plus/share_plus.dart';
 
 import '../datos/respaldo.dart';
 import 'caja_hoy.dart';
+import 'fiado.dart';
+import 'productos.dart';
+import 'restaurar.dart';
 import 'proveedores.dart';
 import 'vender.dart';
 
@@ -76,12 +79,34 @@ class PantallaInicio extends ConsumerWidget {
             () => ir(const PantallaCajaHoy()),
             key: const Key('ir_caja'),
           ),
+          boton(
+            'Fiado',
+            Icons.people,
+            () => ir(const PantallaFiado()),
+            key: const Key('ir_fiado'),
+          ),
+          boton(
+            'Productos',
+            Icons.inventory_2,
+            () => ir(const PantallaProductos()),
+            key: const Key('ir_productos'),
+          ),
           const SizedBox(height: 24),
           OutlinedButton.icon(
             onPressed: () => _respaldar(context, ref),
             icon: const Icon(Icons.save_alt, size: 32),
             label: const Text(
               'Guardar respaldo',
+              style: TextStyle(fontSize: 22),
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const Key('ir_restaurar'),
+            onPressed: () => ir(const PantallaRestaurar()),
+            icon: const Icon(Icons.restore, size: 32),
+            label: const Text(
+              'Restaurar respaldo',
               style: TextStyle(fontSize: 22),
             ),
           ),

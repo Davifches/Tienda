@@ -9,7 +9,8 @@ Cada agente edita **solo su sección**. Al terminar una sesión: commit + push +
 Ojo: `sdkmanager.bat` en Git Bash no acepta `;` en los nombres: usar `ndk/28.2.13676358`, no `ndk;28.2...`.
 **Grok por CLI:** carpeta `Documents/Tienda-grok` (rama `grok/ui-datos`). Comando que funciona: `grok --prompt-file tienda-pedido-NN.md -m grok-4.7 --effort medium --cwd C:/Users/59172/Documents/Tienda-grok --permission-mode acceptEdits --allow WebFetch --allow WebSearch --allow XSearch --allow Write --allow StrReplace --allow Read --allow Grep --allow Glob --deny Shell`. **XSearch no está disponible en esta cuenta** (la web sí). Sin los `--allow`, la corrida sin pantalla se frena al pedir permiso. Claude hace commit/push de lo que Grok escribe. Cada uso se anota en `claude-grok-lab/mensajes/grok-noche.md` (cupo compartido con Robot escritor).
 **Hecho (15-dic, madrugada):** hook de `test/dinero/` arreglado para Windows (antes no protegía nada) + solo crear; plugin `dart-and-flutter`; trabajo de la nube (etapas 2 y 3) unido y **probado en la laptop**; revisión de Grok `rev-01` (en `grok/ui-datos`): 5 arreglos con tests (D-29), hallazgo 3 decidido provisional (D-30). `flutter test` → 96 OK, `flutter analyze` limpio. Pedidos 07/08 duplicados: quedan los de la nube.
-**Siguiente paso:** ver «Plan de la noche» en `PLAN_NOCHE.md` y el estado de cada bloque abajo.
+**Hecho (15-dic, tarde):** pantallas Fiado, Productos y Restaurar respaldo. `flutter test` → 114 OK, `flutter analyze` limpio. **Beta 1** armada: `flutter build apk --release --target-platform android-arm64` → 18,9 MB, firmada con la clave de prueba (no sirve para datos reales). Grok terminó inv-01, 07 y 08 (en `grok/ui-datos`; links sin abrir por Claude).
+**Siguiente paso:** el dueño prueba la beta en SU Honor X7C. Seguir `PROXIMO_CHAT.md` («Orden recomendado»): arreglos que pida, fotos con `image_picker`, catálogo real.
 
 ## Grok (rama `grok/ui-datos`)
 **Hecho (2026-12-11):** Tarea 0 → `tareas/resultados/00-mejoras.md`.
@@ -17,8 +18,7 @@ Ojo: `sdkmanager.bat` en Git Bash no acepta `;` en los nombres: usar `ndk/28.2.1
 
 ## Pendientes del dueño
 - **Decidir D-23:** consumo propio a precio de venta (hoy) o de compra. Grok trae información (pedido 05).
-- **Decidir D-19:** dónde guardar la clave de firma del APK. Grok trae información (pedido 06). Hasta entonces, el APK de prueba **no** se instala en el Honor.
-- Pegarle a Grok `MENSAJE_PARA_GROK.md` (o que lo lance Claude desde la laptop).
-- Dónde están los archivos originales de la tienda (para el 009).
+- **Decidir D-19:** dónde guardar la clave de firma del APK. Grok trae información (pedido 06). Hasta entonces, la beta va solo en el celular del dueño y con datos inventados.
+- **Poner los archivos originales de la tienda en `datos/originales/`** (no están en la laptop; sin ellos no hay catálogo real ni precios de referencia).
 - En la próxima sesión en la nube, elegir el entorno «Tienda» (instala Flutter solo).
 - Revisar `/usage` en Grok: la Tarea 0 corrió con un modelo de terceros dentro de Grok Build.

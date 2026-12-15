@@ -37,9 +37,10 @@ class RespaldoInvalido implements Exception {
 
 /// Respaldos que hay en [carpeta] (los que hace [exportarRespaldo]), del más nuevo al más viejo.
 Future<List<File>> listarRespaldos(Directory carpeta) async {
-  if (!await carpeta.exists()) return [];
+  // Lectura corta y sincrónica: unos pocos archivos.
+  if (!carpeta.existsSync()) return [];
   final nombres = <File>[];
-  await for (final e in carpeta.list()) {
+  for (final e in carpeta.listSync()) {
     if (e is! File) continue;
     final n = e.uri.pathSegments.last;
     if (n.startsWith('tienda-respaldo-') && n.endsWith('.sqlite')) {
