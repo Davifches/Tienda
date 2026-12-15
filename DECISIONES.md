@@ -74,13 +74,14 @@ Plan: `boveda-tienda/Plan de la beta 2.md`. Nivel D (criterio propio) salvo los 
 - **D-35** «Monto suelto»: venta, fiado o consumo sin detalle, con un producto reservado «Varios» y el monto como precio de esa venta. No relaja las reglas de la base.
 - **D-36** Precio confirmado = el vigente lo puso `abuela`. Confirmar agrega una fila con el mismo monto. Las referencias van en su propia tabla y nunca pasan a `precios`.
 
-## D-37 a D-43 — Cobro, caja y facturas (2026-12-15, Dirección)
+## D-37 a D-44 — Cobro, caja y facturas (2026-12-15, Dirección)
 - **D-37** Cobro con vuelto: a la caja entra el total de la venta. El billete recibido no se guarda (no cambia ninguna cuenta). Square también ofrece montos ya preparados al cobrar en efectivo. Nivel D para el diseño.
 - **D-38** Caja que debería haber = último conteo de plata + movimientos posteriores. El conteo es solo-agregar; la diferencia se muestra y no se corrige sola. Sin conteo: desconocida.
 - **D-40** Anular algo anterior al último conteo no cambia la caja esperada: la app no sabe si salió plata. Avisa y pide contar de nuevo (mensaje 017).
 - **D-41** Catálogo a largo plazo: lo mejora el uso, por etapas, y todo se puede hacer a mano. Desde que la abuela usa la app, manda su celular sobre los archivos de la laptop. Plan: `boveda-tienda/Plan del catálogo.md`.
 - **D-42** Cobro con QR: la app muestra la foto del QR del banco, anota la venta y la abuela confirma mirando SU celular. No genera QR por venta: eso necesita conexión con un banco. OpenBCB (Banco Central) ofrece gratis QR y aviso de pago para instituciones y empresas; si una tienda de barrio puede entrar: NO VERIFICADO. La ASFI advierte de comprobantes falsos, por eso no alcanza con la pantalla del cliente. Fuentes: https://www.bcb.gob.bo/webdocs/files_noticias/CP-44%20LANZAMIENTO%20OPENBCB%20_OK.pdf y https://asfi.gob.bo/sites/default/files/2025-07/El%20uso%20del%20QR%20ha%20dinamizado%20el%20sistema%20de%20pagos%20en%20Bolivia.pdf
 - **D-43** Estadísticas y consejo de compra se guían por lo vendido. El stock viejo no se carga (lo dijo el dueño); se ofrece contar 5 productos por semana y se puede saltar.
+- **D-44** Reemplaza la parte de confirmar de D-42, por pedido de la abuela (cobra con Yape): la app no muestra ni genera QR y no pide confirmación. Solo «Venta en QR», que se ve en el historial y no suma a los billetes.
 - **D-39** Facturas de compra en la beta 3. El QR oficial trae NIT del emisor, CUF y número, no el total. Solo 87 de las 244 páginas escaneadas son facturas: la carga a mano y con foto es obligatoria, el QR ayuda. La app no guarda la clave del SIAT. Leer la página del SIN de forma automática: NO VERIFICADO.
 
 ## Pendientes / no verificados

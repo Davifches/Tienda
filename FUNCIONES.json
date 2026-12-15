@@ -212,7 +212,7 @@
     },
     {
       "id": "F30",
-      "que": "Cobrar con QR, confirmar que llegó y verlo en el historial sin sumarlo a los billetes",
+      "que": "Anotar una venta en QR con un toque y verla en el historial sin sumarla a los billetes",
       "dueño": "claude",
       "passes": false,
       "evidencia": ""

@@ -93,7 +93,7 @@ def cobrar():
     def bil(n): return a('Vuelto', f'{LLENO}background:#fff;border:3px solid {TINTA};color:{TINTA};height:96px;font-size:34px', f'Bs {n}')
     return pant(cab('Cobrar','Vender')+f'<div style="background:#fff;padding:4px 16px 20px;text-align:center"><div style="font-size:21px;color:{GRIS}">Total</div><div style="font-size:60px;font-weight:800;line-height:1.1">Bs 32,50</div></div><div style="padding:20px 16px 18px;flex:1;display:flex;flex-direction:column;gap:12px"><h2 style="margin:0;font-size:25px;font-weight:800">¿Con cuánto te paga?</h2>'
       + f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{bil(50)}{bil(100)}{bil(200)}{a("Monto",f"{LLENO}background:#fff;border:2px solid {TINTA};color:{TINTA};height:96px;font-size:23px","Otro monto")}</div>'
-      + a('CobroQR', f'{LLENO}background:{TINTA};color:#fff;height:80px;font-size:26px', 'Me paga con QR')
+      + a('Vender', f'{LLENO}background:{TINTA};color:#fff;height:80px;font-size:26px', 'Venta en QR')
       + a('Vender', f'{LLENO}margin-top:auto;background:{VERDE};color:#fff;height:88px;font-size:28px','Me dio justo')+'</div>')
 
 def vuelto():
@@ -104,7 +104,7 @@ def vuelto():
 def caja():
     def f(k,v,c='#14172B'): return f'<div style="display:flex;justify-content:space-between;gap:12px;font-size:21px"><span>{k}</span><span style="font-weight:800;color:{c};white-space:nowrap">{v}</span></div>'
     return pant(cab('Caja de hoy')+f'<div style="background:#fff;padding:4px 16px 22px"><div style="font-size:21px;color:{GRIS}">Debería haber</div><div style="font-size:58px;font-weight:800;line-height:1.1">Bs 236,50</div></div><div style="padding:20px 16px;display:flex;flex-direction:column;gap:14px">{f("Empecé el día con","Bs 100,00")}{f("Vendí","+ Bs 187,50",VERDE)}{f("Me pagaron fiado","+ Bs 20,00",VERDE)}{f("Compré mercadería","− Bs 61,00",ROJO)}{f("Gasté","− Bs 10,00",ROJO)}<div style="border-top:3px solid {TINTA};padding-top:14px">{f("Debería haber","Bs 236,50")}</div></div>'
-      + f'<div style="margin-top:auto;padding:0 16px 18px;display:flex;flex-direction:column;gap:10px">{a("Monto",f"{LLENO}background:{TINTA};color:#fff;height:80px;font-size:26px","Contar la plata")}<div style="font-size:19px;color:{GRIS};text-align:center">Fiado de hoy: Bs 15,00. No está en la caja.</div></div>')
+      + f'<div style="margin-top:auto;padding:0 16px 18px;display:flex;flex-direction:column;gap:10px">{a("Monto",f"{LLENO}background:{TINTA};color:#fff;height:80px;font-size:26px","Contar la plata")}<div style="font-size:19px;color:{GRIS};text-align:center;line-height:1.35">Por QR: Bs 13,00. Fiado: Bs 15,00.<br>No están en la caja.</div>{a("Historial",f"{LLENO}background:#fff;color:{TINTA};height:64px;font-size:21px","Ver historial")}</div>')
 
 def anillo(hay, de, s=76):
     """Cuánto queda. Sin conteo: punteado y «?», nunca un número inventado."""
@@ -133,15 +133,13 @@ def contar():
       + f'<div style="display:flex;align-items:center;justify-content:space-between;padding:26px 24px">{k("−","Una menos")}<span style="font-size:76px;font-weight:800;line-height:1">5</span>{k("+","Una más")}</div>'
       + f'<div style="margin-top:auto;padding:0 16px 18px;display:flex;flex-direction:column;gap:10px">{a("Comprar",g+f"background:{VERDE};color:#fff","Quedan 5")}{a("Comprar",f"{LLENO}background:#fff;color:{TINTA};height:64px;font-size:21px","Ahora no")}</div>')
 
-def cobroqr():
-    import random
-    z = random.Random(7); n = 21
-    esq = lambda x,y: any(x0<=x<x0+8 and y0<=y<y0+8 for x0,y0 in ((0,0),(n-8,0),(0,n-8)))
-    m = ''.join(f'<rect x="{x}" y="{y}" width="1" height="1"/>' for y in range(n) for x in range(n) if not esq(x,y) and z.random()<.48)
-    o = ''.join(f'<path d="M{x} {y}h7v7h-7zM{x+1} {y+1}v5h5v-5z" fill-rule="evenodd"/><rect x="{x+2}" y="{y+2}" width="3" height="3"/>' for x,y in ((0,0),(n-7,0),(0,n-7)))
-    qr = f'<svg viewBox="-1 -1 {n+2} {n+2}" width="262" height="262" role="img" aria-label="QR de ejemplo" style="background:#fff" fill="#14172B">{m}{o}</svg>'
-    return pant(cab('Cobrar con QR','Cobrar')+f'<div style="background:#fff;padding:0 16px 14px;display:flex;flex-direction:column;align-items:center"><div style="font-size:52px;font-weight:800;line-height:1.15">Bs 32,50</div>{qr}<div style="font-size:19px;color:{GRIS};text-align:center">Que escanee y ponga Bs 32,50</div></div>'
-      + f'<div style="padding:18px 16px;flex:1;display:flex;flex-direction:column;gap:10px"><h2 style="margin:0;font-size:25px;font-weight:800">¿Te llegó el aviso del banco?</h2><div style="font-size:19px;line-height:1.3;color:{ROJO};font-weight:700">Mirá tu celular, no el del cliente.</div><div style="margin-top:auto;display:flex;flex-direction:column;gap:10px">{a("Vender",f"{LLENO}background:{VERDE};color:#fff;height:80px;font-size:28px","Sí, me llegó")}{a("Vender",f"{LLENO}background:#fff;border:2px solid {TINTA};color:{TINTA};height:64px;font-size:21px","Todavía no, anotar igual")}</div></div>')
+def historial():
+    t = f'{LLENO}border-radius:10px;height:54px;font-size:18px;'
+    def v(h,q,m,c,como,anul=False):
+        raya = 'text-decoration:line-through;' if anul else ''
+        return f'<div style="background:#fff;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;gap:12px;align-items:center"><div style="min-width:0"><div style="font-size:20px;font-weight:700;line-height:1.15;{raya}">{q}</div><div style="font-size:18px;color:{ROJO if anul else GRIS};margin-top:3px">{h}{". Anulada: me equivoqué" if anul else ""}</div></div><div style="text-align:right;white-space:nowrap"><div style="font-size:23px;font-weight:800;{raya}">Bs {m}</div><div style="font-size:18px;font-weight:700;color:{c}">{como}</div></div></div>'
+    f = v('17:42','Gaseosa cola 2 L','13,00',TINTA,'QR')+v('17:30','Arroz 1 kg y 2 más','32,50',VERDE,'Billetes')+v('16:55','Helado de crema','5,00',GRIS,'Billetes',True)+v('16:10','Leche 1 L','7,00',ROJO,'Fiado')+v('15:48','Monto suelto','3,50',VERDE,'Billetes')
+    return pant(cab('Historial','Caja')+f'<div style="background:#fff;padding:0 12px 14px;display:grid;grid-template-columns:.8fr 1.1fr .7fr .9fr;gap:8px"><span style="{t}background:{TINTA};color:#fff">Todo</span>{b(t+f"background:{FONDO};color:{TINTA}","Billetes")}{b(t+f"background:{FONDO};color:{TINTA}","QR")}{b(t+f"background:{FONDO};color:{TINTA}","Fiado")}</div><div style="padding:14px 12px;display:flex;flex-direction:column;gap:10px"><h2 style="margin:0 4px;font-size:22px;font-weight:800">Hoy, martes 15</h2>{f}</div><div style="margin-top:auto;background:#fff;padding:14px 16px;display:flex;justify-content:space-between;font-size:20px"><span>Billetes <b>Bs 36,00</b></span><span>QR <b>Bs 13,00</b></span></div>')
 
 def factura():
     def op(ic,t,sub): return b(f'background:#fff;border-radius:14px;padding:16px;min-height:128px;color:{TINTA};display:flex;align-items:center;gap:16px;text-align:left;width:100%', ico(ic,46)+f'<span><span style="display:block;font-size:24px;font-weight:800;line-height:1.15">{t}</span><span style="display:block;font-size:18px;color:{GRIS};margin-top:4px;line-height:1.25">{sub}</span></span>')
@@ -150,7 +148,7 @@ def factura():
 
 S = [('Main','Inicio',inicio()),('Vender','Vender',vender()),('Estantes','Estantes',estantes()),('Monto','Monto suelto',monto()),('Producto','Producto',producto()),('Repaso','Repasar precios',repaso()),
      ('Cobrar','Cobrar',cobrar()),('Vuelto','Vuelto',vuelto()),('Caja','Caja de hoy',caja()),('Factura','Llegó mercadería (beta 3)',factura()),
-     ('CobroQR','Cobrar con QR (beta 2.1)',cobroqr()),('Numeros','Cómo va la tienda (beta 2.1)',numeros()),('Comprar','Qué comprar (beta 2.1)',comprar()),('Contar','Contar 5 por semana (beta 2.1)',contar())]
+     ('Historial','Historial (beta 2.1)',historial()),('Numeros','Cómo va la tienda (beta 2.1)',numeros()),('Comprar','Qué comprar (beta 2.1)',comprar()),('Contar','Contar 5 por semana (beta 2.1)',contar())]
 FONT = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap">'
 aqui = pathlib.Path(__file__).parent
 cuerpo = ''.join(f'<figure id="{i}" style="margin:0"><figcaption style="font:700 18px Verdana;margin:0 0 10px">{t}</figcaption>{h}</figure>' for i,t,h in S)
