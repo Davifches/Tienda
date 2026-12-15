@@ -93,13 +93,7 @@ Future<void> restaurarRespaldo(
     if (r.length != 1 || r.first.read<String>('integrity_check') != 'ok') {
       throw RespaldoInvalido('El respaldo está dañado.');
     }
-    for (final tabla in [
-      'movimientos',
-      'cuentas',
-      'productos',
-      'precios',
-      'formas_pago',
-    ]) {
+    for (final tabla in ['movimientos', 'cuentas', 'productos', 'precios']) {
       await prueba.customSelect('SELECT count(*) FROM $tabla').get();
     }
   } on RespaldoInvalido {

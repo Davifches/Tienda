@@ -15,7 +15,7 @@ class BaseDatos extends _$BaseDatos {
     : super(executor ?? driftDatabase(name: 'tienda'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -47,18 +47,6 @@ class BaseDatos extends _$BaseDatos {
         await m.create(schema.conteosCajaSinUpdate);
         await m.create(schema.conteosCajaSinDelete);
         await m.create(schema.conteosCajaSinReemplazo);
-      },
-      // v5: cómo se pagó cada venta o cobro (billetes o QR). Lo de antes queda sin fila = billetes.
-      from4To5: (m, schema) async {
-        await m.create(schema.movimientosPorGrupo);
-        await m.create(schema.formasPago);
-        await m.create(schema.unaFormaPorGrupo);
-        await m.create(schema.unaFormaPorMovimiento);
-        await m.create(schema.formasPagoSinUpdate);
-        await m.create(schema.formasPagoSinDelete);
-        await m.create(schema.formasPagoSinReemplazo);
-        await m.create(schema.formasPagoValida);
-        await m.create(schema.movimientosQr);
       },
     ),
     beforeOpen: (details) async {

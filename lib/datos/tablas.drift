@@ -160,56 +160,6 @@ CREATE TABLE movimientos (
 CREATE INDEX movimientos_por_fecha ON movimientos (fecha);
 CREATE INDEX movimientos_por_cuenta ON movimientos (cuenta_id);
 CREATE UNIQUE INDEX una_anulacion_por_movimiento ON movimientos (anula_id) WHERE anula_id IS NOT NULL;
--- v5: buscar los renglones de una venta por su grupo (anular entera, cómo se pagó, historial).
-CREATE INDEX movimientos_por_grupo ON movimientos (grupo_id) WHERE grupo_id IS NOT NULL;
-
--- v5: cómo se pagó una venta o un cobro de fiado (D-44). Solo agregar.
--- Una fila apunta a UNA cosa: una venta entera (`grupo_id`) o un cobro de fiado (`movimiento_id`).
--- Sin fila = billetes: así cuentan las ventas viejas y los movimientos sin grupo.
--- Si se anota mal no se cambia: se anula la venta (o el cobro) y se anota de nuevo.
-CREATE TABLE formas_pago (
-  id TEXT NOT NULL PRIMARY KEY
-    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
-  grupo_id TEXT,                            -- venta entera (movimientos.grupo_id)
-  movimiento_id TEXT REFERENCES movimientos (id),   -- cobro de fiado
-  medio TEXT NOT NULL CHECK (medio IN ('billetes', 'qr')),
-  usuario TEXT NOT NULL CHECK (usuario IN ('abuela')),
-  creado_en INTEGER NOT NULL,
-  CHECK ((grupo_id IS NULL) <> (movimiento_id IS NULL))
-) STRICT;
-
--- Una venta (o un cobro) se paga de una sola forma.
-CREATE UNIQUE INDEX una_forma_por_grupo ON formas_pago (grupo_id) WHERE grupo_id IS NOT NULL;
-CREATE UNIQUE INDEX una_forma_por_movimiento ON formas_pago (movimiento_id) WHERE movimiento_id IS NOT NULL;
-
-CREATE TRIGGER formas_pago_sin_update BEFORE UPDATE ON formas_pago
-BEGIN
-  SELECT RAISE(ABORT, 'formas_pago es solo-agregar: para corregir, anular la venta y anotarla de nuevo');
-END;
-
-CREATE TRIGGER formas_pago_sin_delete BEFORE DELETE ON formas_pago
-BEGIN
-  SELECT RAISE(ABORT, 'formas_pago es solo-agregar: no se borra historial');
-END;
-
--- También por grupo y por movimiento: INSERT OR REPLACE borraría la fila que choca con esos índices.
-CREATE TRIGGER formas_pago_sin_reemplazo BEFORE INSERT ON formas_pago
-WHEN EXISTS (SELECT 1 FROM formas_pago WHERE id = NEW.id OR grupo_id = NEW.grupo_id OR movimiento_id = NEW.movimiento_id)
-BEGIN
-  SELECT RAISE(ABORT, 'formas_pago es solo-agregar: ya se anotó cómo se pagó');
-END;
-
--- Solo se paga una venta (todos sus renglones son ventas) o un cobro de fiado.
-CREATE TRIGGER formas_pago_valida BEFORE INSERT ON formas_pago
-BEGIN
-  SELECT RAISE(ABORT, 'forma de pago inválida: ese grupo no es una venta')
-  WHERE NEW.grupo_id IS NOT NULL
-    AND (NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.grupo_id = NEW.grupo_id)
-         OR EXISTS (SELECT 1 FROM movimientos m WHERE m.grupo_id = NEW.grupo_id AND m.tipo <> 'venta'));
-  SELECT RAISE(ABORT, 'forma de pago inválida: ese movimiento no es un cobro')
-  WHERE NEW.movimiento_id IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.id = NEW.movimiento_id AND m.tipo = 'cobro');
-END;
 
 -- ===== Triggers: el historial no se pisa ni se borra (D-03) =====
 CREATE TRIGGER movimientos_sin_update BEFORE UPDATE ON movimientos
@@ -297,15 +247,6 @@ CREATE VIEW movimientos_vigentes AS
   WHERE m.tipo <> 'anulacion'
     AND NOT EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id);
 
--- v5: movimientos que se pagaron en QR (renglones de ventas y cobros de fiado). Única definición:
--- la usan la caja, el resumen y el historial. Incluye anulados: quien suma parte de los vigentes.
-CREATE VIEW movimientos_qr AS
-  SELECT m.id AS id FROM formas_pago f JOIN movimientos m ON m.grupo_id = f.grupo_id
-    WHERE f.medio = 'qr' AND m.tipo = 'venta'
-  UNION ALL
-  SELECT m.id AS id FROM formas_pago f JOIN movimientos m ON m.id = f.movimiento_id
-    WHERE f.medio = 'qr';
-
 -- ===== Consultas =====
 -- Saldo pendiente de una cuenta (fiado o consumo propio menos cobros).
 saldoCuenta: SELECT coalesce(sum(CASE
@@ -320,14 +261,12 @@ precioActual: SELECT centavos FROM precios
   ORDER BY vigente_desde DESC, creado_en DESC, rowid DESC LIMIT 1;
 
 -- Efectivo que entró menos el que salió entre dos fechas. Fecha dudosa (revisar_fecha = 1) no entra.
--- Lo pagado en QR tampoco (v5): esa plata está en el banco, no en la caja de billetes.
 cajaEntre: SELECT coalesce(sum(CASE
     WHEN v.tipo IN ('venta', 'cobro') THEN v.monto_centavos
     WHEN v.tipo IN ('compra', 'gasto') THEN -v.monto_centavos
     ELSE 0 END), 0) AS caja
   FROM movimientos_vigentes v JOIN movimientos m ON m.id = v.id
-  WHERE m.revisar_fecha = 0 AND v.fecha >= :desde AND v.fecha < :hasta
-    AND v.id NOT IN (SELECT q.id FROM movimientos_qr q);
+  WHERE m.revisar_fecha = 0 AND v.fecha >= :desde AND v.fecha < :hasta;
 
 -- Movimientos con fecha dudosa (regla 8): no entran en la caja hasta que alguien los revise. Los anulados ya no hay que revisarlos.
 porRevisarFecha: SELECT count(*) AS n FROM movimientos_vigentes v JOIN movimientos m ON m.id = v.id
