@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'historial.dart';
 import 'monto.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -119,8 +120,12 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
 
   Future<void> _anularUno(MovimientoVista m) async {
     final conteo = _vista?.conteo;
+    // Lo pagado en QR nunca estuvo en la caja: anularlo no obliga a contar de nuevo.
     final anterior =
-        conteo != null && m.fecha != null && m.fecha! <= conteo.fecha;
+        !m.enQr &&
+        conteo != null &&
+        m.fecha != null &&
+        m.fecha! <= conteo.fecha;
     final grupo = m.grupoId;
     final motivo = await pedirTexto(
       context,
@@ -148,32 +153,8 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
         );
         return;
       }
-      final contar = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text(
-            'Contá la plata de nuevo',
-            style: TextStyle(fontSize: 24),
-          ),
-          actions: [
-            TextButton(
-              key: const Key('ahora_no'),
-              style: TextButton.styleFrom(minimumSize: const Size(60, 60)),
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Ahora no', style: TextStyle(fontSize: 20)),
-            ),
-            FilledButton(
-              key: const Key('contar_desde_aviso'),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text(
-                'Contar la plata',
-                style: TextStyle(fontSize: 20),
-              ),
-            ),
-          ],
-        ),
-      );
-      if (contar == true && mounted) await _contar();
+      final contar = await preguntarSiContarDeNuevo(context);
+      if (contar && mounted) await _contar();
     } on ReglaRota catch (e) {
       if (mounted) _aviso(e.mensaje);
     } catch (_) {
@@ -183,6 +164,17 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
         await _cargar();
       }
     }
+  }
+
+  Future<void> _abrirHistorial() async {
+    final contar = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(builder: (_) => const PantallaHistorial()),
+    );
+    if (!mounted) return;
+    // Allá se pudo anular algo.
+    await _cargar();
+    if (contar == true && mounted) await _contar();
   }
 
   void _aviso(String texto) {
@@ -244,6 +236,21 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                           child: const Text('Contar la plata'),
                         ),
                       ),
+                      if (v.mov.porQr > 0)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            'Por QR: ${textoDesdeCentavos(v.mov.porQr)}. No está en la caja.',
+                            key: const Key('por_qr'),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              color: Estilo.textoOscuro,
+                            ),
+                          ),
+                        ),
                       if (v.mov.fiado > 0)
                         Padding(
                           padding: const EdgeInsets.symmetric(
@@ -272,6 +279,30 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             ),
                           ),
                         ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: OutlinedButton(
+                          key: const Key('ver_historial'),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: Estilo.azul,
+                            minimumSize: const Size.fromHeight(64),
+                            side: const BorderSide(
+                              color: Estilo.azul,
+                              width: 2,
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: _abrirHistorial,
+                          child: const Text('Ver historial'),
+                        ),
+                      ),
                       const Padding(
                         padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                         child: Text(
@@ -353,17 +384,17 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
             textoDesdeCentavos(c.centavos),
             key: const Key('empece'),
           ),
-          if (m.ventas > 0)
+          if (m.ventasBilletes > 0)
             _linea(
               'Vendí',
-              '+ ${textoDesdeCentavos(m.ventas)}',
+              '+ ${textoDesdeCentavos(m.ventasBilletes)}',
               key: const Key('vendi'),
               color: Estilo.cobrar,
             ),
-          if (m.cobros > 0)
+          if (m.cobrosBilletes > 0)
             _linea(
               'Me pagaron fiado',
-              '+ ${textoDesdeCentavos(m.cobros)}',
+              '+ ${textoDesdeCentavos(m.cobrosBilletes)}',
               key: const Key('cobros'),
               color: Estilo.cobrar,
             ),
@@ -458,10 +489,10 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
 
   String _titulo(MovimientoVista m) {
     final base = switch (m.tipo) {
-      'venta' => 'Venta',
+      'venta' => m.enQr ? 'Venta en QR' : 'Venta',
       'fiado' => 'Fiado',
       'consumo_propio' => 'Para la casa',
-      'cobro' => 'Me pagó',
+      'cobro' => m.enQr ? 'Me pagó en QR' : 'Me pagó',
       'compra' => 'Compra',
       'gasto' => 'Gasto',
       _ => m.tipo,

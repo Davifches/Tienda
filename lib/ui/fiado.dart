@@ -99,26 +99,30 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
       );
   }
 
-  Future<void> _mePago() async {
+  Future<void> _mePago(MedioPago medio) async {
+    final enQr = medio == MedioPago.qr ? ' en QR' : '';
     final texto = await pedirTexto(
       context,
       '¿Cuánto te pagó? (Bs)',
-      'Me pagó ${widget.cuenta.nombre}',
+      'Me pagó$enQr ${widget.cuenta.nombre}',
       teclado: const TextInputType.numberWithOptions(decimal: true),
     );
-    if (texto == null) return;
+    if (texto == null || !mounted) return;
     try {
       final centavos = centavosDesdeTexto(texto);
       if (centavos == 0) {
         _avisar('El pago tiene que ser más de cero.');
         return;
       }
-      await ref.read(libroProvider).registrarCobro(widget.cuenta.id, centavos);
+      await ref
+          .read(libroProvider)
+          .registrarCobro(widget.cuenta.id, centavos, medio: medio);
+      if (!mounted) return;
       refrescarTodo(ref);
       setState(() {
         _datos = _leer();
       });
-      _avisar('Pago anotado: ${textoDesdeCentavos(centavos)}');
+      _avisar('Pago anotado: ${textoDesdeCentavos(centavos)}$enQr');
     } on MontoInvalido catch (e) {
       _avisar('No entendí el monto: ${e.motivo}');
     } on ReglaRota catch (e) {
@@ -133,7 +137,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
     return switch (m.tipo) {
       'fiado' => 'Fiado$detalle',
       'consumo_propio' => 'Para la casa$detalle',
-      'cobro' => 'Me pagó',
+      'cobro' => m.enQr ? 'Me pagó en QR' : 'Me pagó',
       _ => m.tipo,
     };
   }
@@ -181,9 +185,19 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
                 height: 80,
                 child: FilledButton.icon(
                   key: const Key('me_pago'),
-                  onPressed: _mePago,
+                  onPressed: () => _mePago(MedioPago.billetes),
                   icon: const Icon(Icons.payments, size: 36),
                   label: const Text('Me pagó', style: TextStyle(fontSize: 26)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('me_pago_qr'),
+                onPressed: () => _mePago(MedioPago.qr),
+                icon: const Icon(Icons.phone_android, size: 32),
+                label: const Text(
+                  'Me pagó en QR',
+                  style: TextStyle(fontSize: 22),
                 ),
               ),
               const SizedBox(height: 16),

@@ -211,12 +211,16 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     }
     if (_ocupado) return;
     setState(() => _ocupado = true);
+    final total = _venta.total();
+    String? grupoQr;
     final cierre = await Navigator.push<CierreCobro>(
       context,
       MaterialPageRoute<CierreCobro>(
         builder: (_) => PantallaCobrar(
-          totalCentavos: _venta.total(),
+          totalCentavos: total,
           anotar: _anotarVenta,
+          anotarQr: () async =>
+              grupoQr = await _anotarVenta(medio: MedioPago.qr),
           anular: (grupo) => ref
               .read(libroProvider)
               .anularGrupo(grupo, 'Me equivoqué al cobrar')
@@ -232,16 +236,78 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       _avisar('Se anuló la venta. Los productos volvieron.');
       return;
     }
+    final cantidades = Map<String, int>.of(_venta.cantidades);
+    final sueltos = List<int>.of(_venta.montosSueltos);
     setState(_venta.limpiar);
     if (cierre == CierreCobro.justo) _avisar('Venta anotada');
+    final grupo = grupoQr;
+    if (cierre == CierreCobro.qr && grupo != null) {
+      _avisarQr(total, grupo, cantidades, sueltos);
+    }
   }
 
-  Future<String> _anotarVenta() {
+  /// «Anotado: Bs 13,00 en QR», con «Me equivoqué» ahí mismo. Después se anula desde el historial.
+  void _avisarQr(
+    int total,
+    String grupo,
+    Map<String, int> cantidades,
+    List<int> sueltos,
+  ) {
+    // El aviso sigue a la vista aunque ella salga de Vender: no puede depender de esta pantalla.
+    final avisos = ScaffoldMessenger.of(context);
+    final libro = ref.read(libroProvider);
+    void decir(String texto) => avisos
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
+      );
+
+    Future<void> meEquivoque() async {
+      try {
+        await libro.anularGrupo(grupo, 'Me equivoqué al cobrar');
+      } on ReglaRota catch (e) {
+        decir(e.mensaje);
+        return;
+      }
+      if (!mounted) {
+        decir('Se anuló la venta en QR.');
+        return;
+      }
+      refrescarTodo(ref);
+      // Si ya empezó otra venta, no se le mezclan los productos de esta.
+      if (!_venta.vacia) {
+        decir('Se anuló la venta en QR.');
+        return;
+      }
+      setState(() {
+        _venta.cantidades.addAll(cantidades);
+        _venta.montosSueltos.addAll(sueltos);
+      });
+      decir('Se anuló la venta. Los productos volvieron.');
+    }
+
+    avisos
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          persist: false,
+          content: Text(
+            'Anotado: ${textoDesdeCentavos(total)} en QR',
+            style: const TextStyle(fontSize: 20),
+          ),
+          action: SnackBarAction(label: 'Me equivoqué', onPressed: meEquivoque),
+        ),
+      );
+  }
+
+  Future<String> _anotarVenta({MedioPago medio = MedioPago.billetes}) {
     return ref
         .read(libroProvider)
         .registrarVentaVarios(
           Map<String, int>.of(_venta.cantidades),
           montosSueltos: List<int>.of(_venta.montosSueltos),
+          medio: medio,
         );
   }
 
