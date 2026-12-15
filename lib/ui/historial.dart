@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../datos/historial.dart';
+import '../datos/estadisticas.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'monto.dart';
@@ -43,26 +43,47 @@ String _hora(int ms) {
   return '${dos(d.hour)}:${dos(d.minute)}';
 }
 
-String _como(ComoPago c) => switch (c) {
-  ComoPago.billetes => 'Billetes',
-  ComoPago.qr => 'QR',
-  ComoPago.fiado => 'Fiado',
+/// 'billetes', 'qr' o 'fiado', como lo dice [VentaHistorial.forma].
+String _como(String forma) => switch (forma) {
+  'qr' => 'QR',
+  'fiado' => 'Fiado',
+  _ => 'Billetes',
 };
 
-Color _color(ComoPago c) => switch (c) {
-  ComoPago.billetes => Estilo.cobrar,
-  ComoPago.qr => Estilo.azul,
-  ComoPago.fiado => Estilo.deuda,
+Color _color(String forma) => switch (forma) {
+  'qr' => Estilo.azul,
+  'fiado' => Estilo.deuda,
+  _ => Estilo.cobrar,
 };
 
-String _nombre(RenglonHistorial r) =>
-    r.suelto ? 'Monto suelto' : r.producto ?? 'Sin producto';
+/// El monto suelto se guarda con el producto reservado «Varios»: a ella se le dice como en Vender.
+bool _esSuelto(LineaHistorial l) => l.producto == 'Varios';
+
+String _nombre(LineaHistorial l) => _esSuelto(l) ? 'Monto suelto' : l.producto;
 
 String _titulo(VentaHistorial v) {
-  if (v.esCobro) return 'Me pagó ${v.cliente ?? 'fiado'}';
-  final resto = v.renglones.length - 1;
-  final primero = _nombre(v.renglones.first);
+  if (v.esCobro) return 'Me pagó ${v.cuenta ?? 'fiado'}';
+  final resto = v.lineas.length - 1;
+  final primero = _nombre(v.lineas.first);
   return resto == 0 ? primero : '$primero y $resto más';
+}
+
+/// Los montos largos se achican antes que cortarse; el nombre del producto se queda con más de la mitad.
+class _Monto extends StatelessWidget {
+  const _Monto({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxWidth: MediaQuery.sizeOf(context).width * 0.42,
+    ),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: child,
+    ),
+  );
 }
 
 /// Historial: las ventas de un día, con hora, total y cómo pagaron. Se abre desde Caja de hoy.
@@ -79,9 +100,9 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
   /// Un momento del día que se mira. Empieza en hoy.
   late int _momento = ref.read(relojProvider)();
 
-  /// NULL = Todo.
-  ComoPago? _filtro;
-  Historial? _historial;
+  /// 'todo', 'billetes', 'qr' o 'fiado'.
+  String _filtro = 'todo';
+  List<VentaHistorial>? _ventas;
   int? _anterior, _siguiente;
   bool _error = false;
   int _token = 0;
@@ -94,15 +115,17 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
 
   Future<void> _cargar() async {
     final token = ++_token;
-    final libro = ref.read(libroProvider);
     final (desde, hasta) = rangoDeHoy(_momento);
+    final fin = ref.read(relojProvider)() + 1;
     try {
-      final historial = await libro.historialEntre(desde, hasta);
-      final anterior = await libro.ventaAntesDe(desde);
-      final siguiente = await libro.ventaDesde(hasta);
+      final ventas = await ref
+          .read(estadisticasProvider)
+          .historialEntre(desde, hasta);
+      final anterior = await _ventaAntesDe(desde);
+      final siguiente = await _ventaDesde(hasta, fin);
       if (!mounted || token != _token) return;
       setState(() {
-        _historial = historial;
+        _ventas = ventas;
         _anterior = anterior;
         _siguiente = siguiente;
         _error = false;
@@ -113,10 +136,29 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
     }
   }
 
+  // Primero se busca cerca: casi siempre la venta más cercana es de ayer o de mañana.
+  static const _semana = 7 * Duration.millisecondsPerDay;
+
+  /// Fecha de la última venta anterior a [desde], para saltar los días vacíos. NULL = no hay.
+  Future<int?> _ventaAntesDe(int desde) async {
+    final est = ref.read(estadisticasProvider);
+    var v = await est.historialEntre(desde - _semana, desde);
+    if (v.isEmpty) v = await est.historialEntre(0, desde - _semana);
+    return v.isEmpty ? null : v.first.fecha;
+  }
+
+  /// Fecha de la primera venta desde [hasta]. NULL = no hay.
+  Future<int?> _ventaDesde(int hasta, int fin) async {
+    final est = ref.read(estadisticasProvider);
+    var v = await est.historialEntre(hasta, hasta + _semana);
+    if (v.isEmpty) v = await est.historialEntre(hasta + _semana, fin);
+    return v.isEmpty ? null : v.last.fecha;
+  }
+
   void _irA(int momento) {
     setState(() {
       _momento = momento;
-      _historial = null;
+      _ventas = null;
       _anterior = null;
       _siguiente = null;
     });
@@ -233,12 +275,14 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
         ),
       );
     }
-    final h = _historial;
-    if (h == null) return const Center(child: CircularProgressIndicator());
-    final lista = h.de(_filtro);
+    final ventas = _ventas;
+    if (ventas == null) return const Center(child: CircularProgressIndicator());
+    final lista = _filtro == 'todo'
+        ? ventas
+        : ventas.where((v) => v.forma == _filtro).toList();
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(child: _filtros(h)),
+        SliverToBoxAdapter(child: _filtros(ventas)),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
@@ -273,14 +317,18 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
   }
 
   /// Cada filtro lleva su total del día, así se ve todo sin tocar nada.
-  Widget _filtros(Historial h) {
-    Widget filtro(String texto, int total, ComoPago? como) {
-      final activo = _filtro == como;
+  Widget _filtros(List<VentaHistorial> ventas) {
+    final totales = Estadisticas.totalesPorForma(ventas);
+    final cobrado = ventas
+        .where((v) => v.esCobro && !v.anulada)
+        .fold<int>(0, (s, v) => s + v.totalCentavos);
+    Widget filtro(String texto, String forma, {int? total}) {
+      final activo = _filtro == forma;
       return Expanded(
         child: Semantics(
           selected: activo,
           child: FilledButton(
-            key: Key('filtro_${como?.name ?? 'todo'}'),
+            key: Key('filtro_$forma'),
             style: FilledButton.styleFrom(
               backgroundColor: activo ? Estilo.azul : Estilo.fondo,
               foregroundColor: activo ? Colors.white : Estilo.azul,
@@ -290,7 +338,7 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () => setState(() => _filtro = como),
+            onPressed: () => setState(() => _filtro = forma),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -307,8 +355,8 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    textoDesdeCentavos(total),
-                    key: Key('total_${como?.name ?? 'todo'}'),
+                    textoDesdeCentavos(total ?? totales[forma]!),
+                    key: Key('total_$forma'),
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
@@ -330,24 +378,25 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
         children: [
           Row(
             children: [
-              filtro('Todo', h.vendido, null),
+              // Lo vendido. Un pago de fiado no es una venta nueva: sumarlo contaría dos veces lo mismo.
+              filtro('Todo', 'todo', total: totales['todo']! - cobrado),
               const SizedBox(width: 8),
-              filtro('Billetes', h.total(ComoPago.billetes), ComoPago.billetes),
+              filtro('Billetes', 'billetes'),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              filtro('QR', h.total(ComoPago.qr), ComoPago.qr),
+              filtro('QR', 'qr'),
               const SizedBox(width: 8),
-              filtro('Fiado', h.total(ComoPago.fiado), ComoPago.fiado),
+              filtro('Fiado', 'fiado'),
             ],
           ),
-          if (h.cobrado > 0)
+          if (cobrado > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
               child: Text(
-                'Te pagaron de fiado ${textoDesdeCentavos(h.cobrado)}. '
+                'Te pagaron de fiado ${textoDesdeCentavos(cobrado)}. '
                 'Está en Billetes o en QR, no en Todo.',
                 key: const Key('aclara_cobros'),
                 style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
@@ -371,8 +420,8 @@ class _FilaVenta extends StatelessWidget {
     final raya = v.anulada ? TextDecoration.lineThrough : null;
     final detalle = [
       _hora(v.fecha),
-      if (v.como == ComoPago.fiado && v.cliente != null) v.cliente!,
-      if (v.anulada) 'Anulada: ${v.motivo ?? ''}',
+      if (v.forma == 'fiado' && v.cuenta != null) v.cuenta!,
+      if (v.anulada) 'Anulada',
     ].join(' · ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -420,21 +469,23 @@ class _FilaVenta extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        textoDesdeCentavos(v.montoVisible),
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Estilo.textoOscuro,
-                          decoration: raya,
+                      _Monto(
+                        child: Text(
+                          textoDesdeCentavos(v.totalCentavos),
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: Estilo.textoOscuro,
+                            decoration: raya,
+                          ),
                         ),
                       ),
                       Text(
-                        _como(v.como),
+                        _como(v.forma),
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: _color(v.como),
+                          color: _color(v.forma),
                         ),
                       ),
                     ],
@@ -484,11 +535,12 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
       SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
     );
     try {
-      final grupo = v.grupoId;
-      if (grupo != null) {
-        await libro.anularGrupo(grupo, motivo);
+      // La clave es el grupo de la venta o, si es vieja o un cobro, el id del movimiento.
+      final movimientos = await libro.movimientosEntre(v.fecha, v.fecha + 1);
+      if (movimientos.any((m) => m.grupoId == v.clave)) {
+        await libro.anularGrupo(v.clave, motivo);
       } else {
-        await libro.anular(v.movimientoId, motivo);
+        await libro.anular(v.clave, motivo);
       }
     } catch (e) {
       // Ya estaba anulada (por ejemplo, desde Caja): la base no deja anular dos veces.
@@ -502,7 +554,7 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
     if (!mounted) return;
     // Solo los billetes estuvieron en la caja: un QR o un fiado no obligan a contar (D-40).
     final contada =
-        v.como == ComoPago.billetes &&
+        v.forma == 'billetes' &&
         conteo != null &&
         v.fecha <= conteo.fecha;
     if (!contada) {
@@ -529,13 +581,14 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
               children: [
                 _resumen(v, texto),
                 if (!v.esCobro)
-                  for (final r in v.renglones) _renglon(r, texto),
+                  for (final l in v.lineas) _renglon(l, v.anulada, texto),
               ],
             ),
           ),
-          if (!v.anulada) _botonAnular(v),
         ],
       ),
+      // En bottomNavigationBar para que un aviso de antes no tape el botón.
+      bottomNavigationBar: v.anulada ? null : _botonAnular(v),
     );
   }
 
@@ -548,7 +601,7 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            textoDesdeCentavos(v.montoVisible),
+            textoDesdeCentavos(v.totalCentavos),
             key: const Key('total_venta'),
             style: TextStyle(
               fontSize: 48,
@@ -559,19 +612,19 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
           ),
         ),
         Text(
-          '${_hora(v.fecha)} · ${_como(v.como)}',
+          '${_hora(v.fecha)} · ${_como(v.forma)}',
           key: const Key('como_pago'),
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
-            color: _color(v.como),
+            color: _color(v.forma),
           ),
         ),
-        if (v.cliente != null) Text(v.cliente!, style: texto),
+        if (v.cuenta != null) Text(v.cuenta!, style: texto),
         if (v.anulada)
-          Text(
-            'Anulada: ${v.motivo ?? ''}',
-            style: const TextStyle(
+          const Text(
+            'Anulada',
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
               color: Estilo.deuda,
@@ -581,9 +634,9 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
     ),
   );
 
-  Widget _renglon(RenglonHistorial r, TextStyle base) {
+  Widget _renglon(LineaHistorial l, bool anulada, TextStyle base) {
     final texto = base.copyWith(
-      decoration: r.anulado ? TextDecoration.lineThrough : null,
+      decoration: anulada ? TextDecoration.lineThrough : null,
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -592,16 +645,18 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
         children: [
           Expanded(
             child: Text(
-              r.suelto || r.cantidad == null
-                  ? _nombre(r)
-                  : '${r.cantidad} ${_nombre(r)}',
+              _esSuelto(l) || l.cantidad == null
+                  ? _nombre(l)
+                  : '${l.cantidad} ${_nombre(l)}',
               style: texto,
             ),
           ),
           const SizedBox(width: 12),
-          Text(
-            textoDesdeCentavos(r.montoCentavos),
-            style: texto.copyWith(fontWeight: FontWeight.w800),
+          _Monto(
+            child: Text(
+              textoDesdeCentavos(l.montoCentavos),
+              style: texto.copyWith(fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),

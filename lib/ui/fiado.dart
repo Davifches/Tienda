@@ -83,12 +83,19 @@ class PantallaCuenta extends ConsumerStatefulWidget {
 }
 
 class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
-  late Future<(int, List<MovimientoVista>)> _datos = _leer();
+  late Future<(int, List<MovimientoVista>, Set<String>)> _datos = _leer();
 
-  Future<(int, List<MovimientoVista>)> _leer() async {
+  /// Saldo, movimientos y los ids de los pagos que fueron en QR.
+  Future<(int, List<MovimientoVista>, Set<String>)> _leer() async {
     final libro = ref.read(libroProvider);
     final saldo = await libro.saldoCuenta(widget.cuenta.id);
-    return (saldo, await libro.movimientosDeCuenta(widget.cuenta.id));
+    final movs = await libro.movimientosDeCuenta(widget.cuenta.id);
+    final enQr = <String>{
+      for (final m in movs)
+        if (m.tipo == 'cobro' && await libro.medioDe(m.id) == MedioPago.qr)
+          m.id,
+    };
+    return (saldo, movs, enQr);
   }
 
   void _avisar(String texto) {
@@ -130,14 +137,14 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
     }
   }
 
-  static String _titulo(MovimientoVista m) {
+  static String _titulo(MovimientoVista m, bool enQr) {
     final detalle = m.producto != null
         ? ' · ${m.cantidad ?? ''} ${m.producto}'
         : '';
     return switch (m.tipo) {
       'fiado' => 'Fiado$detalle',
       'consumo_propio' => 'Para la casa$detalle',
-      'cobro' => m.enQr ? 'Me pagó en QR' : 'Me pagó',
+      'cobro' => enQr ? 'Me pagó en QR' : 'Me pagó',
       _ => m.tipo,
     };
   }
@@ -161,7 +168,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final (saldo, movs) = snap.data!;
+          final (saldo, movs, enQr) = snap.data!;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -210,7 +217,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
               for (final m in movs)
                 ListTile(
                   title: Text(
-                    _titulo(m),
+                    _titulo(m, enQr.contains(m.id)),
                     style: TextStyle(
                       fontSize: 20,
                       decoration: m.anulado ? TextDecoration.lineThrough : null,

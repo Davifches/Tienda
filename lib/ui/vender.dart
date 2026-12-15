@@ -262,7 +262,10 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
         SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
       );
 
+    var tocado = false;
     Future<void> meEquivoque() async {
+      if (tocado) return;
+      tocado = true;
       try {
         await libro.anularGrupo(grupo, 'Me equivoqué al cobrar');
       } on ReglaRota catch (e) {
@@ -292,11 +295,32 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
         SnackBar(
           duration: const Duration(seconds: 10),
           persist: false,
-          content: Text(
-            'Anotado: ${textoDesdeCentavos(total)} en QR',
-            style: const TextStyle(fontSize: 20),
+          // Botón propio: el de SnackBarAction es bajo y con letra grande se corta.
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Anotado: ${textoDesdeCentavos(total)} en QR',
+                style: const TextStyle(fontSize: 20),
+              ),
+              const SizedBox(height: 10),
+              FilledButton(
+                key: const Key('me_equivoque_qr'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Estilo.deuda,
+                  minimumSize: const Size.fromHeight(Estilo.botonAlto),
+                  textStyle: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                onPressed: meEquivoque,
+                child: const Text('Me equivoqué'),
+              ),
+            ],
           ),
-          action: SnackBarAction(label: 'Me equivoqué', onPressed: meEquivoque),
         ),
       );
   }

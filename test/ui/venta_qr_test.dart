@@ -80,6 +80,16 @@ void main() {
     await esperar(tester);
   }
 
+  /// Baja (o sube, con un paso negativo) la lista hasta que aparezca: las filas lejanas no existen todavía.
+  Future<void> buscar(WidgetTester tester, Finder f, [double paso = 200]) async {
+    await tester.scrollUntilVisible(
+      f,
+      paso,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
+
   Finder llave(String k) => find.byKey(Key(k));
   String texto(WidgetTester tester, String k) =>
       tester.widget<Text>(llave(k)).data!;
@@ -159,7 +169,7 @@ void main() {
       await tester.tap(llave('venta_qr'), warnIfMissed: false);
       await esperar(tester);
       expect(await contar(tester, "movimientos WHERE tipo = 'venta'"), 1);
-      expect(await contar(tester, "formas_pago WHERE medio = 'qr'"), 1);
+      expect(await contar(tester, "medios_pago WHERE medio = 'qr'"), 1);
     });
 
     testWidgets('si falla, avisa y deja probar otra vez', (tester) async {
@@ -246,7 +256,8 @@ void main() {
       expect(texto(tester, 'vendi'), '+ Bs 10,00');
       expect(llave('cobros'), findsNothing);
       expect(texto(tester, 'por_qr'), 'Por QR: Bs 15,00. No está en la caja.');
-      expect(find.text('Venta en QR · 1 Coca'), findsOneWidget);
+      await buscar(tester, find.text('Venta en QR · 1 Coca'));
+      expect(find.text('Venta · 1 Arroz 1 kg'), findsOneWidget);
       expect(find.text('Me pagó en QR · Cliente 1'), findsOneWidget);
     });
 
@@ -351,7 +362,7 @@ void main() {
       await tocar(tester, llave('anular_venta'));
       await escribirMotivo(tester, 'me equivoqué');
       expect(find.byType(PantallaVentaHecha), findsNothing);
-      expect(find.text('17:30 · Anulada: me equivoqué'), findsOneWidget);
+      expect(find.text('17:30 · Anulada'), findsOneWidget);
       final titulo = tester.widget<Text>(find.text('Monto suelto y 2 más'));
       expect(titulo.style!.decoration, TextDecoration.lineThrough);
       expect(texto(tester, 'total_billetes'), 'Bs 3,50');
@@ -359,7 +370,7 @@ void main() {
 
       // Una anulada se puede mirar, pero no se vuelve a anular.
       await tocar(tester, find.text('Monto suelto y 2 más'));
-      expect(find.text('Anulada: me equivoqué'), findsOneWidget);
+      expect(find.text('Anulada'), findsOneWidget);
       expect(llave('anular_venta'), findsNothing);
     });
 
@@ -370,7 +381,7 @@ void main() {
       await tocar(tester, find.text('Coca'));
       await tocar(tester, llave('anular_venta'));
       await escribirMotivo(tester, 'no era');
-      expect(find.text('09:00 · Anulada: no era'), findsOneWidget);
+      expect(find.text('09:00 · Anulada'), findsOneWidget);
       expect(await contar(tester, "movimientos WHERE tipo = 'anulacion'"), 1);
     });
 
@@ -391,6 +402,7 @@ void main() {
       expect(find.text('Pago de fiado'), findsOneWidget);
       await tocar(tester, llave('anular_venta'));
       await escribirMotivo(tester, 'no pagó');
+      await buscar(tester, llave('total_qr'), -200);
       expect(texto(tester, 'total_qr'), 'Bs 13,00');
       expect(await tester.runAsync(() => libro.saldoCuenta(cliente)), 1000);
     });
@@ -489,13 +501,14 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await abrir(tester, const PantallaHistorial(), chico: true);
     await revisar();
+    await buscar(tester, find.textContaining('y 1 más'));
     await tocar(tester, find.textContaining('y 1 más'));
+    expect(find.byType(PantallaVentaHecha), findsOneWidget);
     await revisar();
 
     await tester.pumpWidget(const SizedBox());
     await abrir(tester, const PantallaCajaHoy(), chico: true);
-    await tester.ensureVisible(llave('ver_historial'));
-    await tester.pumpAndSettle();
+    await buscar(tester, llave('ver_historial'));
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());
@@ -512,7 +525,7 @@ void main() {
     await cobrarCoca(tester);
     expect(find.text('Anotado: Bs 13,00 en QR'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    final boton = tester.getRect(find.widgetWithText(TextButton, 'Me equivoqué'));
+    final boton = tester.getRect(llave('me_equivoque_qr'));
     expect(boton.height, greaterThanOrEqualTo(60));
     expect(boton.right, lessThanOrEqualTo(360));
     lector.dispose();

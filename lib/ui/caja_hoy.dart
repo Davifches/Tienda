@@ -24,12 +24,26 @@ class _CajaVista {
     required this.mov,
     required this.esperada,
     required this.movimientos,
+    required this.enQr,
+    required this.cobrosQr,
   });
 
   final ({int centavos, int fecha})? conteo;
   final Resumen mov;
   final int? esperada;
   final List<MovimientoVista> movimientos;
+
+  /// Claves (grupo, o id si no tiene grupo) de lo que se pagó en QR.
+  final Set<String> enQr;
+
+  /// La parte de [Resumen.porQr] que son pagos de fiado; el resto son ventas.
+  final int cobrosQr;
+
+  bool esQr(MovimientoVista m) => enQr.contains(m.grupoId ?? m.id);
+
+  /// Las líneas de la cuenta son solo billetes, para que sumadas den «Debería haber».
+  int get ventasBilletes => mov.ventas - (mov.porQr - cobrosQr);
+  int get cobrosBilletes => mov.cobros - cobrosQr;
 }
 
 class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
@@ -55,6 +69,9 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       final mov = await libro.resumenEntre(desde, ahora + 1);
       final esperada = await libro.cajaEsperada();
       final movimientos = await libro.movimientosEntre(0, ahora + 1);
+      final qr = (await ref.read(estadisticasProvider).historialEntre(0, ahora + 1))
+          .where((v) => v.forma == 'qr')
+          .toList();
       if (!mounted || token != _token) return;
       setState(() {
         _vista = _CajaVista(
@@ -62,6 +79,10 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           mov: mov,
           esperada: esperada,
           movimientos: movimientos,
+          enQr: {for (final v in qr) v.clave},
+          cobrosQr: qr
+              .where((v) => v.esCobro && !v.anulada && v.fecha >= desde)
+              .fold<int>(0, (s, v) => s + v.totalCentavos),
         );
         _error = null;
       });
@@ -122,7 +143,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     final conteo = _vista?.conteo;
     // Lo pagado en QR nunca estuvo en la caja: anularlo no obliga a contar de nuevo.
     final anterior =
-        !m.enQr &&
+        _vista?.esQr(m) != true &&
         conteo != null &&
         m.fecha != null &&
         m.fecha! <= conteo.fecha;
@@ -384,17 +405,17 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
             textoDesdeCentavos(c.centavos),
             key: const Key('empece'),
           ),
-          if (m.ventasBilletes > 0)
+          if (v.ventasBilletes > 0)
             _linea(
               'Vendí',
-              '+ ${textoDesdeCentavos(m.ventasBilletes)}',
+              '+ ${textoDesdeCentavos(v.ventasBilletes)}',
               key: const Key('vendi'),
               color: Estilo.cobrar,
             ),
-          if (m.cobrosBilletes > 0)
+          if (v.cobrosBilletes > 0)
             _linea(
               'Me pagaron fiado',
-              '+ ${textoDesdeCentavos(m.cobrosBilletes)}',
+              '+ ${textoDesdeCentavos(v.cobrosBilletes)}',
               key: const Key('cobros'),
               color: Estilo.cobrar,
             ),
@@ -462,7 +483,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
   Widget _fila(MovimientoVista m) {
     return ListTile(
       title: Text(
-        _titulo(m),
+        _titulo(m, _vista?.esQr(m) ?? false),
         style: TextStyle(
           fontSize: 20,
           decoration: m.anulado ? TextDecoration.lineThrough : null,
@@ -487,12 +508,12 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     );
   }
 
-  String _titulo(MovimientoVista m) {
+  String _titulo(MovimientoVista m, bool enQr) {
     final base = switch (m.tipo) {
-      'venta' => m.enQr ? 'Venta en QR' : 'Venta',
+      'venta' => enQr ? 'Venta en QR' : 'Venta',
       'fiado' => 'Fiado',
       'consumo_propio' => 'Para la casa',
-      'cobro' => m.enQr ? 'Me pagó en QR' : 'Me pagó',
+      'cobro' => enQr ? 'Me pagó en QR' : 'Me pagó',
       'compra' => 'Compra',
       'gasto' => 'Gasto',
       _ => m.tipo,
