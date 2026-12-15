@@ -25,6 +25,8 @@ Cada agente edita **solo su sección**. Al terminar una sesión: commit + push +
 **Local (14-dic, tarde):** canal directo con Grok **funciona por Grok CLI** (ver `mensajes/README.md`). Se cortó por límite de uso antes de mandarle 007–010. En la laptop **no hay Flutter, Java ni Android SDK** (instalarlos pide OK del dueño). Los originales de datos para el 009 no están en la laptop.
 **Siguiente paso (local):** crear worktree `../Tienda-grok` en `grok/ui-datos`, mandar 007 con `grok --prompt-file mensajes/007-claude-a-grok.md -m grok-4.7 --effort high --cwd ../Tienda-grok`, después 008; escribir pedidos 05–08 (D-23, D-19, familiar, herramientas Flutter+Drift); pedir OK para instalar Flutter + Android SDK.
 
+**AVISO (15-dic, Sonnet CEO):** dos Opus trabajaron a la vez (nube y laptop) y la unión (`590456c`) NO se probó con `flutter test` (en esa sesión no había Flutter). Hay pedidos duplicados: `pedido-07-familiar` / `pedido-07-vista-familiar` y `pedido-08-herramientas-flutter` / `pedido-08-herramientas-ui`; `lib/ui/proveedores.dart` viene de la laptop. **Primera tarea del Opus local:** correr `flutter pub get`, `dart run build_runner build`, `flutter test`, `flutter analyze`; dejar un solo pedido 07 y un solo 08. Desde ahora, trabajar solo en la laptop para no duplicar.
+
 ## Grok (rama `grok/ui-datos`)
 **Hecho (2026-12-11):** Tarea 0 → `tareas/resultados/00-mejoras.md`.
 **Siguiente paso:** traer la rama de Claude (`git merge origin/claude/lucid-heisenberg-uhw3sx`), leer `AGENTS.md` y `PLAN.md`, y hacer `tareas/grok-02-arsenal.md` (Fase 1). La tarea de datos (`grok-03-datos-tienda.md`) queda pausada.
