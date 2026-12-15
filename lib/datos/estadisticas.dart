@@ -21,15 +21,8 @@ class Tramos {
   /// Si el mes anterior es más corto (31 de marzo), el tramo termina con ese mes.
   factory Tramos.de(Periodo periodo, int ahoraMs) {
     final a = DateTime.fromMillisecondsSinceEpoch(ahoraMs);
-    DateTime mismaHora(int mes, int dia) => DateTime(
-      a.year,
-      mes,
-      dia,
-      a.hour,
-      a.minute,
-      a.second,
-      a.millisecond,
-    );
+    DateTime mismaHora(int mes, int dia) =>
+        DateTime(a.year, mes, dia, a.hour, a.minute, a.second, a.millisecond);
     final DateTime inicio, antes, corte;
     switch (periodo) {
       case Periodo.semana:
@@ -170,7 +163,10 @@ class Estadisticas {
   /// Días que se miran para aconsejar, contando hoy.
   static const diasDeConsejo = 14;
 
-  static const _vigentes = {EstadoProducto.activo, EstadoProducto.pendienteVerificar};
+  static const _vigentes = {
+    EstadoProducto.activo,
+    EstadoProducto.pendienteVerificar,
+  };
 
   // Ventas con fecha segura (regla 8) entre dos momentos. La vista ya deja afuera lo anulado.
   static const _desdeVentas =

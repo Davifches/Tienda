@@ -5,9 +5,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../datos/estadisticas.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'mercaderia.dart';
+import 'piezas/anillo_stock.dart';
 import 'piezas/cartelito_precio.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
@@ -31,11 +33,14 @@ const _meses = [
 ];
 
 class _Ficha {
-  const _Ficha(this.producto, this.stock, this.costo, this.referencias);
+  const _Ficha(this.producto, this.nivel, this.costo, this.referencias);
   final ProductoVista producto;
-  final int? stock;
+  final NivelStock nivel;
   final int? costo;
   final List<ReferenciaVista> referencias;
+
+  /// NULL = sin contar (regla 4).
+  int? get stock => nivel.queda;
 }
 
 /// Un producto: foto, nombre, estante, favorito, precio de a 0,50 y guía.
@@ -93,10 +98,10 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
       if (x.id == widget.id) p = x;
     }
     if (p == null) return null;
-    final stock = await libro.stock(p.id);
+    final nivel = await ref.read(estadisticasProvider).nivel(p.id);
     final costo = await libro.precioActual(p.id, esVenta: false);
     final refs = await libro.referencias(p.id);
-    final ficha = _Ficha(p, stock, costo, refs);
+    final ficha = _Ficha(p, nivel, costo, refs);
     if (!mounted || ticket != _ticket) return ficha;
     if (!_nombreListo) {
       _nombre.text = p.nombre;
@@ -412,18 +417,28 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
             'Cuántos hay',
             style: TextStyle(fontSize: 18, color: Color(0xFF4A5068)),
           ),
-          Text(
-            ficha.stock == null
-                ? 'Sin contar'
-                : ficha.stock! < 0
-                ? 'Revisar'
-                : '${ficha.stock}',
-            key: const Key('stock'),
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: (ficha.stock ?? 0) < 0 ? Estilo.deuda : null,
-            ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              // El texto de al lado dice lo mismo: en voz alta se lee una sola vez.
+              ExcludeSemantics(child: AnilloStock(ficha.nivel)),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  ficha.stock == null
+                      ? 'Sin contar'
+                      : ficha.stock! < 0
+                      ? 'Revisar'
+                      : '${ficha.stock}',
+                  key: const Key('stock'),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: (ficha.stock ?? 0) < 0 ? Estilo.deuda : null,
+                  ),
+                ),
+              ),
+            ],
           ),
           if ((ficha.stock ?? 0) < 0)
             Text(

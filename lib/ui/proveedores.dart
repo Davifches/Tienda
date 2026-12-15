@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../datos/base_datos.dart';
+import '../datos/estadisticas.dart';
 import '../datos/libro.dart';
 
 /// Hora actual en ms. En los tests se reemplaza por una fija.
@@ -32,6 +33,14 @@ final archivoBaseProvider = FutureProvider<File>((ref) async {
 
 final libroProvider = Provider<Libro>(
   (ref) => Libro(ref.watch(baseDatosProvider), reloj: ref.watch(relojProvider)),
+);
+
+/// Lo vendido y lo que queda, solo para leer («Cómo va», «Qué comprar», «Contar 5»).
+final estadisticasProvider = Provider<Estadisticas>(
+  (ref) => Estadisticas(
+    ref.watch(libroProvider),
+    reloj: ref.watch(relojProvider),
+  ),
 );
 
 /// Inicio y fin (excluido) del día de hoy, en hora del teléfono.
