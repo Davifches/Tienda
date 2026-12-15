@@ -1,0 +1,104 @@
+"""Dibuja las pantallas de la beta 2 (productos y precios inventados).
+python diseno/generar.py            -> diseno/beta-2.html (todas juntas, para mirar)
+python diseno/generar.py CARPETA    -> además, los archivos del lienzo en CARPETA/project
+"""
+import json, sys, pathlib, datetime
+TINTA, FONDO, AMARILLO, VERDE, ROJO, GRIS = '#1F2A7A', '#E9EDF7', '#FFD21F', '#0B6B3C', '#B3241C', '#4A5068'
+W, H = 390, 844
+F = "'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', Verdana, sans-serif"
+
+def dib(tipo, c, s=84):
+    f = {
+     'botella': f'<path d="M40 8h20v18c0 8 12 12 12 26v36c0 5-3 8-8 8H36c-5 0-8-3-8-8V52c0-14 12-18 12-26z" fill="{c}"/><rect x="28" y="54" width="44" height="24" fill="#fff"/><rect x="38" y="4" width="24" height="9" rx="2" fill="{TINTA}"/>',
+     'bolsa': f'<path d="M22 14h56l-5 10 7 64c0 5-3 8-8 8H28c-5 0-8-3-8-8l7-64z" fill="{c}"/><rect x="32" y="42" width="36" height="30" rx="4" fill="#fff"/><path d="M27 24h46" stroke="{TINTA}" stroke-width="4"/>',
+     'caja': f'<path d="M16 30l14-16h54v60L70 92H16z" fill="{c}"/><path d="M16 30h54v62M70 30l14-16" fill="none" stroke="{TINTA}" stroke-width="4"/><rect x="25" y="44" width="36" height="26" fill="#fff"/>',
+     'lata': f'<rect x="24" y="12" width="52" height="78" rx="8" fill="{c}"/><rect x="24" y="36" width="52" height="30" fill="#fff"/><path d="M24 20h52M24 82h52" stroke="{TINTA}" stroke-width="4"/>',
+     'helado': f'<path d="M28 12c0-5 10-8 22-8s22 3 22 8v48c0 5-3 8-8 8H36c-5 0-8-3-8-8z" fill="{c}"/><rect x="43" y="68" width="14" height="28" rx="6" fill="#D9A15B"/>',
+     'jabon': f'<rect x="12" y="34" width="76" height="44" rx="16" fill="{c}"/><rect x="30" y="46" width="40" height="20" rx="8" fill="#fff"/><circle cx="26" cy="20" r="8" fill="{c}"/><circle cx="46" cy="14" r="5" fill="{c}"/>',
+    }[tipo]
+    return f'<svg viewBox="0 0 100 100" width="{s}" height="{s}" aria-hidden="true" style="display:block">{f}</svg>'
+
+def ico(d, s=34, c='currentColor'):
+    return f'<svg viewBox="0 0 24 24" width="{s}" height="{s}" fill="none" stroke="{c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{d}"/></svg>'
+I = dict(atras='M15 5l-7 7 7 7', lupa='M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM20 20l-4.8-4.8', persona='M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 3.500-7 8-7s8 2 8 7',
+  caja='M3 8h18v12H3zM7 8V4h10v4M9 14h6', prod='M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', camion='M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z',
+  gasto='M12 4v14M6 12l6 6 6-6M4 21h16', tag='M3 12l9-9h8v8l-9 9zM16 8h.01', bolsa='M5 8h14l1 13H4zM8.500 8a3.500 3.500 0 017 0', camara='M3 8h4l2-3h6l2 3h4v11H3zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z',
+  copia='M12 3v11M7 10l5 5 5-5M4 20h16', borrar='M8 6h13v12H8l-5-6zM12 10l5 4M17 10l-5 4')
+
+def precio(t, ok=True, s=22):
+    e = f'background:{AMARILLO};border:2px solid {AMARILLO}' if ok else f'background:#fff;border:2px dashed {GRIS}'
+    return f'<span style="{e};color:#14172B;font-weight:800;font-size:{s}px;line-height:1;padding:{s//3}px {s//2}px;border-radius:4px;white-space:nowrap">Bs {t}</span>'
+def a(href, est, dentro, et=''):
+    et = f' aria-label="{et}"' if et else ''
+    return f'<a href="{href}.dc.html"{et} style="text-decoration:none;box-sizing:border-box;{est}">{dentro}</a>'
+def b(est, dentro, et=''):
+    et = f' aria-label="{et}"' if et else ''
+    return f'<button type="button"{et} style="font-family:inherit;cursor:pointer;box-sizing:border-box;border:0;{est}">{dentro}</button>'
+def cab(t, volver='Main', extra=''):
+    return f'<div style="display:flex;align-items:center;gap:8px;height:64px;padding:0 12px;background:#fff">{a(volver,f"display:flex;align-items:center;justify-content:center;width:52px;height:52px;color:{TINTA}",ico(I["atras"]),"Volver")}<h1 style="margin:0;font-size:27px;font-weight:800;flex:1;color:{TINTA}">{t}</h1>{extra}</div>'
+def pant(d): return f'<div style="width:{W}px;height:{H}px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;background:{FONDO};color:#14172B;font-family:{F}">{d}</div>'
+LLENO = 'display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;border-radius:14px;'
+
+def inicio():
+    def c(t, sub, ic, href, color=TINTA):
+        return a(href, f'display:flex;flex-direction:column;justify-content:space-between;background:#fff;border-radius:14px;padding:14px;height:156px;color:{TINTA}', f'{ico(I[ic],40,color)}<span style="display:block"><span style="display:block;font-size:23px;font-weight:800;line-height:1.1">{t}</span><span style="display:block;font-size:17px;color:{color if color!=TINTA else GRIS};margin-top:4px">{sub}</span></span>')
+    g = c('Fiado','Me deben Bs 84','persona','Main',ROJO)+c('Caja de hoy','Bs 236,50','caja','Main')+c('Llegó mercadería','Anotar compra','camion','Main')+c('Gasté','Luz, bolsas, pasaje','gasto','Main')+c('Productos','Foto, precio, cantidad','prod','Producto')+c('Repasar precios','12 de 340 listos','tag','Repaso')
+    return pant(f'<div style="padding:18px 16px 12px;display:flex;align-items:baseline;justify-content:space-between"><h1 style="margin:0;font-size:30px;font-weight:800;color:{TINTA}">Mi tienda</h1><span style="font-size:18px;color:{GRIS}">martes 15</span></div><div style="padding:0 16px;display:flex;flex-direction:column;gap:12px">'
+      + a('Vender', f'{LLENO}background:{TINTA};color:#fff;height:136px;font-size:42px;gap:18px', ico(I['bolsa'],58,AMARILLO)+'<span>Vender</span>')
+      + f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{g}</div>'
+      + b(f'{LLENO}background:transparent;border:2px solid {TINTA};color:{TINTA};height:64px;font-size:21px', ico(I['copia'],28)+'<span>Guardar copia</span>') + '</div>')
+
+def vender():
+    P = [('Gaseosa cola retornable 2 L','botella','#A83232','13,00',1,2),('Arroz 1 kg','bolsa','#3F7D58','14,00',0,0),('Fideo 400 g','bolsa','#C77700','6,50',0,1),('Leche 1 L','caja','#3C78B4','7,00',1,0)]
+    t = ''
+    for n,d,c,p,ok,q in P:
+        pie = f'<div style="display:flex;align-items:center;justify-content:space-between;background:{TINTA};color:#fff;border-radius:8px;height:52px">' + b('background:transparent;color:#fff;width:56px;height:52px;font-size:34px;font-weight:700','−',f'Quitar {n}') + f'<span style="font-size:26px;font-weight:800">{q}</span>' + b('background:transparent;color:#fff;width:56px;height:52px;font-size:32px;font-weight:700','+',f'Agregar {n}') + '</div>' if q else f'<div style="display:flex;align-items:center;height:52px">{precio(p,ok)}</div>'
+        t += f'<div style="background:#fff;border-radius:14px;padding:8px;box-sizing:border-box;border:3px solid {TINTA if q else "#fff"};display:flex;flex-direction:column;gap:6px;height:228px"><div style="height:92px;display:flex;align-items:center;justify-content:center;gap:8px">{dib(d,c)}{f"<span>{precio(p,ok,17)}</span>" if q else ""}</div><div style="font-size:19px;font-weight:700;line-height:1.1;height:42px;display:flex;align-items:center">{n}</div>{pie}</div>'
+    tab = f'{LLENO}border-radius:10px;height:56px;font-size:18px;'
+    barra = f'<div style="display:grid;grid-template-columns:1.15fr 1fr 1.1fr;gap:8px;padding:10px 12px"><span style="{tab}background:{TINTA};color:#fff">De siempre</span>{a("Estantes",tab+f"background:#fff;color:{TINTA}","Estantes")}{a("Monto",tab+f"background:#fff;color:{TINTA}","Monto suelto")}</div>'
+    lupa = b(f'{LLENO}background:{FONDO};color:{TINTA};height:52px;padding:0 14px;font-size:19px', ico(I['lupa'],26)+'<span>Buscar</span>')
+    ot = f'{LLENO}background:#fff;height:60px;font-size:21px;'
+    pie = f'<div style="margin-top:auto;background:#fff;padding:12px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:20px;color:{GRIS}">3 productos</span><span style="font-size:36px;font-weight:800">Bs 32,50</span></div>' + b(f'{LLENO}background:{VERDE};color:#fff;height:76px;font-size:30px','Cobrar') + f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">{b(ot+f"border:2px solid {ROJO};color:{ROJO}","Fiado")}{b(ot+f"border:2px solid {TINTA};color:{TINTA}","Para la casa")}</div></div>'
+    return pant(cab('Vender',extra=lupa)+barra+f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 12px">{t}</div>'+pie)
+
+def estantes():
+    E = [('Bebidas','botella','#A83232'),('Abarrotes','bolsa','#3F7D58'),('Golosinas','bolsa','#B8438A'),('Salsas y condimentos','lata','#C77700'),('Limpieza','botella','#3C78B4'),('Higiene','jabon','#7A5BB0'),('Helados','helado','#D0567A'),('Lácteos y carnes','caja','#3C78B4'),('Licores y cigarros','botella','#5A3B22'),('Otros','caja','#6B7280')]
+    t = ''.join(a('Vender', f'display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;background:#fff;border-radius:14px;padding:12px;height:138px;color:{TINTA}', dib(d,c,66)+f'<span style="font-size:20px;font-weight:800;line-height:1.1">{n}</span>') for n,d,c in E)
+    return pant(cab('Estantes','Vender')+f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px">{t}</div>')
+
+def producto():
+    r = b(f'background:#fff;border:2px solid {TINTA};color:{TINTA};width:72px;height:72px;border-radius:14px;font-size:19px;font-weight:800','− 0,50','Bajar 50 centavos')
+    s = b(f'background:#fff;border:2px solid {TINTA};color:{TINTA};width:72px;height:72px;border-radius:14px;font-size:19px;font-weight:800','+ 0,50','Subir 50 centavos')
+    def fila(k,v): return f'<div style="display:flex;justify-content:space-between;gap:12px;font-size:19px;line-height:1.25"><span style="color:{GRIS}">{k}</span><span style="font-weight:700;text-align:right">{v}</span></div>'
+    bt = f'{LLENO}background:{TINTA};color:#fff;height:60px;font-size:20px;'
+    return pant(cab('Producto')+f'<div style="background:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px 16px">{dib("bolsa","#3F7D58",132)}'
+      + b(f'{LLENO}background:{FONDO};color:{TINTA};height:52px;padding:0 20px;font-size:19px', ico(I['camara'],26)+'<span>Sacar foto</span>')
+      + '<h2 style="margin:2px 0 0;font-size:28px;font-weight:800">Arroz 1 kg</h2></div>'
+      + f'<div style="padding:14px 16px;display:flex;flex-direction:column;gap:14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px">{r}{a("Monto","",precio("14,00",False,31),"Escribir otro precio")}{s}</div>'
+      + b(f'{LLENO}background:{VERDE};color:#fff;height:64px;font-size:23px','Este precio está bien')
+      + f'<div style="display:flex;flex-direction:column;gap:8px;border-top:2px solid #C9D0E4;padding-top:12px">{fila("Te costó","Bs 11,50 en noviembre")}{fila("En supermercado","Bs 15,90 en diciembre")}</div>'
+      + f'<div style="display:flex;flex-direction:column;gap:10px;border-top:2px solid #C9D0E4;padding-top:12px">{fila("Cuántos hay","Sin contar")}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">{b(bt,"Contar")}{b(bt,"Llegaron más")}</div></div></div>')
+
+def repaso():
+    g = f'{LLENO}height:76px;font-size:25px;'
+    return pant(cab('Repasar precios')+f'<div style="padding:14px 16px 0;display:flex;flex-direction:column;gap:8px"><div style="font-size:19px;color:{GRIS}">Abarrotes: 12 de 44 listos</div><div style="height:12px;border-radius:6px;background:#fff"><div style="width:27%;height:12px;border-radius:6px;background:{TINTA}"></div></div></div>'
+      + f'<div style="margin:16px;background:#fff;border-radius:14px;padding:18px 16px 24px;display:flex;flex-direction:column;align-items:center;gap:12px">{dib("bolsa","#C77700",150)}<h2 style="margin:0;font-size:29px;font-weight:800">Fideo 400 g</h2>{precio("6,50",False,40)}<div style="font-size:19px;color:{GRIS}">¿Lo vendés a este precio?</div></div>'
+      + f'<div style="margin-top:auto;padding:0 16px 18px;display:flex;flex-direction:column;gap:10px">{b(g+f"background:{VERDE};color:#fff","Sí, está bien")}{a("Monto",g+f"background:{TINTA};color:#fff","Cambiar precio")}<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">{b(g+f"background:#fff;color:{ROJO};font-size:20px;height:64px","Ya no lo vendo")}{b(g+f"background:#fff;color:{TINTA};font-size:20px;height:64px","Después")}</div></div>')
+
+def monto():
+    k = ''.join(b(f'background:#fff;color:{TINTA};border-radius:14px;height:88px;font-size:38px;font-weight:800;display:flex;align-items:center;justify-content:center', ico(I['borrar'],40) if x=='x' else x, 'Borrar' if x=='x' else '') for x in '123456789,0x')
+    return pant(cab('Monto suelto','Vender')+f'<div style="background:#fff;padding:6px 16px 22px;text-align:center"><div style="font-size:20px;color:{GRIS}">¿Cuánto es?</div><div style="font-size:64px;font-weight:800;line-height:1.15">Bs 3,50</div><div style="font-size:18px;color:{GRIS}">Para caramelos, pan o algo sin cargar</div></div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 16px">{k}</div><div style="margin-top:auto;padding:0 16px 18px">{a("Vender",f"{LLENO}background:{VERDE};color:#fff;height:80px;font-size:28px","Agregar a la venta")}</div>')
+
+S = [('Main','Inicio',inicio()),('Vender','Vender',vender()),('Estantes','Estantes',estantes()),('Monto','Monto suelto',monto()),('Producto','Producto',producto()),('Repaso','Repasar precios',repaso())]
+FONT = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap">'
+aqui = pathlib.Path(__file__).parent
+cuerpo = ''.join(f'<figure id="{i}" style="margin:0"><figcaption style="font:700 18px Verdana;margin:0 0 10px">{t}</figcaption>{h}</figure>' for i,t,h in S)
+import re
+cuerpo = re.sub(r'href="(\w+)\.dc\.html"', r'href="#\1"', cuerpo)
+(aqui/'beta-2.html').write_text(f'<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Beta 2</title>{FONT}<body style="margin:24px;display:flex;flex-wrap:wrap;gap:40px;background:#C9D0E4">{cuerpo}</body></html>', encoding='utf-8')
+if len(sys.argv) > 1:
+    p = pathlib.Path(sys.argv[1])/'project'; p.mkdir(parents=True, exist_ok=True)
+    for i,t,h in S:
+        (p/f'{i}.dc.html').write_text(f'<!doctype html>\n<html lang="es">\n<head>\n<meta charset="utf-8">\n<title>{t}</title>\n<script src="./support.js"></script>\n</head>\n<body>\n<x-dc>\n<helmet>\n{FONT}\n<style>\nbody{{margin:0}}\n</style>\n</helmet>\n{h}\n</x-dc>\n<script type="text/x-dc" data-dc-script data-props=\'{{"$preview":{{"width":{W},"height":{H}}}}}\'>\nclass Component extends DCLogic {{\nrenderVals() {{ return {{}}; }}\n}}\n</script>\n</body>\n</html>\n', encoding='utf-8')
+    ix = {"v":3,"createdOnFiles":{"v":1,"at":datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')},"title":"Pantallas de la beta 2","launch":{"view":"canvas"},"pages":[],"boards":{f'{i}.dc.html':{"x":n*(W+80),"y":0,"w":W,"h":H,"title":t,"is_interactive":True} for n,(i,t,_) in enumerate(S)},"order":[f'{i}.dc.html' for i,_,_ in S],"notes":{},"designSystems":[]}
+    (p/'canvas.json').write_text(json.dumps(ix,ensure_ascii=False), encoding='utf-8')

@@ -146,6 +146,48 @@
       "passes": false,
       "evidencia": "",
       "apoya": "grok (revisa)"
+    },
+    {
+      "id": "F21",
+      "que": "Catálogo real de 340 productos dentro del APK, que se carga solo, no se duplica y no pisa lo de la abuela",
+      "dueño": "claude",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F22",
+      "que": "Repasar precios de a uno: confirmar, cambiar, ya no lo vendo, después",
+      "dueño": "grok",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F23",
+      "que": "Precio de referencia de otras tiendas, con lugar y fecha, solo como guía",
+      "dueño": "grok",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F24",
+      "que": "Monto suelto: vender o fiar sin elegir producto",
+      "dueño": "claude",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F25",
+      "que": "Encontrar un producto entre 340: de siempre, estantes y buscador",
+      "dueño": "grok",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F26",
+      "que": "Anotar gastos desde la app",
+      "dueño": "grok",
+      "passes": false,
+      "evidencia": ""
     }
   ]
 }

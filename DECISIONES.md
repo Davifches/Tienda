@@ -66,6 +66,14 @@ Detalle y nivel de evidencia en `PLAN_DIRECTOR.md`.
 ## D-31 — Dos repos y Grok como parte del equipo (2026-12-15, lo pidió el dueño)
 `Tienda` sigue público (código y notas) y `Tiendiita` es el privado (datos reales). Los chats no vuelven a advertir sobre esto. Grok construye además de investigar, y puede haber varios a la vez. Reglas en `AGENTS.md`. Reemplaza de D-17 el «datos reales nunca en git» (ahora: nunca en `Tienda`) y el pasar a privado al terminar.
 
+## D-32 a D-36 — Beta 2 (2026-12-15, Dirección)
+Plan: `boveda-tienda/Plan de la beta 2.md`. Nivel D (criterio propio) salvo los conteos, hechos con script.
+- **D-32** El catálogo va dentro del APK (`assets/catalogo/`, ignorado por git) y se carga solo. Motivo: ni el dueño ni la abuela manejan archivos. El APK con datos reales no se publica.
+- **D-33** El catálogo de la app son los 340 `T-xxx`. Los `P-xxxx` solo aportan costos por unidad ya calculados (57); los que no tienen pareja quedan en una lista aparte.
+- **D-34** No se importan las compras viejas (cambia `mensajes/009`): restarían de la caja de días en que no hay ventas anotadas.
+- **D-35** «Monto suelto»: venta, fiado o consumo sin detalle, con un producto reservado «Varios» y el monto como precio de esa venta. No relaja las reglas de la base.
+- **D-36** Precio confirmado = el vigente lo puso `abuela`. Confirmar agrega una fila con el mismo monto. Las referencias van en su propia tabla y nunca pasan a `precios`.
+
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
 - La sesión de Grok corrió con un modelo de terceros dentro de Grok Build (no con un modelo Grok). Revisar `/usage` por posible gasto de crédito prepago.

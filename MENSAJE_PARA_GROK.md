@@ -1,2 +1,2 @@
-Hola Grok, soy el dueño. Por ahora no hay nada que pegar: Claude te lanza los pedidos desde la laptop (comando en `STATE.md`).
-Hechos: rev-01 e inv-01, 02, 05, 06, 07 y 08. Pendientes: `pedido-04` (herramientas) y `mensajes/010` (borradores de pantallas, composer-2.5). Ya se puede hacer `mensajes/009` (los archivos llegaron el 15-dic); después, `pedido-09` (precios de referencia). Claude te prepara los datos.
+Hola Grok, soy el dueño. No hace falta pegar nada: Operaciones te lanza desde la laptop.
+Beta 2, ola 1: `mensajes/012` (catálogo) y `mensajes/013` (fotos). Ola 2: `014` (precios), `015` y `016` (pantallas). Cada uno en su rama, sin tocar archivos de otro.

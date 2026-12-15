@@ -4,4 +4,30 @@ Escribe solo [[Dirección]]. La orden más nueva va arriba. No se borran las vie
 Formato: número · fecha · qué hacer · cuándo está listo · estado (nueva / anulada).
 
 ---
-(sin órdenes todavía)
+## Orden 1 · 15-dic-2026 · Beta 2 · estado: nueva
+**Qué:** construir [[Plan de la beta 2]]. Leer ese plan antes de empezar. El dibujo está en `diseno/beta-2.html`.
+**Gastar poco Claude:** el dueño tiene poco cupo de 5 horas. Claude hace solo la base, la unión y la revisión de dinero (con Sonnet donde alcance); lo demás, Grok. Mirar `/usage` de Grok antes de cada ola. Empezar con 2 a la vez; si funciona, hasta 3.
+
+**Ola 1, en paralelo**
+1. Script propio que saca `auditoria.csv`, `facturas.csv` y `pendientes.csv` de los originales, **sin cliente, teléfono ni proveedor**, a `datos/limpios/entrada/` de la carpeta de cada Grok. Comprobar con una búsqueda que no quedó ningún dato personal.
+2. Lanzar Grok A (`mensajes/012`) y Grok B (`mensajes/013`). Grok va sin consola: los scripts los leés y los corrés vos.
+3. Mientras tanto, lo de Claude:
+   - Base **v3** con migración y tests: `productos.estante` (puede ser NULL) y tabla `precios_referencia`, solo-agregar, con las columnas de `mensajes/014`.
+   - `Libro`: precio confirmado (el vigente lo puso la abuela), confirmar precio, más vendidos, monto suelto para venta, fiado y consumo (producto reservado «Varios», que no sale en listas ni en el repaso, y con precio puesto en esa venta), y avance del repaso.
+   - Importador: `estante` y `referencias.csv`. Carga sola desde `assets/catalogo/` al abrir; repetirla no duplica ni pisa lo de la abuela; sin catálogo, la app abre igual.
+   - `pubspec`: `image_picker`, la letra y `assets/catalogo/`. Abrir la ficha y la licencia de cada uno antes. Los datos de esa carpeta van en `.gitignore`.
+   - `lib/ui/piezas/`: estilo, cartelito de precio, foto (propia → catálogo → dibujo del estante) y teclado grande.
+
+**Ola 2, con la base ya unida:** Grok A sigue con `mensajes/014`; Grok C, `015`; Grok D, `016`. Nunca dos en el mismo archivo.
+
+**Ola 3:** otro Grok, que no haya construido, revisa el código unido (dinero, reglas de `AGENTS.md`, letra grande). Mirar las hojas de fotos y descartar las que no correspondan. Guardar `datos/limpios/` en `Tiendiita/limpios/`.
+
+**Listo cuando**
+- `flutter test` y `flutter analyze` limpios, con la migración v2 → v3 probada.
+- El APK abre con 340 productos, todos con foto o dibujo; los que no tienen precio dicen «Poner precio».
+- Cargar el catálogo dos veces no duplica, y un precio de la abuela sigue mandando.
+- `git ls-files` no muestra ningún dato real, y el APK no está en `Tienda`.
+- Respuesta en el buzón: cuántas fotos exactas, de marca, genéricas y sin foto; cuántas referencias; cuántas pruebas; qué quedó sin probar; y dónde está el APK para que el dueño lo instale.
+
+**Frenar y preguntar solo si:** hay que pagar algo, o un dato real tendría que salir a `Tienda`. Todo lo demás: decidir, anotarlo y seguir.
+**Firma:** sigue la clave de prueba hasta que el dueño diga que sí (D-19). Avisarle que este APK es para su teléfono, no para el de la abuela.

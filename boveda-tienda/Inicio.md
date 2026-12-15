@@ -12,6 +12,7 @@ Empezar por esta nota y abrir solo lo de la tarea:
 | Entender qué quiere el dueño | [[Resumen del chat origen]] |
 | Saber qué sigue | [[Pendientes]] y el buzón |
 | Catálogo, precios o fotos | [[Datos y catálogo]] y [[Catálogo - qué hay en cada archivo]] |
+| Construir la beta 2 | [[Plan de la beta 2]] y la orden 1 del buzón |
 | Programar | [[Construcción]] y `STATE.md` |
 | Darle trabajo a Grok | [[Investigación]] y la parte de Grok en `AGENTS.md` |
 

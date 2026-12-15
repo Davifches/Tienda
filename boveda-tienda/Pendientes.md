@@ -6,16 +6,15 @@
 - [x] Subirlos al repo privado `Tiendiita` (15-dic)
 - [ ] Probar la beta en su Honor y anotar abajo qué encontró
 - [ ] Decir que sí a la firma definitiva (D-19). Recomendado: que Operaciones cree la clave en la laptop y el dueño guarde una copia en un USB. No frena nada hasta usar datos reales
+- [ ] Preguntarle a la abuela: si cobra con QR, a quién le debe y quién le debe hoy (para la beta 3)
 - [ ] Decidir si el consumo propio va a precio de venta o de compra (D-23). Mientras no decida, sigue a precio de venta
 
 ## De Operaciones, en orden
 En cada punto, ver qué puede hacer Grok en paralelo.
+- [ ] **Beta 2** (orden 1 del buzón, [[Plan de la beta 2]]): catálogo, fotos, precios de referencia, repaso de precios, pantallas nuevas
 - [ ] Arreglar lo que salga de la beta
-- [ ] Fotos: cámara y galería
-- [ ] Catálogo real (limpiar los originales, que ya están) y botón de importar
-- [ ] Precios de referencia (Grok, pedido 09)
-- [ ] Firma definitiva, con el sí del dueño
-- [ ] Compras, cierre del día y ganancias
+- [ ] Firma definitiva, con el sí del dueño, y fotos dentro de la copia: antes de dársela a la abuela
+- [ ] Beta 3: cierre del día, QR, deudas con proveedores y ganancias
 
 ## Lo que encontró el dueño en la beta
 -
