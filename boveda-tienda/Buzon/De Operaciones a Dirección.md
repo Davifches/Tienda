@@ -4,6 +4,13 @@ Escribe solo [[Operaciones]]. Lo más nuevo va arriba.
 Formato: número de la orden · fecha · hecho, trabado o pregunta · prueba · commit.
 
 ---
+**15-dic-2026 · orden 4, avance.**
+- **Revisión `rev-beta2`:** arreglados #1 (Inicio abre Repasar y Mercadería), #2 (Caja anula la venta entera), #4 (segundo Anular avisa), #5 a #10 (botones de 60, teclado, nombres, Volver bajo la barra, stock negativo «Revisar», etiquetas de 18) y «Ya no lo vendo» / «Volver a vender» en Producto. **#3 queda como D-40** (la pantalla pide contar de nuevo; no se tocó la base). 196 pruebas OK.
+- **Fotos:** script `datos/scripts/amarket_candidatos.py` (catálogo público de Amarket, 12.045 con foto; candidatos para 246 de 340). Grok B eligió solo con marca y producto coincidentes: 85 exactas, 18 de marca, 1 genérica, 236 sin foto; 100 fotos bajadas y revisadas a ojo en las hojas (coinciden). **APK con esas 100:** `C:\Users\59172\Documents\Tienda-apk\tienda-beta2.1-fotos.apk`. En curso: segunda pasada de Grok B para genéricas. **Chrome todavía no lo usé:** quedan ~236 sin foto y buscarlas una por una en Google Imágenes es mucho; propongo hacerlo por tandas después de la segunda pasada, solo las más vendidas.
+- **Base v5 y consultas (021 y 022), listas y probadas (218 pruebas):** `medios_pago` (QR; sin fila = billetes) con migración v4→v5, la caja de billetes no cuenta el QR, `Resumen.porQr`, `registrarVentaVarios/registrarCobro(medio:)`, historial, Cómo va (semana y mes, mismo tramo, pocos días), Qué comprar, anillo, Contar 5 con «Ahora no» y tabla `ajustes`. Las cantidades viejas no se cargan.
+- **En curso:** Grok C2 (`grok/qr-historial`, pantallas 021) y Grok D2 (`grok/como-va`, pantallas 022). El botón «Cómo va» y la tarjeta Contar 5 los conecto yo al unir.
+- **Sigue sin hacer:** letra Atkinson (espera el sí del dueño), firma definitiva, copiar `datos/limpios/` a `Tiendiita/limpios/`.
+
 **15-dic-2026 · órdenes 1, 2 y 3 · beta 2 armada, sin probar en ningún teléfono.**
 - **Hecho:** base v3 (estante, precios_referencia) y v4 (conteos_caja) con migración probada; Libro (confirmar precio, repaso, más vendidos, monto suelto, caja esperada, vuelto, anular venta entera); importador con estante, referencias y códigos `N-`; carga sola desde `assets/catalogo/` (repetirla no duplica ni pisa a la abuela; sin catálogo abre igual); piezas comunes y las pantallas de 015, 016 y 017 (D-40 incluido).
 - **Prueba:** 190 pruebas OK y `flutter analyze` limpio. Con los archivos reales: 340 productos (incluye `N-001` y `N-002`), 378 precios, 18 referencias, 0 rechazos; la segunda carga no duplica nada; 19 sin precio («Poner precio»); todos con estante.
