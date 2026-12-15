@@ -35,12 +35,9 @@ final libroProvider = Provider<Libro>(
   (ref) => Libro(ref.watch(baseDatosProvider), reloj: ref.watch(relojProvider)),
 );
 
-/// Lo vendido y lo que queda, solo para leer («Cómo va», «Qué comprar», «Contar 5»).
+/// Historial, «Cómo va», «Qué comprar», anillo y «Contar 5» (solo lectura).
 final estadisticasProvider = Provider<Estadisticas>(
-  (ref) => Estadisticas(
-    ref.watch(libroProvider),
-    reloj: ref.watch(relojProvider),
-  ),
+  (ref) => Estadisticas(ref.watch(libroProvider), reloj: ref.watch(relojProvider)),
 );
 
 /// Inicio y fin (excluido) del día de hoy, en hora del teléfono.

@@ -64,9 +64,10 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
   Future<void> _leerPorContar() async {
     var n = 0;
     try {
-      final aviso = ref.read(avisoContarProvider);
-      final lista = await ref.read(estadisticasProvider).paraOfrecer();
-      if (lista.isNotEmpty && !await aviso.escondido()) n = lista.length;
+      final est = ref.read(estadisticasProvider);
+      n = (await est.contarCinco()).length;
+      // Los primeros días espera a tener 5: contar uno solo porque fue la primera venta cansa.
+      if (n > 0 && n < 5 && (await est.comoVa(semana: true)).pocosDias) n = 0;
     } catch (_) {
       // Es solo un ofrecimiento: sin él, Inicio sirve igual.
     }
@@ -75,7 +76,7 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
 
   Future<void> _ahoraNo() async {
     setState(() => _porContar = 0);
-    await ref.read(avisoContarProvider).esconderEstaSemana();
+    await ref.read(estadisticasProvider).ahoraNoContarCinco();
   }
 
   Future<_Avisos> _leer() async {

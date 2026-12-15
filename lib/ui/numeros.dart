@@ -12,6 +12,8 @@ import 'proveedores.dart';
 
 const _gris = Color(0xFF4A5068);
 
+typedef _Numeros = (ComoVa, Map<String, ProductoVista>);
+
 /// «Cómo va la tienda»: cuánto vendió esta semana o este mes, qué sale más y qué no salió.
 class PantallaNumeros extends ConsumerStatefulWidget {
   const PantallaNumeros({super.key});
@@ -24,16 +26,25 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
   /// Cuántos «No se vendió» se ven antes de tocar «Ver todos».
   static const _primeros = 5;
 
-  var _periodo = Periodo.semana;
+  var _semana = true;
   var _todos = false;
-  late Future<ComoVa> _datos = _leer();
+  late Future<_Numeros> _datos = _leer();
 
-  Future<ComoVa> _leer() => ref.read(estadisticasProvider).comoVa(_periodo);
+  Future<_Numeros> _leer() async {
+    final libro = ref.read(libroProvider);
+    final v = await ref.read(estadisticasProvider).comoVa(semana: _semana);
+    // Para la foto. Con todos los estados: lo vendido se muestra aunque hoy ya no se venda.
+    final productos = await libro.buscarProductos(
+      '',
+      estados: EstadoProducto.values.toSet(),
+    );
+    return (v, {for (final p in productos) p.id: p});
+  }
 
-  void _elegir(Periodo p) {
-    if (p == _periodo) return;
+  void _elegir(bool semana) {
+    if (semana == _semana) return;
     setState(() {
-      _periodo = p;
+      _semana = semana;
       _todos = false;
       _datos = _leer();
     });
@@ -92,10 +103,12 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
     );
   }
 
-  Widget _cuerpo(ComoVa? v) {
+  Widget _cuerpo(_Numeros? datos) {
+    final v = datos?.$1;
+    // Sin ninguna venta la lista sería el catálogo entero: no dice nada.
     final noVendidos = v == null || v.masVendidos.isEmpty
-        ? const <ProductoVista>[]
-        : v.noVendidos;
+        ? const <String>[]
+        : v.noSeVendio;
     final vistos = _todos ? noVendidos : noVendidos.take(_primeros).toList();
     return CustomScrollView(
       slivers: [
@@ -103,7 +116,7 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
         if (v != null)
           SliverPadding(
             padding: const EdgeInsets.all(12),
-            sliver: SliverToBoxAdapter(child: _ranking(v)),
+            sliver: SliverToBoxAdapter(child: _ranking(v, datos!.$2)),
           ),
         if (noVendidos.isNotEmpty) ...[
           SliverPadding(
@@ -131,7 +144,7 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
               itemBuilder: (_, i) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  vistos[i].nombre,
+                  vistos[i],
                   style: const TextStyle(fontSize: 20, height: 1.2),
                 ),
               ),
@@ -158,24 +171,24 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
   }
 
   String _contados(int n) {
-    final cuando = _periodo == Periodo.semana ? 'esta semana' : 'este mes';
+    final cuando = _semana ? 'esta semana' : 'este mes';
     return n == 1 ? '1 producto $cuando' : '$n productos $cuando';
   }
 
   Widget _total(ComoVa? v) {
-    Widget opcion(String texto, Periodo p) {
-      final elegido = p == _periodo;
+    Widget opcion(String texto, bool semana) {
+      final elegido = semana == _semana;
       return Expanded(
         child: Semantics(
           selected: elegido,
           child: FilledButton(
-            key: Key('periodo_${p.name}'),
+            key: Key(semana ? 'periodo_semana' : 'periodo_mes'),
             style: botonGrande(
               elegido ? Estilo.azul : Estilo.fondo,
               elegido ? Colors.white : Estilo.azul,
               letra: 20,
             ),
-            onPressed: () => _elegir(p),
+            onPressed: () => _elegir(semana),
             child: Text(texto, textAlign: TextAlign.center),
           ),
         ),
@@ -191,9 +204,9 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
         children: [
           Row(
             children: [
-              opcion('Esta semana', Periodo.semana),
+              opcion('Esta semana', true),
               const SizedBox(width: 8),
-              opcion('Este mes', Periodo.mes),
+              opcion('Este mes', false),
             ],
           ),
           const SizedBox(height: 14),
@@ -232,20 +245,19 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
   }
 
   (String, Color) _comparacion(ComoVa v) {
-    final semana = _periodo == Periodo.semana;
-    if (v.sinComparar == SinComparar.pocosDias) {
+    if (v.pocosDias) {
       return ('Todavía hay pocos días anotados.', _gris);
     }
     final d = v.diferenciaCentavos;
     if (d == null) {
       return (
-        semana
+        _semana
             ? 'Todavía no hay una semana pasada completa para comparar.'
             : 'Todavía no hay un mes pasado completo para comparar.',
         _gris,
       );
     }
-    final antes = semana ? 'la semana pasada' : 'el mes pasado';
+    final antes = _semana ? 'la semana pasada' : 'el mes pasado';
     if (d == 0) return ('Igual que $antes a esta altura.', _gris);
     final monto = textoDesdeCentavos(d.abs());
     return d > 0
@@ -253,7 +265,7 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
         : ('$monto menos que $antes a esta altura.', Estilo.deuda);
   }
 
-  Widget _ranking(ComoVa v) {
+  Widget _ranking(ComoVa v, Map<String, ProductoVista> productos) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -267,31 +279,34 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
           const SizedBox(height: 12),
           if (v.masVendidos.isEmpty)
             Text(
-              _periodo == Periodo.semana
+              _semana
                   ? 'Todavía no hay productos vendidos esta semana.'
                   : 'Todavía no hay productos vendidos este mes.',
               style: const TextStyle(fontSize: 20, height: 1.25),
             )
           else
             for (final m in v.masVendidos)
-              _renglon(m, v.masVendidos.first.cantidad),
+              _renglon(
+                m,
+                productos[m.productoId],
+                v.masVendidos.first.cantidad,
+              ),
         ],
       ),
     );
   }
 
-  Widget _renglon(Vendido m, int mayor) {
-    final p = m.producto;
+  Widget _renglon(VendidoVista m, ProductoVista? p, int mayor) {
     return MergeSemantics(
       child: Padding(
-        key: Key('mas_vendido_${p.id}'),
+        key: Key('mas_vendido_${m.productoId}'),
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(
           children: [
             FotoProducto(
-              fotoRuta: p.fotoRuta,
-              codigoOrigen: p.codigoOrigen,
-              estante: p.estante,
+              fotoRuta: p?.fotoRuta,
+              codigoOrigen: p?.codigoOrigen,
+              estante: p?.estante,
               lado: 50,
             ),
             const SizedBox(width: 12),
@@ -302,7 +317,7 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: Text(p.nombre, style: _fuerte)),
+                      Expanded(child: Text(m.nombre, style: _fuerte)),
                       const SizedBox(width: 8),
                       Text('${m.cantidad}', style: _fuerte),
                     ],

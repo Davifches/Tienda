@@ -128,11 +128,15 @@ class Resumen {
     required this.cobros,
     required this.compras,
     required this.gastos,
+    this.porQr = 0,
   });
   final int ventas, fiado, consumoPropio, cobros, compras, gastos;
 
-  /// Efectivo que entró menos el que salió.
-  int get caja => ventas + cobros - compras - gastos;
+  /// Lo cobrado por QR (ventas y cobros). Está dentro de [ventas] y [cobros], pero no es efectivo.
+  final int porQr;
+
+  /// Efectivo que entró menos el que salió. Lo cobrado por QR no está en la caja de billetes.
+  int get caja => ventas + cobros - porQr - compras - gastos;
 }
 
 class CuentaVista {
@@ -148,6 +152,9 @@ class SaldoCuenta {
   final CuentaVista cuenta;
   final int saldoCentavos;
 }
+
+/// Cómo se pagó una venta o un cobro. Lo ya anotado antes cuenta como billetes.
+enum MedioPago { billetes, qr }
 
 /// Tipos de venta de un producto: contado, fiado a un cliente o consumo de la abuela.
 enum TipoSalida { venta, fiado, consumoPropio }
@@ -300,8 +307,46 @@ class Libro {
   });
 
   /// Un cliente (o la abuela) paga parte o todo lo que debe.
-  Future<String> registrarCobro(String cuentaId, int montoCentavos) =>
-      _insertar(tipo: 'cobro', monto: montoCentavos, cuentaId: cuentaId);
+  Future<String> registrarCobro(
+    String cuentaId,
+    int montoCentavos, {
+    MedioPago medio = MedioPago.billetes,
+  }) => db.transaction(() async {
+    final id = await _insertar(
+      tipo: 'cobro',
+      monto: montoCentavos,
+      cuentaId: cuentaId,
+    );
+    await _marcarMedio(id, medio);
+    return id;
+  });
+
+  /// Deja anotado cómo se pagó (solo agrega; billetes es lo normal y no necesita fila).
+  Future<void> _marcarMedio(String movimientoId, MedioPago medio) async {
+    if (medio == MedioPago.billetes) return;
+    await db.customInsert(
+      'INSERT INTO medios_pago (id, movimiento_id, medio, creado_en) VALUES (?, ?, ?, ?)',
+      variables: [
+        Variable.withString(_nuevoId()),
+        Variable.withString(movimientoId),
+        Variable.withString(medio.name),
+        Variable.withInt(_reloj()),
+      ],
+      updates: {db.mediosPago},
+    );
+  }
+
+  /// Cómo se pagó un movimiento (billetes si no hay fila).
+  Future<MedioPago> medioDe(String movimientoId) async {
+    final f = await db
+        .customSelect(
+          'SELECT medio FROM medios_pago WHERE movimiento_id = ?',
+          variables: [Variable.withString(movimientoId)],
+          readsFrom: {db.mediosPago},
+        )
+        .getSingleOrNull();
+    return f?.read<String>('medio') == 'qr' ? MedioPago.qr : MedioPago.billetes;
+  }
 
   /// Compra a proveedor: monto total; producto y cantidad si se saben.
   Future<String> registrarCompra(
@@ -596,11 +641,15 @@ class Libro {
     String? cuentaId,
     String? nota,
     String? grupoId,
+    MedioPago medio = MedioPago.billetes,
   }) {
     if (montoCentavos <= 0) throw ReglaRota('Poné cuánto es.');
+    if (medio == MedioPago.qr && tipo != TipoSalida.venta) {
+      throw ReglaRota('El QR es solo para ventas al contado.');
+    }
     return db.transaction(() async {
       final varios = await _variosId();
-      return registrarSalida(
+      final id = await registrarSalida(
         varios,
         1,
         tipo: tipo,
@@ -608,6 +657,8 @@ class Libro {
         grupoId: grupoId,
         precioPuesto: montoCentavos,
       );
+      await _marcarMedio(id, medio);
+      return id;
     });
   }
 
@@ -752,7 +803,17 @@ class Libro {
     final t = {
       for (final f in filas) f.read<String>('tipo'): f.read<int>('total'),
     };
+    final qr = await db
+        .customSelect(
+          'SELECT coalesce(sum(v.monto_centavos), 0) AS total FROM movimientos_vigentes v '
+          'JOIN medios_pago mp ON mp.movimiento_id = v.id AND mp.medio = \'qr\' '
+          'WHERE v.fecha >= ? AND v.fecha < ? AND v.tipo IN (\'venta\', \'cobro\')',
+          variables: [Variable.withInt(desde), Variable.withInt(hasta)],
+          readsFrom: {db.movimientos, db.mediosPago},
+        )
+        .getSingle();
     return Resumen(
+      porQr: qr.read<int>('total'),
       ventas: t['venta'] ?? 0,
       fiado: t['fiado'] ?? 0,
       consumoPropio: t['consumo_propio'] ?? 0,
@@ -898,9 +959,13 @@ class Libro {
     TipoSalida tipo = TipoSalida.venta,
     String? cuentaId,
     List<int> montosSueltos = const [],
+    MedioPago medio = MedioPago.billetes,
   }) async {
     if (cantidades.isEmpty && montosSueltos.isEmpty) {
       throw ReglaRota('No hay nada para cobrar.');
+    }
+    if (medio == MedioPago.qr && tipo != TipoSalida.venta) {
+      throw ReglaRota('El QR es solo para ventas al contado.');
     }
     final grupo = _nuevoId();
     return await db.transaction(() async {
@@ -910,16 +975,18 @@ class Libro {
           tipo: tipo,
           cuentaId: cuentaId,
           grupoId: grupo,
+          medio: medio,
         );
       }
       for (final e in cantidades.entries) {
-        await registrarSalida(
+        final id = await registrarSalida(
           e.key,
           e.value,
           tipo: tipo,
           cuentaId: cuentaId,
           grupoId: grupo,
         );
+        await _marcarMedio(id, medio);
       }
       return grupo;
     });

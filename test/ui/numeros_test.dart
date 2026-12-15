@@ -1,6 +1,4 @@
 // «Cómo va la tienda», «Qué comprar», «Contar 5» y el ofrecimiento semanal de Inicio.
-import 'dart:io';
-
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,19 +19,14 @@ import 'package:tienda/ui/tema.dart';
 void main() {
   late BaseDatos db;
   late Libro libro;
-  late Directory carpeta;
   late DateTime ahora;
 
   setUp(() {
     db = BaseDatos(NativeDatabase.memory());
     ahora = DateTime(2026, 12, 15, 12); // martes
     libro = Libro(db, reloj: () => ahora.millisecondsSinceEpoch);
-    carpeta = Directory.systemTemp.createTempSync('numeros_');
   });
-  tearDown(() async {
-    await db.close();
-    carpeta.deleteSync(recursive: true);
-  });
+  tearDown(() => db.close());
 
   Future<void> esperar(WidgetTester tester) async {
     await tester.runAsync(
@@ -46,7 +39,6 @@ void main() {
     WidgetTester tester,
     Widget pantalla, {
     bool chico = false,
-    Future<Directory> Function()? avisos,
   }) async {
     tester.view.physicalSize = chico
         ? const Size(360, 800)
@@ -60,9 +52,6 @@ void main() {
         overrides: [
           baseDatosProvider.overrideWithValue(db),
           relojProvider.overrideWithValue(() => ahora.millisecondsSinceEpoch),
-          carpetaAvisosProvider.overrideWithValue(
-            avisos ?? () async => carpeta,
-          ),
         ],
         child: MaterialApp(
           theme: temaTienda(),
@@ -253,7 +242,7 @@ void main() {
     await tester.tap(find.text('Leche'));
     await esperar(tester);
     expect(find.byType(PantallaProducto), findsOneWidget);
-    expect(find.byType(AnilloStock), findsOneWidget);
+    expect(find.byType(AnilloCantidad), findsOneWidget);
     expect(texto(tester, 'stock'), '3');
   });
 
@@ -275,14 +264,14 @@ void main() {
     'el anillo: número siempre, rojo en el 25 %, punteado sin contar',
     (tester) async {
       final handle = tester.ensureSemantics();
-      Future<PintorAnillo> pintar(NivelStock n) async {
+      Future<PintorAnillo> pintar(AnilloStock n) async {
         await tester.pumpWidget(
-          MaterialApp(home: Center(child: AnilloStock(n))),
+          MaterialApp(home: Center(child: AnilloCantidad(n))),
         );
         return tester
                 .widget<CustomPaint>(
                   find.descendant(
-                    of: find.byType(AnilloStock),
+                    of: find.byType(AnilloCantidad),
                     matching: find.byType(CustomPaint),
                   ),
                 )
@@ -290,24 +279,24 @@ void main() {
             as PintorAnillo;
       }
 
-      var p = await pintar(const NivelStock(queda: 25, habia: 100));
+      var p = await pintar(AnilloStock(stock: 25, base: 100, fraccion: 0.25));
       expect((p.fraccion, p.color), (0.25, Estilo.deuda));
       expect(find.text('25'), findsOneWidget);
       expect(find.bySemanticsLabel('Quedan 25, queda poco'), findsOneWidget);
 
-      p = await pintar(const NivelStock(queda: 26, habia: 100));
+      p = await pintar(AnilloStock(stock: 26, base: 100, fraccion: 0.26));
       expect((p.fraccion, p.color), (0.26, Estilo.azul));
 
-      p = await pintar(const NivelStock(queda: 0, habia: 0));
+      p = await pintar(AnilloStock(stock: 0, base: 0, fraccion: 0));
       expect((p.fraccion, p.color), (0, Estilo.deuda));
       expect(find.text('0'), findsOneWidget); // contado de verdad
 
-      p = await pintar(NivelStock.sinContar);
+      p = await pintar(AnilloStock());
       expect(p.fraccion, isNull);
       expect(find.text('?'), findsOneWidget);
       expect(find.bySemanticsLabel('Sin contar'), findsOneWidget);
 
-      p = await pintar(const NivelStock(queda: -3, habia: 2));
+      p = await pintar(AnilloStock(stock: -3, base: 2, revisar: true));
       expect(p.fraccion, isNull);
       expect(find.text('?'), findsOneWidget);
       expect(find.bySemanticsLabel('Contá de nuevo'), findsOneWidget);
@@ -392,6 +381,18 @@ void main() {
     expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
   });
 
+  testWidgets('después de «Ahora no» igual puede contar desde Qué comprar', (
+    tester,
+  ) async {
+    await tester.runAsync(seis);
+    await abrir(tester, const PantallaInicio());
+    await tocar(tester, 'inicio_ahora_no');
+    await tocar(tester, 'ir_numeros');
+    await tocar(tester, 'ir_comprar');
+    await tocar(tester, 'ir_contar');
+    expect(texto(tester, 'contar_avance'), startsWith('Producto 1 de 5.'));
+  });
+
   testWidgets('volver sin contar nada no lo esconde; con uno contado, sí', (
     tester,
   ) async {
@@ -408,23 +409,6 @@ void main() {
     await tester.tap(find.byTooltip('Volver'));
     await esperar(tester);
     expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
-  });
-
-  testWidgets('si el archivo no se puede escribir, igual se esconde', (
-    tester,
-  ) async {
-    await tester.runAsync(seis);
-    await abrir(
-      tester,
-      const PantallaInicio(),
-      avisos: () async => throw const FileSystemException('sin lugar'),
-    );
-    await tocar(tester, 'inicio_ahora_no');
-    await tocar(tester, 'ir_numeros');
-    await tester.tap(find.byTooltip('Volver'));
-    await esperar(tester);
-    expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('el primer día con una sola venta, Inicio no ofrece contar', (
@@ -492,7 +476,7 @@ void main() {
     await revisar('Contar, escribiendo');
 
     await abrir(tester, PantallaProducto(id: id), chico: true);
-    await tester.ensureVisible(find.byType(AnilloStock));
+    await tester.ensureVisible(find.byType(AnilloCantidad));
     await tester.pumpAndSettle();
     await revisar('Producto');
     handle.dispose();

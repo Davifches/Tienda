@@ -7,22 +7,25 @@ import 'estilo.dart';
 
 /// Cuánto queda, como el anillo de la batería: el número al medio y el arco alrededor.
 /// Rojo con 25 % o menos. Sin contar, o si hay que contar de nuevo: punteado y «?», nunca 0.
-class AnilloStock extends StatelessWidget {
-  const AnilloStock(this.nivel, {super.key, this.lado = 76});
+class AnilloCantidad extends StatelessWidget {
+  const AnilloCantidad(this.anillo, {super.key, this.lado = 76});
 
-  final NivelStock nivel;
+  final AnilloStock anillo;
   final double lado;
 
   @override
   Widget build(BuildContext context) {
-    final texto = nivel.conocido ? '${nivel.queda}' : '?';
+    // NULL = sin contar o contado de menos: no hay un número en el que se pueda creer.
+    final fraccion = anillo.revisar ? null : anillo.fraccion;
+    final conocido = fraccion != null;
+    final texto = conocido ? '${anillo.stock}' : '?';
     final grosor = lado / 8;
     return Semantics(
-      label: nivel.contarDeNuevo
+      label: anillo.revisar
           ? 'Contá de nuevo'
-          : !nivel.conocido
+          : !conocido
           ? 'Sin contar'
-          : nivel.poco
+          : anillo.rojo
           ? 'Quedan $texto, queda poco'
           : 'Quedan $texto',
       excludeSemantics: true,
@@ -30,8 +33,8 @@ class AnilloStock extends StatelessWidget {
         dimension: lado,
         child: CustomPaint(
           painter: PintorAnillo(
-            fraccion: nivel.conocido ? nivel.fraccion : null,
-            color: nivel.poco ? Estilo.deuda : Estilo.azul,
+            fraccion: fraccion,
+            color: anillo.rojo ? Estilo.deuda : Estilo.azul,
           ),
           child: Padding(
             padding: EdgeInsets.all(grosor + 4),
@@ -44,7 +47,7 @@ class AnilloStock extends StatelessWidget {
                   fontSize: lado * 0.4,
                   height: 1,
                   fontWeight: FontWeight.w800,
-                  color: nivel.conocido ? Estilo.textoOscuro : _gris,
+                  color: conocido ? Estilo.textoOscuro : _gris,
                 ),
               ),
             ),

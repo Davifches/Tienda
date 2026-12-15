@@ -33,14 +33,14 @@ const _meses = [
 ];
 
 class _Ficha {
-  const _Ficha(this.producto, this.nivel, this.costo, this.referencias);
+  const _Ficha(this.producto, this.anillo, this.costo, this.referencias);
   final ProductoVista producto;
-  final NivelStock nivel;
+  final AnilloStock anillo;
   final int? costo;
   final List<ReferenciaVista> referencias;
 
   /// NULL = sin contar (regla 4).
-  int? get stock => nivel.queda;
+  int? get stock => anillo.stock;
 }
 
 /// Un producto: foto, nombre, estante, favorito, precio de a 0,50 y guía.
@@ -98,10 +98,10 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
       if (x.id == widget.id) p = x;
     }
     if (p == null) return null;
-    final nivel = await ref.read(estadisticasProvider).nivel(p.id);
+    final anillo = await ref.read(estadisticasProvider).anillo(p.id);
     final costo = await libro.precioActual(p.id, esVenta: false);
     final refs = await libro.referencias(p.id);
-    final ficha = _Ficha(p, nivel, costo, refs);
+    final ficha = _Ficha(p, anillo, costo, refs);
     if (!mounted || ticket != _ticket) return ficha;
     if (!_nombreListo) {
       _nombre.text = p.nombre;
@@ -421,7 +421,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
           Row(
             children: [
               // El texto de al lado dice lo mismo: en voz alta se lee una sola vez.
-              ExcludeSemantics(child: AnilloStock(ficha.nivel)),
+              ExcludeSemantics(child: AnilloCantidad(ficha.anillo)),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(

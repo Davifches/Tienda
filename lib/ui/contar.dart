@@ -1,10 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 
-import '../datos/estadisticas.dart';
 import '../datos/libro.dart';
 import 'mercaderia.dart';
 import 'piezas/estilo.dart';
@@ -12,62 +8,6 @@ import 'piezas/foto_producto.dart';
 import 'proveedores.dart';
 
 const _gris = Color(0xFF4A5068);
-
-/// Dónde se anota que esta semana ya no se ofrece contar. En las pruebas, una carpeta temporal.
-final carpetaAvisosProvider = Provider<Future<Directory> Function()>(
-  (ref) => getApplicationDocumentsDirectory,
-);
-
-final avisoContarProvider = Provider<AvisoContar>(
-  (ref) =>
-      AvisoContar(ref.watch(carpetaAvisosProvider), ref.watch(relojProvider)),
-);
-
-/// Recuerda la semana en que dijo «Ahora no» o ya contó, para no insistir hasta el lunes.
-///
-/// Es un archivo chico con la fecha de ese lunes, al lado de la base. No es un dato de la tienda:
-/// no entra en la copia de seguridad, y si se pierde solo se vuelve a ofrecer una vez.
-class AvisoContar {
-  AvisoContar(this._carpeta, this._reloj);
-
-  final Future<Directory> Function() _carpeta;
-  final int Function() _reloj;
-
-  /// Por si el archivo no se puede escribir: al menos no insiste mientras la app está abierta.
-  String? _memoria;
-
-  String _semana() {
-    final l = lunesDe(_reloj());
-    String dos(int n) => n.toString().padLeft(2, '0');
-    return '${l.year}-${dos(l.month)}-${dos(l.day)}';
-  }
-
-  Future<File> _archivo() async {
-    final c = await _carpeta();
-    return File('${c.path}${Platform.pathSeparator}contar_semana.txt');
-  }
-
-  Future<bool> escondido() async {
-    final semana = _semana();
-    if (_memoria == semana) return true;
-    try {
-      final f = await _archivo();
-      // Lectura corta y sincrónica: son diez letras.
-      return f.existsSync() && f.readAsStringSync().trim() == semana;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> esconderEstaSemana() async {
-    final semana = _memoria = _semana();
-    try {
-      (await _archivo()).writeAsStringSync(semana);
-    } catch (_) {
-      // Queda en la memoria; no vale la pena frenar a nadie por esto.
-    }
-  }
-}
 
 /// «Contar 5»: los más vendidos que no se contaron en 7 días, de a uno.
 /// Se puede saltar uno o dejarlo: cada conteo queda anotado al tocarlo.
@@ -82,7 +22,7 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
   static const _maximo = 999999; // lo mismo que deja escribir el teclado
 
   List<ProductoVista>? _lista;
-  Map<String, NivelStock> _niveles = const {};
+  Map<String, int?> _stock = const {};
   var _indice = 0;
   var _contados = 0;
 
@@ -100,13 +40,15 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
 
   Future<void> _cargar() async {
     final est = ref.read(estadisticasProvider);
+    final libro = ref.read(libroProvider);
     try {
-      final lista = await est.porContar();
-      final niveles = await est.niveles();
+      // Si ella entró, se le muestran aunque antes haya dicho «Ahora no».
+      final lista = await est.contarCinco(aunqueOculto: true);
+      final stock = {for (final p in lista) p.id: await libro.stock(p.id)};
       if (!mounted) return;
       setState(() {
         _lista = lista;
-        _niveles = niveles;
+        _stock = stock;
         _preparar();
       });
     } catch (_) {
@@ -120,8 +62,8 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
     _error = null;
     _cantidad = null;
     if (_indice >= _lista!.length) return;
-    final n = _niveles[_lista![_indice].id];
-    if (n != null && n.conocido) _cantidad = n.queda;
+    final n = _stock[_lista![_indice].id];
+    if (n != null && n >= 0) _cantidad = n;
   }
 
   void _mover(int delta) {
@@ -146,7 +88,7 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
 
   Future<void> _seguir() async {
     final ultimo = _indice + 1 >= _lista!.length;
-    if (ultimo) await ref.read(avisoContarProvider).esconderEstaSemana();
+    if (ultimo) await ref.read(estadisticasProvider).ahoraNoContarCinco();
     if (!mounted) return;
     setState(() {
       _ocupado = false;
@@ -159,7 +101,7 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
     final n = _cantidad;
     if (n == null || _ocupado) return;
     setState(() => _ocupado = true);
-    final aviso = ref.read(avisoContarProvider);
+    final est = ref.read(estadisticasProvider);
     try {
       await ref.read(libroProvider).registrarConteo(p.id, n, nota: 'Contar 5');
     } on ReglaRota catch (e) {
@@ -172,7 +114,7 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
       return;
     }
     // Con uno contado ya cumplió la semana, aunque deje el resto.
-    await aviso.esconderEstaSemana();
+    await est.ahoraNoContarCinco();
     if (!mounted) return;
     _contados++;
     refrescarTodo(ref);
@@ -183,7 +125,7 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
     if (_ocupado) return;
     setState(() => _ocupado = true);
     final navegador = Navigator.of(context);
-    await ref.read(avisoContarProvider).esconderEstaSemana();
+    await ref.read(estadisticasProvider).ahoraNoContarCinco();
     if (mounted) navegador.pop();
   }
 

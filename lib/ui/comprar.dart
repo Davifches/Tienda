@@ -11,6 +11,8 @@ import 'proveedores.dart';
 
 const _gris = Color(0xFF4A5068);
 
+typedef _Consejo = (CompraSugerida, AnilloStock);
+
 /// «Qué comprar»: según lo que se vende, primero lo que se acaba antes. Solo aconseja.
 class PantallaComprar extends ConsumerStatefulWidget {
   const PantallaComprar({super.key});
@@ -20,9 +22,16 @@ class PantallaComprar extends ConsumerStatefulWidget {
 }
 
 class _PantallaComprarState extends ConsumerState<PantallaComprar> {
-  late Future<List<Consejo>> _datos = _leer();
+  late Future<List<_Consejo>> _datos = _leer();
 
-  Future<List<Consejo>> _leer() => ref.read(estadisticasProvider).queComprar();
+  Future<List<_Consejo>> _leer() async {
+    final est = ref.read(estadisticasProvider);
+    return [
+      for (final c in await est.queComprar())
+        // Sin contar no hay nada que leer: el anillo va punteado.
+        (c, c.stock == null ? AnilloStock() : await est.anillo(c.producto.id)),
+    ];
+  }
 
   Future<void> _ir(Widget pantalla) async {
     await Navigator.of(context)
@@ -104,8 +113,8 @@ class _PantallaComprarState extends ConsumerState<PantallaComprar> {
     ),
   );
 
-  Widget _renglon(Consejo c) {
-    final n = c.nivel;
+  Widget _renglon(_Consejo consejo) {
+    final (c, anillo) = consejo;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -119,7 +128,7 @@ class _PantallaComprarState extends ConsumerState<PantallaComprar> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                AnilloStock(n),
+                AnilloCantidad(anillo),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -139,7 +148,7 @@ class _PantallaComprarState extends ConsumerState<PantallaComprar> {
                         style: TextStyle(
                           fontSize: 18,
                           height: 1.25,
-                          color: n.poco || n.contarDeNuevo
+                          color: anillo.rojo || c.revisar
                               ? Estilo.deuda
                               : _gris,
                         ),
@@ -157,16 +166,16 @@ class _PantallaComprarState extends ConsumerState<PantallaComprar> {
 }
 
 /// Lo que se le dice de un producto. Sin contar nunca se promete una cantidad.
-String textoConsejo(Consejo c) {
-  if (c.nivel.contarDeNuevo) return 'Salió más de lo contado. Contá de nuevo.';
-  final dias = c.alcanzaDias;
+String textoConsejo(CompraSugerida c) {
+  if (c.revisar) return 'Salió más de lo contado. Contá de nuevo.';
+  final dias = c.diasAlcanza;
   if (dias != null) {
-    if (c.nivel.queda == 0) return 'Se acabó';
+    if (c.stock == 0) return 'Se acabó';
     if (dias == 0) return 'Alcanza para menos de 1 día';
     return dias == 1 ? 'Alcanza para 1 día' : 'Alcanza para $dias días';
   }
   // Un lunes temprano «0 esta semana» confunde: se dice lo de los 14 días.
-  return c.vendidasSemana > 0
-      ? 'Vendiste ${c.vendidasSemana} esta semana. Fijate si queda.'
-      : 'Vendiste ${c.vendidas14} en 14 días. Fijate si queda.';
+  return c.vendidosSemana > 0
+      ? 'Vendiste ${c.vendidosSemana} esta semana. Fijate si queda.'
+      : 'Vendiste ${c.vendidos14} en 14 días. Fijate si queda.';
 }

@@ -148,4 +148,29 @@ void main() {
     );
     await db.close();
   });
+
+  test('v4 → v5 conserva todo; lo anotado cuenta como billetes (sin fila de medio); medios_pago protegida', () async {
+    final schema = await verifier.schemaAt(4);
+    const p = '11111111-1111-4111-8111-111111111111';
+    const m = '44444444-4444-4444-8444-444444444444';
+    final raw = schema.rawDatabase;
+    raw.execute("INSERT INTO productos (id, codigo_origen, nombre, creado_en) VALUES ('$p', 'T-001', 'Pan', 1)");
+    raw.execute(
+      "INSERT INTO movimientos (id, tipo, fecha, usuario, producto_id, cantidad, precio_unitario_centavos, monto_centavos, creado_en) "
+      "VALUES ('$m', 'venta', 2, 'abuela', '$p', 2, 50, 100, 2)",
+    );
+    final db = BaseDatos(schema.newConnection());
+    await verifier.migrateAndValidate(db, 5);
+    // La venta vieja sigue y entra en la caja de billetes.
+    expect(await db.cajaEntre(0, 10).getSingle(), 100);
+    final n = await db.customSelect('SELECT count(*) AS n FROM medios_pago').getSingle();
+    expect(n.read<int>('n'), 0);
+    await db.customStatement(
+      "INSERT INTO medios_pago (id, movimiento_id, medio, creado_en) VALUES ('55555555-5555-4555-8555-555555555555', '$m', 'qr', 3)",
+    );
+    expect(await db.cajaEntre(0, 10).getSingle(), 0); // ahora es QR: no es efectivo
+    await expectLater(db.customStatement("UPDATE medios_pago SET medio = 'billetes'"), throwsA(anything));
+    await expectLater(db.customStatement('DELETE FROM medios_pago'), throwsA(anything));
+    await db.close();
+  });
 }
