@@ -1,4 +1,4 @@
-// Tests del libro y del esquema (reglas 1–9, D-03). Destino final: test/dinero/ (protegido).
+// Tests del libro y del esquema (reglas 1–9, D-03). Protegidos por el hook.
 // Cada test que "intenta" romper una regla tiene que FALLAR en la base, no solo en Dart.
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';

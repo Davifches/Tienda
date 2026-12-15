@@ -55,8 +55,8 @@ Ante la duda de si dos productos son el mismo: **no se fusionan**, se marcan "Pe
 En la nube, Flutter está en `/opt/flutter` (si no está, ver `STATE.md`): antes de todo, `export PATH=/opt/flutter/bin:$PATH`.
 - Dependencias: `flutter pub get`
 - Generar código de Drift (después de tocar `lib/datos/`): `dart run build_runner build`
-- Tests (todos): `flutter test` · solo reglas: `flutter test test/reglas test/drift`
+- Tests (todos): `flutter test` · solo reglas: `flutter test test/dinero test/drift`
 - Análisis: `flutter analyze` (tiene que decir «No issues found!»)
-- Build APK: `flutter build apk --debug` (necesita Android SDK en `/opt/android-sdk` con licencias aceptadas; ver `STATE.md`)
+- Build APK: `ANDROID_HOME=/opt/android-sdk flutter build apk --debug` → `build/app/outputs/flutter-apk/app-debug.apk` (SDK: platform-tools, platforms;android-36, build-tools;36.1.0; Gradle baja NDK y CMake la primera vez, ~5 min)
 - Migraciones Drift: subir `schemaVersion` en `lib/datos/base_datos.dart`, `dart run drift_dev make-migrations`, y correr los tests de `test/drift/` en cada cambio de esquema.
 - Prueba de mutación al cerrar una etapa de dinero/esquema: en una copia, quitar un trigger y comprobar que algún test falla.

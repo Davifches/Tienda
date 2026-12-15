@@ -3,8 +3,16 @@
     "PreToolUse": [
       {
         "matcher": "Edit|Write|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/proteger-dinero.sh" }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/proteger-dinero.sh"
+          }
+        ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "dart-and-flutter@anthropic-plugin-directory": true
   }
 }

@@ -6,7 +6,7 @@
       "que": "Base de datos con movimientos y precios append-only (triggers) y test que intenta borrar/modificar y falla",
       "dueño": "claude",
       "passes": true,
-      "evidencia": "14-dic, rama claude/opus-director-tienda: `flutter test` → 45 tests OK (test/reglas/libro_test.dart: UPDATE, DELETE, INSERT OR REPLACE, REPLACE y UPSERT sobre movimientos/precios fallan con 'solo-agregar'; test/drift/esquema_test.dart valida esquema v1). Mutación: sin los triggers fallan 5 tests."
+      "evidencia": "14-dic, rama claude/opus-director-tienda: `flutter test` → 45 tests OK (test/dinero/libro_test.dart: UPDATE, DELETE, INSERT OR REPLACE, REPLACE y UPSERT sobre movimientos/precios fallan con 'solo-agregar'; test/drift/esquema_test.dart valida esquema v1). Mutación: sin los triggers fallan 5 tests."
     },
     {
       "id": "F02",
@@ -107,7 +107,7 @@
       "que": "APK que instala y abre en el Honor X7C",
       "dueño": "claude",
       "passes": false,
-      "evidencia": ""
+      "evidencia": "Parcial (passes sigue false): 15-dic `flutter build apk --debug` en la nube → app-debug.apk OK. Falta instalarlo y abrirlo en el Honor (y con la clave definitiva, D-19)."
     },
     {
       "id": "F16",
