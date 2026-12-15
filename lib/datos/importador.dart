@@ -71,6 +71,9 @@ class Importador {
 
   String _id(String clave) => _uuid.v5(_ns, clave);
 
+  static int _ocurrencia(Map<String, int> vistos, String clave) =>
+      vistos[clave] = (vistos[clave] ?? 0) + 1;
+
   Future<String?> _productoPorCodigo(String codigo) async {
     final r = await db
         .customSelect(
@@ -135,6 +138,7 @@ class Importador {
 
   Future<void> _precios(String csv, InformeImportacion inf) async {
     const archivo = 'precios_iniciales.csv';
+    final vistos = <String, int>{};
     final filas = _leer(csv, archivo, [
       'codigo_origen',
       'tipo',
@@ -156,9 +160,15 @@ class Importador {
         inf.rechazos.add(Rechazo(archivo, n, 'tipo inválido: "$tipo"'));
         continue;
       }
-      if (!_entero.hasMatch(centavos) || centavos.length > 11) {
+      if (!_entero.hasMatch(centavos) ||
+          centavos.length > 11 ||
+          int.parse(centavos) == 0) {
         inf.rechazos.add(
-          Rechazo(archivo, n, 'centavos no es un entero: "$centavos"'),
+          Rechazo(
+            archivo,
+            n,
+            'centavos no es un entero mayor que 0: "$centavos"',
+          ),
         );
         continue;
       }
@@ -170,17 +180,17 @@ class Importador {
         continue;
       }
       final ahora = _reloj();
+      final clave = 'precio:$codigo:$tipo:$centavos:$confianza:${f['fuente']}';
       final ok = await _insertarSiNoEsta(
         'INSERT INTO precios (id, producto_id, tipo, centavos, vigente_desde, usuario, '
         'fuente, confianza, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
-          Variable.withString(
-            _id('precio:$codigo:$tipo:$centavos:${f['fuente']}'),
-          ),
+          Variable.withString(_id('$clave#${_ocurrencia(vistos, clave)}')),
           Variable.withString(productoId),
           Variable.withString(tipo),
           Variable.withInt(int.parse(centavos)),
-          Variable.withInt(ahora),
+          // Provisional: vigente desde 1970, así cualquier precio de la abuela manda (regla 3).
+          const Variable<int>(0),
           Variable.withString(Usuario.importacion.name),
           Variable<String>(f['fuente']!.isEmpty ? null : f['fuente']),
           Variable<String>(confianza.isEmpty ? null : confianza),
@@ -194,14 +204,16 @@ class Importador {
 
   Future<void> _compras(String csv, InformeImportacion inf) async {
     const archivo = 'compras.csv';
-    final filas = _leer(csv, archivo, [
+    final vistos = <String, int>{};
+    const columnasCompra = [
       'fecha',
       'revisar_fecha',
       'codigo_origen',
       'cantidad',
       'monto_centavos',
       'fuente',
-    ], inf);
+    ];
+    final filas = _leer(csv, archivo, columnasCompra, inf);
     for (final (n, f) in filas) {
       final fechaTxt = f['fecha']!;
       final monto = f['monto_centavos']!;
@@ -241,11 +253,15 @@ class Importador {
         }
       }
       final ahora = _reloj();
+      // Id por contenido + cuántas veces apareció esa misma fila: reordenar el CSV no duplica.
+      final claveCompra = 'compra:${columnasCompra.map((c) => f[c]).join('|')}';
       final ok = await _insertarSiNoEsta(
         'INSERT INTO movimientos (id, tipo, fecha, revisar_fecha, usuario, producto_id, '
         'cantidad, monto_centavos, nota, creado_en) VALUES (?, \'compra\', ?, ?, ?, ?, ?, ?, ?, ?)',
         [
-          Variable.withString(_id('compra:$n:${f.values.join('|')}')),
+          Variable.withString(
+            _id('$claveCompra#${_ocurrencia(vistos, claveCompra)}'),
+          ),
           Variable<int>(fecha),
           Variable.withInt(revisar ? 1 : 0),
           Variable.withString(Usuario.importacion.name),
@@ -283,6 +299,7 @@ class Importador {
     final m = _fecha.firstMatch(s);
     if (m == null) return null;
     final y = int.parse(m[1]!), mes = int.parse(m[2]!), d = int.parse(m[3]!);
+    if (y < 2000 || y > 2100) return null; // año absurdo: no se adivina
     final dt = DateTime.utc(y, mes, d, 16);
     if (dt.year != y || dt.month != mes || dt.day != d) {
       return null; // ej. 2024-02-30
@@ -297,7 +314,13 @@ class Importador {
     List<String> columnas,
     InformeImportacion inf,
   ) {
-    final filas = leerCsv(csv);
+    final List<List<String>> filas;
+    try {
+      filas = leerCsv(csv);
+    } on FormatException catch (e) {
+      inf.rechazos.add(Rechazo(archivo, 1, 'archivo dañado: ${e.message}'));
+      return [];
+    }
     if (filas.isEmpty) return [];
     final cab = filas.first.map((c) => c.trim()).toList();
     final faltan = columnas.where((c) => !cab.contains(c)).toList();
@@ -338,6 +361,7 @@ List<List<String>> leerCsv(String texto) {
   var fila = <String>[];
   final campo = StringBuffer();
   var entreComillas = false;
+  var hayCampo = false; // para no perder una última fila como `""`
   for (var i = 0; i < s.length; i++) {
     final c = s[i];
     if (entreComillas) {
@@ -353,6 +377,7 @@ List<List<String>> leerCsv(String texto) {
       }
     } else if (c == '"') {
       entreComillas = true;
+      hayCampo = true;
     } else if (c == ',') {
       fila.add(campo.toString());
       campo.clear();
@@ -361,11 +386,15 @@ List<List<String>> leerCsv(String texto) {
       campo.clear();
       filas.add(fila);
       fila = <String>[];
+      hayCampo = false;
     } else {
       campo.write(c);
     }
   }
-  if (campo.isNotEmpty || fila.isNotEmpty) {
+  if (entreComillas) {
+    throw const FormatException('una comilla quedó sin cerrar');
+  }
+  if (campo.isNotEmpty || fila.isNotEmpty || hayCampo) {
     fila.add(campo.toString());
     filas.add(fila);
   }

@@ -3266,7 +3266,7 @@ abstract class _$BaseDatos extends GeneratedDatabase {
 
   Selectable<int?> stockProducto(String producto) {
     return customSelect(
-      'SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad + coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes AS m WHERE m.producto_id = ?1 AND m.tipo = \'compra\' AND m.cantidad IS NOT NULL AND m.fecha > c.fecha), 0) - coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes AS m WHERE m.producto_id = ?1 AND m.tipo IN (\'venta\', \'fiado\', \'consumo_propio\') AND m.fecha > c.fecha), 0) END AS stock FROM (SELECT 1 AS _c0) AS uno LEFT JOIN (SELECT cantidad, fecha FROM conteos WHERE producto_id = ?1 ORDER BY fecha DESC, creado_en DESC LIMIT 1) AS c ON 1 = 1',
+      'SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad + coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes AS m WHERE m.producto_id = ?1 AND m.tipo = \'compra\' AND m.cantidad IS NOT NULL AND m.fecha > c.fecha), 0) - coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes AS m WHERE m.producto_id = ?1 AND m.tipo IN (\'venta\', \'fiado\', \'consumo_propio\') AND m.fecha > c.fecha), 0) END AS stock FROM (SELECT 1 AS _c0) AS uno LEFT JOIN (SELECT cantidad, fecha FROM conteos WHERE producto_id = ?1 ORDER BY fecha DESC, creado_en DESC, "rowid" DESC LIMIT 1) AS c ON 1 = 1',
       variables: [Variable<String>(producto)],
       readsFrom: {this.conteos, this.movimientos, this.productos, this.cuentas},
     ).map((QueryRow row) => row.readNullable<int>('stock'));

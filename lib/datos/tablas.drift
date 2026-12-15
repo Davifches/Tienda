@@ -207,6 +207,8 @@ porRevisarFecha: SELECT count(*) AS n FROM movimientos WHERE fecha IS NULL OR re
 
 -- v2: stock = último conteo + compras − salidas posteriores (vigentes). Sin conteo: NULL (regla 4).
 -- Un movimiento con la MISMA fecha (ms) que el conteo se considera ya incluido en el conteo.
+-- Las compras importadas con fecha dudosa (NULL) no suman: se revisan primero (regla 8).
+-- Puede dar negativo si el conteo estaba mal: la pantalla lo muestra como «revisar».
 stockProducto: SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad
     + coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes m
         WHERE m.producto_id = :producto AND m.tipo = 'compra' AND m.cantidad IS NOT NULL
@@ -217,7 +219,7 @@ stockProducto: SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad
   END AS stock
   FROM (SELECT 1) uno
   LEFT JOIN (SELECT cantidad, fecha FROM conteos WHERE producto_id = :producto
-             ORDER BY fecha DESC, creado_en DESC LIMIT 1) c ON 1 = 1;
+             ORDER BY fecha DESC, creado_en DESC, rowid DESC LIMIT 1) c ON 1 = 1;
 
 -- v2: historial de precios de un producto, del más nuevo al más viejo.
 historialPrecios: SELECT id, tipo, centavos, vigente_desde, usuario, fuente, confianza, creado_en
