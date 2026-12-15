@@ -80,4 +80,46 @@ void main() {
     );
     await db.close();
   });
+
+  test('v2 → v3 conserva todo, agrega estante (NULL) y precios_referencia protegida', () async {
+    final schema = await verifier.schemaAt(2);
+    const p = '11111111-1111-4111-8111-111111111111';
+    const pr = '22222222-2222-4222-8222-222222222222';
+    final raw = schema.rawDatabase;
+    raw.execute(
+      "INSERT INTO productos (id, codigo_origen, nombre, creado_en) VALUES ('$p', 'T-001', 'Pan', 1)",
+    );
+    raw.execute(
+      "INSERT INTO precios (id, producto_id, tipo, centavos, vigente_desde, usuario, creado_en) "
+      "VALUES ('$pr', '$p', 'venta', 50, 1, 'abuela', 1)",
+    );
+    final db = BaseDatos(schema.newConnection());
+    await verifier.migrateAndValidate(db, 3);
+
+    expect(await db.precioActual(p, 'venta', 10).getSingle(), 50);
+    final f = await db.customSelect('SELECT estante FROM productos').getSingle();
+    expect(f.read<String?>('estante'), isNull); // sin estante, no inventado
+    // La tabla nueva existe, acepta datos válidos y no se pisa ni se borra.
+    const r = '55555555-5555-4555-8555-555555555555';
+    await db.customStatement(
+      "INSERT INTO precios_referencia (id, producto_id, centavos, lugar_tipo, creado_en) "
+      "VALUES ('$r', '$p', 700, 'mercado', 1)",
+    );
+    await expectLater(
+      db.customStatement('UPDATE precios_referencia SET centavos = 1'),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.customStatement('DELETE FROM precios_referencia'),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.customStatement(
+        "INSERT INTO precios_referencia (id, producto_id, centavos, lugar_tipo, creado_en) "
+        "VALUES ('66666666-6666-4666-8666-666666666666', '$p', 0, 'mercado', 1)",
+      ),
+      throwsA(anything),
+    );
+    await db.close();
+  });
 }

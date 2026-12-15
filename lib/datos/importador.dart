@@ -19,6 +19,7 @@ class InformeImportacion {
   int productosNuevos = 0, productosYaEstaban = 0;
   int preciosNuevos = 0, preciosYaEstaban = 0;
   int comprasNuevas = 0, comprasYaEstaban = 0;
+  int referenciasNuevas = 0, referenciasYaEstaban = 0;
   final List<Rechazo> rechazos = [];
 }
 
@@ -47,14 +48,21 @@ class Importador {
     String? productosCsv,
     String? preciosCsv,
     String? comprasCsv,
+    String? referenciasCsv,
   }) {
     final inf = InformeImportacion();
     return db.transaction(() async {
       if (productosCsv != null) await _productos(productosCsv, inf);
       if (preciosCsv != null) await _precios(preciosCsv, inf);
       if (comprasCsv != null) await _compras(comprasCsv, inf);
+      if (referenciasCsv != null) await _referencias(referenciasCsv, inf);
       // El informe va en orden de archivo y de fila, como se revisa a mano.
-      const orden = ['productos.csv', 'precios_iniciales.csv', 'compras.csv'];
+      const orden = [
+        'productos.csv',
+        'precios_iniciales.csv',
+        'compras.csv',
+        'referencias.csv',
+      ];
       final ordenados = [...inf.rechazos]
         ..sort((a, b) {
           final c = orden
@@ -91,10 +99,11 @@ class Importador {
       'nombre',
       'unidad',
       'estado',
-    ], inf);
+    ], inf, opcionales: ['estante']);
     for (final (n, f) in filas) {
       final codigo = f['codigo_origen']!;
       final nombre = f['nombre']!;
+      final estante = f['estante']!.isEmpty ? null : f['estante'];
       final estadoTxt = f['estado']!.isEmpty
           ? 'pendiente_verificar'
           : f['estado']!;
@@ -116,12 +125,21 @@ class Importador {
         continue;
       }
       if (await _productoPorCodigo(codigo) != null) {
+        // Ya estaba: no se pisa nada de lo que hizo la abuela. Solo se llena un estante vacío.
+        if (estante != null) {
+          await db.customUpdate(
+            'UPDATE productos SET estante = ? WHERE codigo_origen = ? AND estante IS NULL',
+            variables: [Variable.withString(estante), Variable.withString(codigo)],
+            updates: {db.productos},
+            updateKind: UpdateKind.update,
+          );
+        }
         inf.productosYaEstaban++;
         continue;
       }
       await db.customInsert(
-        'INSERT INTO productos (id, codigo_origen, nombre, unidad, estado, creado_en) '
-        'VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO productos (id, codigo_origen, nombre, unidad, estado, creado_en, estante) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?)',
         variables: [
           Variable.withString(_id('producto:$codigo')),
           Variable.withString(codigo),
@@ -129,6 +147,7 @@ class Importador {
           Variable.withString(f['unidad']!.isEmpty ? 'unidad' : f['unidad']!),
           Variable.withString(estado.sql),
           Variable.withInt(_reloj()),
+          Variable<String>(estante),
         ],
         updates: {db.productos},
       );
@@ -279,6 +298,70 @@ class Importador {
     }
   }
 
+  Future<void> _referencias(String csv, InformeImportacion inf) async {
+    const archivo = 'referencias.csv';
+    final vistos = <String, int>{};
+    const columnas = [
+      'codigo_origen',
+      'centavos',
+      'lugar_tipo',
+      'lugar',
+      'ciudad',
+      'fecha',
+      'link',
+    ];
+    for (final (n, f) in _leer(csv, archivo, columnas, inf)) {
+      final codigo = f['codigo_origen']!;
+      final centavos = f['centavos']!;
+      final productoId = await _productoPorCodigo(codigo);
+      if (productoId == null) {
+        inf.rechazos.add(Rechazo(archivo, n, 'producto "$codigo" no existe'));
+        continue;
+      }
+      if (!_entero.hasMatch(centavos) ||
+          centavos.length > 11 ||
+          int.parse(centavos) == 0) {
+        inf.rechazos.add(
+          Rechazo(archivo, n, 'centavos no es un entero mayor que 0: "$centavos"'),
+        );
+        continue;
+      }
+      if (!{'barrio', 'mercado', 'supermercado'}.contains(f['lugar_tipo'])) {
+        inf.rechazos.add(
+          Rechazo(archivo, n, 'lugar_tipo inválido: "${f['lugar_tipo']}"'),
+        );
+        continue;
+      }
+      int? fecha;
+      if (f['fecha']!.isNotEmpty) {
+        fecha = _fechaMs(f['fecha']!);
+        if (fecha == null) {
+          inf.rechazos.add(Rechazo(archivo, n, 'fecha inválida: "${f['fecha']}"'));
+          continue;
+        }
+      }
+      String? o(String c) => f[c]!.isEmpty ? null : f[c];
+      final clave = 'referencia:${columnas.map((c) => f[c]).join('|')}';
+      final ok = await _insertarSiNoEsta(
+        'INSERT INTO precios_referencia (id, producto_id, centavos, lugar_tipo, lugar, '
+        'ciudad, fecha, link, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          Variable.withString(_id('$clave#${_ocurrencia(vistos, clave)}')),
+          Variable.withString(productoId),
+          Variable.withInt(int.parse(centavos)),
+          Variable.withString(f['lugar_tipo']!),
+          Variable<String>(o('lugar')),
+          Variable<String>(o('ciudad')),
+          Variable<int>(fecha),
+          Variable<String>(o('link')),
+          Variable.withInt(_reloj()),
+        ],
+        {db.preciosReferencia},
+      );
+      ok ? inf.referenciasNuevas++ : inf.referenciasYaEstaban++;
+    }
+  }
+
   /// Inserta; si el id ya existe (reimportación), devuelve false en vez de fallar.
   Future<bool> _insertarSiNoEsta(
     String sql,
@@ -312,8 +395,9 @@ class Importador {
     String csv,
     String archivo,
     List<String> columnas,
-    InformeImportacion inf,
-  ) {
+    InformeImportacion inf, {
+    List<String> opcionales = const [],
+  }) {
     final List<List<String>> filas;
     try {
       filas = leerCsv(csv);
@@ -346,7 +430,11 @@ class Importador {
       }
       salida.add((
         i + 1,
-        {for (final c in columnas) c: f[cab.indexOf(c)].trim()},
+        {
+          for (final c in columnas) c: f[cab.indexOf(c)].trim(),
+          for (final c in opcionales)
+            c: cab.contains(c) ? f[cab.indexOf(c)].trim() : '',
+        },
       ));
     }
     return salida;

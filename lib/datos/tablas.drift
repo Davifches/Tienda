@@ -13,7 +13,9 @@ CREATE TABLE productos (
     CHECK (estado IN ('activo', 'inactivo', 'pendiente_verificar', 'descontinuado')),
   foto_ruta TEXT,                           -- archivo chico en el teléfono; NULL = sin foto
   favorito INTEGER NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1)),
-  creado_en INTEGER NOT NULL
+  creado_en INTEGER NOT NULL,
+  -- v3: estante (Bebidas, Abarrotes...). NULL = sin estante todavía; la lista de estantes puede crecer.
+  estante TEXT
 ) STRICT;
 -- No hay columna de stock: stock desconocido = NULL (regla 4). Se calcula desde `conteos` (v2).
 
@@ -60,6 +62,39 @@ CREATE TABLE precios (
 ) STRICT;
 
 CREATE INDEX precios_por_producto ON precios (producto_id, tipo, vigente_desde);
+
+-- v3: precios de referencia (a cuánto lo venden otros). Solo guía: nunca cambia un precio (regla 3).
+-- Solo agregar, como `precios`. Dinero en centavos; fecha = fecha del dato (ms UTC), no la de carga.
+CREATE TABLE precios_referencia (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  producto_id TEXT NOT NULL REFERENCES productos (id),
+  centavos INTEGER NOT NULL CHECK (centavos > 0),
+  lugar_tipo TEXT NOT NULL CHECK (lugar_tipo IN ('barrio', 'mercado', 'supermercado')),
+  lugar TEXT,
+  ciudad TEXT,
+  fecha INTEGER,                            -- NULL = la fuente no dice la fecha
+  link TEXT,
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX precios_referencia_por_producto ON precios_referencia (producto_id);
+
+CREATE TRIGGER precios_referencia_sin_update BEFORE UPDATE ON precios_referencia
+BEGIN
+  SELECT RAISE(ABORT, 'precios_referencia es solo-agregar: un dato nuevo es una fila nueva');
+END;
+
+CREATE TRIGGER precios_referencia_sin_delete BEFORE DELETE ON precios_referencia
+BEGIN
+  SELECT RAISE(ABORT, 'precios_referencia es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER precios_referencia_sin_reemplazo BEFORE INSERT ON precios_referencia
+WHEN EXISTS (SELECT 1 FROM precios_referencia WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'precios_referencia es solo-agregar: ese id ya existe');
+END;
 
 -- Libro de movimientos (append-only, regla 1). Cada fila lleva UUID hecho en el teléfono (regla 9).
 CREATE TABLE movimientos (

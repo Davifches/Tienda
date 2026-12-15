@@ -23,3 +23,10 @@ boveda-tienda/Originales (privado)/
 
 # Datos reales: van en el repo privado Tiendiita (D-31)
 datos/limpios/
+
+# Catalogo real y fotos de terceros: viajan en el APK que arma la laptop, nunca en este repo (D-31)
+assets/catalogo/*
+!assets/catalogo/.gitkeep
+!assets/catalogo/fotos/
+assets/catalogo/fotos/*
+!assets/catalogo/fotos/.gitkeep

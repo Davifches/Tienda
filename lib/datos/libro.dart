@@ -36,6 +36,8 @@ class ProductoVista {
     this.codigoOrigen,
     this.fotoRuta,
     this.precioVenta,
+    this.precioConfirmado = false,
+    this.estante,
   });
   final String id;
   final String nombre;
@@ -45,7 +47,37 @@ class ProductoVista {
   final String? codigoOrigen;
   final String? fotoRuta;
   final int? precioVenta; // NULL = sin precio todavía
+
+  /// true = el precio vigente lo puso o confirmó la abuela (cartelito amarillo).
+  /// false = viene de una importación o falta: «falta confirmar» (cartelito punteado).
+  final bool precioConfirmado;
+  final String? estante;
 }
+
+/// Un precio de referencia: a cuánto lo vende otro lugar. Solo guía (regla 3).
+class ReferenciaVista {
+  ReferenciaVista({
+    required this.centavos,
+    required this.lugarTipo,
+    this.lugar,
+    this.ciudad,
+    this.fecha,
+    this.link,
+  });
+  final int centavos;
+  final String lugarTipo; // barrio, mercado o supermercado
+  final String? lugar, ciudad, link;
+  final int? fecha;
+}
+
+/// Avance de «Repasar precios»: cuántos precios ya confirmó la abuela.
+class AvanceRepaso {
+  AvanceRepaso(this.confirmados, this.total);
+  final int confirmados, total;
+}
+
+/// Código de origen reservado del producto «Varios» (monto suelto). No sale en listas.
+const codigoVarios = 'VARIOS';
 
 /// Minúsculas y sin tildes, para buscar «limón» con «LIMON».
 String normalizar(String s) {
@@ -219,8 +251,14 @@ class Libro {
     TipoSalida tipo = TipoSalida.venta,
     String? cuentaId,
     String? grupoId,
+    int? precioPuesto,
   }) => db.transaction(() async {
-    final precio = await precioActual(productoId, esVenta: true);
+    // [precioPuesto] solo vale para «Varios» (monto suelto): ahí el precio se pone en esa venta.
+    if (precioPuesto != null && await _codigoDe(productoId) != codigoVarios) {
+      throw ReglaRota('El precio de un producto se cambia desde su ficha.');
+    }
+    final precio =
+        precioPuesto ?? await precioActual(productoId, esVenta: true);
     if (precio == null) {
       throw ReglaRota(
         'Este producto no tiene precio de venta. Ponele precio primero.',
@@ -238,7 +276,9 @@ class Libro {
         throw ReglaRota('El fiado va a la cuenta de un cliente.');
       }
     }
-    final costo = await precioActual(productoId, esVenta: false);
+    final costo = precioPuesto != null
+        ? null
+        : await precioActual(productoId, esVenta: false);
     return _insertar(
       tipo: switch (tipo) {
         TipoSalida.venta => 'venta',
@@ -329,6 +369,7 @@ class Libro {
   Future<List<ProductoVista>> buscarProductos(
     String texto, {
     Set<EstadoProducto>? estados,
+    String? estante,
   }) async {
     final permitidos =
         (estados ??
@@ -345,8 +386,12 @@ class Libro {
         .customSelect(
           'SELECT p.id, p.nombre, p.unidad, p.estado, p.favorito, p.codigo_origen, p.foto_ruta, '
           '(SELECT pr.centavos FROM precios pr WHERE pr.producto_id = p.id AND pr.tipo = \'venta\' '
-          ' AND pr.vigente_desde <= ? ORDER BY pr.vigente_desde DESC, pr.creado_en DESC LIMIT 1) AS precio '
+          ' AND pr.vigente_desde <= ?1 ORDER BY pr.vigente_desde DESC, pr.creado_en DESC, pr.rowid DESC LIMIT 1) AS precio, '
+          '(SELECT pr.usuario FROM precios pr WHERE pr.producto_id = p.id AND pr.tipo = \'venta\' '
+          ' AND pr.vigente_desde <= ?1 ORDER BY pr.vigente_desde DESC, pr.creado_en DESC, pr.rowid DESC LIMIT 1) AS precio_usuario, '
+          'p.estante '
           'FROM productos p WHERE p.estado IN ($marcas) '
+          'AND coalesce(p.codigo_origen, \'\') <> \'$codigoVarios\' '
           'ORDER BY p.favorito DESC, lower(p.nombre)',
           variables: [
             Variable.withInt(_reloj()),
@@ -359,19 +404,183 @@ class Libro {
     // (Unos cientos de productos: no hace falta índice.)
     return filas
         .where((r) => normalizar(r.read<String>('nombre')).contains(buscado))
-        .map(
-          (r) => ProductoVista(
-            id: r.read<String>('id'),
-            nombre: r.read<String>('nombre'),
-            unidad: r.read<String>('unidad'),
-            estado: EstadoSql.desdeSql(r.read<String>('estado')),
-            favorito: r.read<int>('favorito') == 1,
-            codigoOrigen: r.read<String?>('codigo_origen'),
-            fotoRuta: r.read<String?>('foto_ruta'),
-            precioVenta: r.read<int?>('precio'),
-          ),
-        )
+        .where((r) => estante == null || r.read<String?>('estante') == estante)
+        .map(_productoVista)
         .toList();
+  }
+
+  ProductoVista _productoVista(QueryRow r) => ProductoVista(
+    id: r.read<String>('id'),
+    nombre: r.read<String>('nombre'),
+    unidad: r.read<String>('unidad'),
+    estado: EstadoSql.desdeSql(r.read<String>('estado')),
+    favorito: r.read<int>('favorito') == 1,
+    codigoOrigen: r.read<String?>('codigo_origen'),
+    fotoRuta: r.read<String?>('foto_ruta'),
+    precioVenta: r.read<int?>('precio'),
+    precioConfirmado: r.read<String?>('precio_usuario') == Usuario.abuela.name,
+    estante: r.read<String?>('estante'),
+  );
+
+  Future<String?> _codigoDe(String productoId) async {
+    final f = await db
+        .customSelect(
+          'SELECT codigo_origen FROM productos WHERE id = ?',
+          variables: [Variable.withString(productoId)],
+        )
+        .getSingleOrNull();
+    return f?.read<String?>('codigo_origen');
+  }
+
+  // ===== Beta 2: precio confirmado, repaso, más vendidos, monto suelto =====
+
+  /// La abuela dice «este precio está bien»: se agrega una fila nueva con el mismo
+  /// monto y su nombre. No cambia el precio; solo deja constancia (reglas 2 y 3).
+  Future<void> confirmarPrecio(String productoId) => db.transaction(() async {
+    final actual = await precioActual(productoId, esVenta: true);
+    if (actual == null) {
+      throw ReglaRota('Este producto no tiene precio para confirmar.');
+    }
+    await nuevoPrecio(
+      productoId,
+      esVenta: true,
+      centavos: actual,
+      fuente: 'confirmado por la abuela',
+    );
+  });
+
+  /// Productos para «Repasar precios»: los que tienen precio sin confirmar,
+  /// primero los de confianza baja y después los más vendidos. «Varios» nunca entra.
+  Future<List<ProductoVista>> productosParaRepasar() async {
+    final todos = await buscarProductos(
+      '',
+      estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
+    );
+    final pendientes = todos.where((p) => !p.precioConfirmado).toList();
+    final vendidos = {
+      for (final (i, v) in (await masVendidos(limite: 100000)).indexed)
+        v.id: i,
+    };
+    final confianza = await _confianzaBaja();
+    int rango(ProductoVista p) => confianza.contains(p.id) ? 0 : 1;
+    final orden = {for (final (i, p) in pendientes.indexed) p.id: i};
+    pendientes.sort((a, b) {
+      final c = rango(a).compareTo(rango(b));
+      if (c != 0) return c;
+      final va = vendidos[a.id] ?? 1 << 30, vb = vendidos[b.id] ?? 1 << 30;
+      final d = va.compareTo(vb);
+      return d != 0 ? d : orden[a.id]!.compareTo(orden[b.id]!);
+    });
+    return pendientes;
+  }
+
+  Future<Set<String>> _confianzaBaja() async {
+    final f = await db
+        .customSelect(
+          "SELECT DISTINCT producto_id FROM precios WHERE tipo = 'venta' AND confianza = 'baja'",
+          readsFrom: {db.precios},
+        )
+        .get();
+    return {for (final r in f) r.read<String>('producto_id')};
+  }
+
+  /// Cuántos precios ya confirmó la abuela, de los productos que se venden o están por verificar.
+  Future<AvanceRepaso> avanceRepaso() async {
+    final todos = await buscarProductos(
+      '',
+      estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
+    );
+    final conPrecio = todos.where((p) => p.precioVenta != null).toList();
+    return AvanceRepaso(
+      conPrecio.where((p) => p.precioConfirmado).length,
+      todos.length,
+    );
+  }
+
+  /// Los más vendidos (suma de cantidades de ventas, fiados y consumo; sin anulados).
+  Future<List<ProductoVista>> masVendidos({int limite = 20}) async {
+    final filas = await db
+        .customSelect(
+          'SELECT m.producto_id AS id, sum(m.cantidad) AS n FROM movimientos_vigentes m '
+          "WHERE m.tipo IN ('venta', 'fiado', 'consumo_propio') AND m.producto_id IS NOT NULL "
+          'GROUP BY m.producto_id ORDER BY n DESC, m.producto_id',
+          readsFrom: {db.movimientos},
+        )
+        .get();
+    final todos = {
+      for (final p in await buscarProductos(
+        '',
+        estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
+      ))
+        p.id: p,
+    };
+    return [
+      for (final f in filas)
+        if (todos[f.read<String>('id')] != null) todos[f.read<String>('id')]!,
+    ].take(limite).toList();
+  }
+
+  /// Vende (o fía, o consume) un monto suelto sin elegir producto: caramelos, pan,
+  /// una deuda vieja del cuaderno. Usa el producto reservado «Varios» con el precio
+  /// puesto en esa venta.
+  Future<String> registrarMontoSuelto(
+    int montoCentavos, {
+    TipoSalida tipo = TipoSalida.venta,
+    String? cuentaId,
+    String? nota,
+  }) {
+    if (montoCentavos <= 0) throw ReglaRota('Poné cuánto es.');
+    return db.transaction(() async {
+      final varios = await _variosId();
+      return registrarSalida(
+        varios,
+        1,
+        tipo: tipo,
+        cuentaId: cuentaId,
+        precioPuesto: montoCentavos,
+      );
+    });
+  }
+
+  Future<String> _variosId() async {
+    final f = await db
+        .customSelect(
+          'SELECT id FROM productos WHERE codigo_origen = ?',
+          variables: [Variable.withString(codigoVarios)],
+        )
+        .getSingleOrNull();
+    if (f != null) return f.read<String>('id');
+    return crearProducto(
+      'Varios',
+      codigoOrigen: codigoVarios,
+      estado: EstadoProducto.activo,
+    );
+  }
+
+  Future<void> ponerEstante(String productoId, String? estante) =>
+      _actualizarProducto(productoId, 'estante', Variable<String>(estante));
+
+  /// Precios de referencia de un producto (a cuánto lo venden otros), del más nuevo al más viejo.
+  Future<List<ReferenciaVista>> referencias(String productoId) async {
+    final f = await db
+        .customSelect(
+          'SELECT centavos, lugar_tipo, lugar, ciudad, fecha, link FROM precios_referencia '
+          'WHERE producto_id = ? ORDER BY fecha DESC, creado_en DESC, rowid DESC',
+          variables: [Variable.withString(productoId)],
+          readsFrom: {db.preciosReferencia},
+        )
+        .get();
+    return [
+      for (final r in f)
+        ReferenciaVista(
+          centavos: r.read<int>('centavos'),
+          lugarTipo: r.read<String>('lugar_tipo'),
+          lugar: r.read<String?>('lugar'),
+          ciudad: r.read<String?>('ciudad'),
+          fecha: r.read<int?>('fecha'),
+          link: r.read<String?>('link'),
+        ),
+    ];
   }
 
   Future<void> cambiarEstado(String productoId, EstadoProducto estado) =>

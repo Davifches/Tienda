@@ -91,6 +91,17 @@ class Productos extends Table with TableInfo<Productos, Producto> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  static const VerificationMeta _estanteMeta = const VerificationMeta(
+    'estante',
+  );
+  late final GeneratedColumn<String> estante = GeneratedColumn<String>(
+    'estante',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -101,6 +112,7 @@ class Productos extends Table with TableInfo<Productos, Producto> {
     fotoRuta,
     favorito,
     creadoEn,
+    estante,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -168,6 +180,12 @@ class Productos extends Table with TableInfo<Productos, Producto> {
     } else if (isInserting) {
       context.missing(_creadoEnMeta);
     }
+    if (data.containsKey('estante')) {
+      context.handle(
+        _estanteMeta,
+        estante.isAcceptableOrUnknown(data['estante']!, _estanteMeta),
+      );
+    }
     return context;
   }
 
@@ -209,6 +227,10 @@ class Productos extends Table with TableInfo<Productos, Producto> {
         DriftSqlType.int,
         data['${effectivePrefix}creado_en'],
       )!,
+      estante: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}estante'],
+      ),
     );
   }
 
@@ -236,6 +258,9 @@ class Producto extends DataClass implements Insertable<Producto> {
   /// archivo chico en el teléfono; NULL = sin foto
   final int favorito;
   final int creadoEn;
+
+  /// v3: estante (Bebidas, Abarrotes...). NULL = sin estante todavía; la lista de estantes puede crecer.
+  final String? estante;
   const Producto({
     required this.id,
     this.codigoOrigen,
@@ -245,6 +270,7 @@ class Producto extends DataClass implements Insertable<Producto> {
     this.fotoRuta,
     required this.favorito,
     required this.creadoEn,
+    this.estante,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -261,6 +287,9 @@ class Producto extends DataClass implements Insertable<Producto> {
     }
     map['favorito'] = Variable<int>(favorito);
     map['creado_en'] = Variable<int>(creadoEn);
+    if (!nullToAbsent || estante != null) {
+      map['estante'] = Variable<String>(estante);
+    }
     return map;
   }
 
@@ -278,6 +307,9 @@ class Producto extends DataClass implements Insertable<Producto> {
           : Value(fotoRuta),
       favorito: Value(favorito),
       creadoEn: Value(creadoEn),
+      estante: estante == null && nullToAbsent
+          ? const Value.absent()
+          : Value(estante),
     );
   }
 
@@ -295,6 +327,7 @@ class Producto extends DataClass implements Insertable<Producto> {
       fotoRuta: serializer.fromJson<String?>(json['foto_ruta']),
       favorito: serializer.fromJson<int>(json['favorito']),
       creadoEn: serializer.fromJson<int>(json['creado_en']),
+      estante: serializer.fromJson<String?>(json['estante']),
     );
   }
   @override
@@ -309,6 +342,7 @@ class Producto extends DataClass implements Insertable<Producto> {
       'foto_ruta': serializer.toJson<String?>(fotoRuta),
       'favorito': serializer.toJson<int>(favorito),
       'creado_en': serializer.toJson<int>(creadoEn),
+      'estante': serializer.toJson<String?>(estante),
     };
   }
 
@@ -321,6 +355,7 @@ class Producto extends DataClass implements Insertable<Producto> {
     Value<String?> fotoRuta = const Value.absent(),
     int? favorito,
     int? creadoEn,
+    Value<String?> estante = const Value.absent(),
   }) => Producto(
     id: id ?? this.id,
     codigoOrigen: codigoOrigen.present ? codigoOrigen.value : this.codigoOrigen,
@@ -330,6 +365,7 @@ class Producto extends DataClass implements Insertable<Producto> {
     fotoRuta: fotoRuta.present ? fotoRuta.value : this.fotoRuta,
     favorito: favorito ?? this.favorito,
     creadoEn: creadoEn ?? this.creadoEn,
+    estante: estante.present ? estante.value : this.estante,
   );
   Producto copyWithCompanion(ProductosCompanion data) {
     return Producto(
@@ -343,6 +379,7 @@ class Producto extends DataClass implements Insertable<Producto> {
       fotoRuta: data.fotoRuta.present ? data.fotoRuta.value : this.fotoRuta,
       favorito: data.favorito.present ? data.favorito.value : this.favorito,
       creadoEn: data.creadoEn.present ? data.creadoEn.value : this.creadoEn,
+      estante: data.estante.present ? data.estante.value : this.estante,
     );
   }
 
@@ -356,7 +393,8 @@ class Producto extends DataClass implements Insertable<Producto> {
           ..write('estado: $estado, ')
           ..write('fotoRuta: $fotoRuta, ')
           ..write('favorito: $favorito, ')
-          ..write('creadoEn: $creadoEn')
+          ..write('creadoEn: $creadoEn, ')
+          ..write('estante: $estante')
           ..write(')'))
         .toString();
   }
@@ -371,6 +409,7 @@ class Producto extends DataClass implements Insertable<Producto> {
     fotoRuta,
     favorito,
     creadoEn,
+    estante,
   );
   @override
   bool operator ==(Object other) =>
@@ -383,7 +422,8 @@ class Producto extends DataClass implements Insertable<Producto> {
           other.estado == this.estado &&
           other.fotoRuta == this.fotoRuta &&
           other.favorito == this.favorito &&
-          other.creadoEn == this.creadoEn);
+          other.creadoEn == this.creadoEn &&
+          other.estante == this.estante);
 }
 
 class ProductosCompanion extends UpdateCompanion<Producto> {
@@ -395,6 +435,7 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
   final Value<String?> fotoRuta;
   final Value<int> favorito;
   final Value<int> creadoEn;
+  final Value<String?> estante;
   final Value<int> rowid;
   const ProductosCompanion({
     this.id = const Value.absent(),
@@ -405,6 +446,7 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
     this.fotoRuta = const Value.absent(),
     this.favorito = const Value.absent(),
     this.creadoEn = const Value.absent(),
+    this.estante = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProductosCompanion.insert({
@@ -416,6 +458,7 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
     this.fotoRuta = const Value.absent(),
     this.favorito = const Value.absent(),
     required int creadoEn,
+    this.estante = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        nombre = Value(nombre),
@@ -429,6 +472,7 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
     Expression<String>? fotoRuta,
     Expression<int>? favorito,
     Expression<int>? creadoEn,
+    Expression<String>? estante,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -440,6 +484,7 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
       if (fotoRuta != null) 'foto_ruta': fotoRuta,
       if (favorito != null) 'favorito': favorito,
       if (creadoEn != null) 'creado_en': creadoEn,
+      if (estante != null) 'estante': estante,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -453,6 +498,7 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
     Value<String?>? fotoRuta,
     Value<int>? favorito,
     Value<int>? creadoEn,
+    Value<String?>? estante,
     Value<int>? rowid,
   }) {
     return ProductosCompanion(
@@ -464,6 +510,7 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
       fotoRuta: fotoRuta ?? this.fotoRuta,
       favorito: favorito ?? this.favorito,
       creadoEn: creadoEn ?? this.creadoEn,
+      estante: estante ?? this.estante,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -495,6 +542,9 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
     if (creadoEn.present) {
       map['creado_en'] = Variable<int>(creadoEn.value);
     }
+    if (estante.present) {
+      map['estante'] = Variable<String>(estante.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -512,6 +562,7 @@ class ProductosCompanion extends UpdateCompanion<Producto> {
           ..write('fotoRuta: $fotoRuta, ')
           ..write('favorito: $favorito, ')
           ..write('creadoEn: $creadoEn, ')
+          ..write('estante: $estante, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1855,6 +1906,571 @@ class PreciosCompanion extends UpdateCompanion<Precio> {
   }
 }
 
+class PreciosReferencia extends Table
+    with TableInfo<PreciosReferencia, PreciosReferenciaData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  PreciosReferencia(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB \'*[^0-9a-f-]*\' AND substr(id, 9, 1) = \'-\' AND substr(id, 14, 1) = \'-\' AND substr(id, 19, 1) = \'-\' AND substr(id, 24, 1) = \'-\')',
+  );
+  static const VerificationMeta _productoIdMeta = const VerificationMeta(
+    'productoId',
+  );
+  late final GeneratedColumn<String> productoId = GeneratedColumn<String>(
+    'producto_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES productos(id)',
+  );
+  static const VerificationMeta _centavosMeta = const VerificationMeta(
+    'centavos',
+  );
+  late final GeneratedColumn<int> centavos = GeneratedColumn<int>(
+    'centavos',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (centavos > 0)',
+  );
+  static const VerificationMeta _lugarTipoMeta = const VerificationMeta(
+    'lugarTipo',
+  );
+  late final GeneratedColumn<String> lugarTipo = GeneratedColumn<String>(
+    'lugar_tipo',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (lugar_tipo IN (\'barrio\', \'mercado\', \'supermercado\'))',
+  );
+  static const VerificationMeta _lugarMeta = const VerificationMeta('lugar');
+  late final GeneratedColumn<String> lugar = GeneratedColumn<String>(
+    'lugar',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _ciudadMeta = const VerificationMeta('ciudad');
+  late final GeneratedColumn<String> ciudad = GeneratedColumn<String>(
+    'ciudad',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _fechaMeta = const VerificationMeta('fecha');
+  late final GeneratedColumn<int> fecha = GeneratedColumn<int>(
+    'fecha',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _linkMeta = const VerificationMeta('link');
+  late final GeneratedColumn<String> link = GeneratedColumn<String>(
+    'link',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _creadoEnMeta = const VerificationMeta(
+    'creadoEn',
+  );
+  late final GeneratedColumn<int> creadoEn = GeneratedColumn<int>(
+    'creado_en',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    productoId,
+    centavos,
+    lugarTipo,
+    lugar,
+    ciudad,
+    fecha,
+    link,
+    creadoEn,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'precios_referencia';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PreciosReferenciaData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('producto_id')) {
+      context.handle(
+        _productoIdMeta,
+        productoId.isAcceptableOrUnknown(data['producto_id']!, _productoIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_productoIdMeta);
+    }
+    if (data.containsKey('centavos')) {
+      context.handle(
+        _centavosMeta,
+        centavos.isAcceptableOrUnknown(data['centavos']!, _centavosMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_centavosMeta);
+    }
+    if (data.containsKey('lugar_tipo')) {
+      context.handle(
+        _lugarTipoMeta,
+        lugarTipo.isAcceptableOrUnknown(data['lugar_tipo']!, _lugarTipoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lugarTipoMeta);
+    }
+    if (data.containsKey('lugar')) {
+      context.handle(
+        _lugarMeta,
+        lugar.isAcceptableOrUnknown(data['lugar']!, _lugarMeta),
+      );
+    }
+    if (data.containsKey('ciudad')) {
+      context.handle(
+        _ciudadMeta,
+        ciudad.isAcceptableOrUnknown(data['ciudad']!, _ciudadMeta),
+      );
+    }
+    if (data.containsKey('fecha')) {
+      context.handle(
+        _fechaMeta,
+        fecha.isAcceptableOrUnknown(data['fecha']!, _fechaMeta),
+      );
+    }
+    if (data.containsKey('link')) {
+      context.handle(
+        _linkMeta,
+        link.isAcceptableOrUnknown(data['link']!, _linkMeta),
+      );
+    }
+    if (data.containsKey('creado_en')) {
+      context.handle(
+        _creadoEnMeta,
+        creadoEn.isAcceptableOrUnknown(data['creado_en']!, _creadoEnMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_creadoEnMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PreciosReferenciaData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PreciosReferenciaData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      productoId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}producto_id'],
+      )!,
+      centavos: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}centavos'],
+      )!,
+      lugarTipo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lugar_tipo'],
+      )!,
+      lugar: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lugar'],
+      ),
+      ciudad: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ciudad'],
+      ),
+      fecha: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fecha'],
+      ),
+      link: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}link'],
+      ),
+      creadoEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}creado_en'],
+      )!,
+    );
+  }
+
+  @override
+  PreciosReferencia createAlias(String alias) {
+    return PreciosReferencia(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class PreciosReferenciaData extends DataClass
+    implements Insertable<PreciosReferenciaData> {
+  final String id;
+  final String productoId;
+  final int centavos;
+  final String lugarTipo;
+  final String? lugar;
+  final String? ciudad;
+  final int? fecha;
+
+  /// NULL = la fuente no dice la fecha
+  final String? link;
+  final int creadoEn;
+  const PreciosReferenciaData({
+    required this.id,
+    required this.productoId,
+    required this.centavos,
+    required this.lugarTipo,
+    this.lugar,
+    this.ciudad,
+    this.fecha,
+    this.link,
+    required this.creadoEn,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['producto_id'] = Variable<String>(productoId);
+    map['centavos'] = Variable<int>(centavos);
+    map['lugar_tipo'] = Variable<String>(lugarTipo);
+    if (!nullToAbsent || lugar != null) {
+      map['lugar'] = Variable<String>(lugar);
+    }
+    if (!nullToAbsent || ciudad != null) {
+      map['ciudad'] = Variable<String>(ciudad);
+    }
+    if (!nullToAbsent || fecha != null) {
+      map['fecha'] = Variable<int>(fecha);
+    }
+    if (!nullToAbsent || link != null) {
+      map['link'] = Variable<String>(link);
+    }
+    map['creado_en'] = Variable<int>(creadoEn);
+    return map;
+  }
+
+  PreciosReferenciaCompanion toCompanion(bool nullToAbsent) {
+    return PreciosReferenciaCompanion(
+      id: Value(id),
+      productoId: Value(productoId),
+      centavos: Value(centavos),
+      lugarTipo: Value(lugarTipo),
+      lugar: lugar == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lugar),
+      ciudad: ciudad == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ciudad),
+      fecha: fecha == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fecha),
+      link: link == null && nullToAbsent ? const Value.absent() : Value(link),
+      creadoEn: Value(creadoEn),
+    );
+  }
+
+  factory PreciosReferenciaData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PreciosReferenciaData(
+      id: serializer.fromJson<String>(json['id']),
+      productoId: serializer.fromJson<String>(json['producto_id']),
+      centavos: serializer.fromJson<int>(json['centavos']),
+      lugarTipo: serializer.fromJson<String>(json['lugar_tipo']),
+      lugar: serializer.fromJson<String?>(json['lugar']),
+      ciudad: serializer.fromJson<String?>(json['ciudad']),
+      fecha: serializer.fromJson<int?>(json['fecha']),
+      link: serializer.fromJson<String?>(json['link']),
+      creadoEn: serializer.fromJson<int>(json['creado_en']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'producto_id': serializer.toJson<String>(productoId),
+      'centavos': serializer.toJson<int>(centavos),
+      'lugar_tipo': serializer.toJson<String>(lugarTipo),
+      'lugar': serializer.toJson<String?>(lugar),
+      'ciudad': serializer.toJson<String?>(ciudad),
+      'fecha': serializer.toJson<int?>(fecha),
+      'link': serializer.toJson<String?>(link),
+      'creado_en': serializer.toJson<int>(creadoEn),
+    };
+  }
+
+  PreciosReferenciaData copyWith({
+    String? id,
+    String? productoId,
+    int? centavos,
+    String? lugarTipo,
+    Value<String?> lugar = const Value.absent(),
+    Value<String?> ciudad = const Value.absent(),
+    Value<int?> fecha = const Value.absent(),
+    Value<String?> link = const Value.absent(),
+    int? creadoEn,
+  }) => PreciosReferenciaData(
+    id: id ?? this.id,
+    productoId: productoId ?? this.productoId,
+    centavos: centavos ?? this.centavos,
+    lugarTipo: lugarTipo ?? this.lugarTipo,
+    lugar: lugar.present ? lugar.value : this.lugar,
+    ciudad: ciudad.present ? ciudad.value : this.ciudad,
+    fecha: fecha.present ? fecha.value : this.fecha,
+    link: link.present ? link.value : this.link,
+    creadoEn: creadoEn ?? this.creadoEn,
+  );
+  PreciosReferenciaData copyWithCompanion(PreciosReferenciaCompanion data) {
+    return PreciosReferenciaData(
+      id: data.id.present ? data.id.value : this.id,
+      productoId: data.productoId.present
+          ? data.productoId.value
+          : this.productoId,
+      centavos: data.centavos.present ? data.centavos.value : this.centavos,
+      lugarTipo: data.lugarTipo.present ? data.lugarTipo.value : this.lugarTipo,
+      lugar: data.lugar.present ? data.lugar.value : this.lugar,
+      ciudad: data.ciudad.present ? data.ciudad.value : this.ciudad,
+      fecha: data.fecha.present ? data.fecha.value : this.fecha,
+      link: data.link.present ? data.link.value : this.link,
+      creadoEn: data.creadoEn.present ? data.creadoEn.value : this.creadoEn,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreciosReferenciaData(')
+          ..write('id: $id, ')
+          ..write('productoId: $productoId, ')
+          ..write('centavos: $centavos, ')
+          ..write('lugarTipo: $lugarTipo, ')
+          ..write('lugar: $lugar, ')
+          ..write('ciudad: $ciudad, ')
+          ..write('fecha: $fecha, ')
+          ..write('link: $link, ')
+          ..write('creadoEn: $creadoEn')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    productoId,
+    centavos,
+    lugarTipo,
+    lugar,
+    ciudad,
+    fecha,
+    link,
+    creadoEn,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PreciosReferenciaData &&
+          other.id == this.id &&
+          other.productoId == this.productoId &&
+          other.centavos == this.centavos &&
+          other.lugarTipo == this.lugarTipo &&
+          other.lugar == this.lugar &&
+          other.ciudad == this.ciudad &&
+          other.fecha == this.fecha &&
+          other.link == this.link &&
+          other.creadoEn == this.creadoEn);
+}
+
+class PreciosReferenciaCompanion
+    extends UpdateCompanion<PreciosReferenciaData> {
+  final Value<String> id;
+  final Value<String> productoId;
+  final Value<int> centavos;
+  final Value<String> lugarTipo;
+  final Value<String?> lugar;
+  final Value<String?> ciudad;
+  final Value<int?> fecha;
+  final Value<String?> link;
+  final Value<int> creadoEn;
+  final Value<int> rowid;
+  const PreciosReferenciaCompanion({
+    this.id = const Value.absent(),
+    this.productoId = const Value.absent(),
+    this.centavos = const Value.absent(),
+    this.lugarTipo = const Value.absent(),
+    this.lugar = const Value.absent(),
+    this.ciudad = const Value.absent(),
+    this.fecha = const Value.absent(),
+    this.link = const Value.absent(),
+    this.creadoEn = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PreciosReferenciaCompanion.insert({
+    required String id,
+    required String productoId,
+    required int centavos,
+    required String lugarTipo,
+    this.lugar = const Value.absent(),
+    this.ciudad = const Value.absent(),
+    this.fecha = const Value.absent(),
+    this.link = const Value.absent(),
+    required int creadoEn,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       productoId = Value(productoId),
+       centavos = Value(centavos),
+       lugarTipo = Value(lugarTipo),
+       creadoEn = Value(creadoEn);
+  static Insertable<PreciosReferenciaData> custom({
+    Expression<String>? id,
+    Expression<String>? productoId,
+    Expression<int>? centavos,
+    Expression<String>? lugarTipo,
+    Expression<String>? lugar,
+    Expression<String>? ciudad,
+    Expression<int>? fecha,
+    Expression<String>? link,
+    Expression<int>? creadoEn,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (productoId != null) 'producto_id': productoId,
+      if (centavos != null) 'centavos': centavos,
+      if (lugarTipo != null) 'lugar_tipo': lugarTipo,
+      if (lugar != null) 'lugar': lugar,
+      if (ciudad != null) 'ciudad': ciudad,
+      if (fecha != null) 'fecha': fecha,
+      if (link != null) 'link': link,
+      if (creadoEn != null) 'creado_en': creadoEn,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PreciosReferenciaCompanion copyWith({
+    Value<String>? id,
+    Value<String>? productoId,
+    Value<int>? centavos,
+    Value<String>? lugarTipo,
+    Value<String?>? lugar,
+    Value<String?>? ciudad,
+    Value<int?>? fecha,
+    Value<String?>? link,
+    Value<int>? creadoEn,
+    Value<int>? rowid,
+  }) {
+    return PreciosReferenciaCompanion(
+      id: id ?? this.id,
+      productoId: productoId ?? this.productoId,
+      centavos: centavos ?? this.centavos,
+      lugarTipo: lugarTipo ?? this.lugarTipo,
+      lugar: lugar ?? this.lugar,
+      ciudad: ciudad ?? this.ciudad,
+      fecha: fecha ?? this.fecha,
+      link: link ?? this.link,
+      creadoEn: creadoEn ?? this.creadoEn,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (productoId.present) {
+      map['producto_id'] = Variable<String>(productoId.value);
+    }
+    if (centavos.present) {
+      map['centavos'] = Variable<int>(centavos.value);
+    }
+    if (lugarTipo.present) {
+      map['lugar_tipo'] = Variable<String>(lugarTipo.value);
+    }
+    if (lugar.present) {
+      map['lugar'] = Variable<String>(lugar.value);
+    }
+    if (ciudad.present) {
+      map['ciudad'] = Variable<String>(ciudad.value);
+    }
+    if (fecha.present) {
+      map['fecha'] = Variable<int>(fecha.value);
+    }
+    if (link.present) {
+      map['link'] = Variable<String>(link.value);
+    }
+    if (creadoEn.present) {
+      map['creado_en'] = Variable<int>(creadoEn.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreciosReferenciaCompanion(')
+          ..write('id: $id, ')
+          ..write('productoId: $productoId, ')
+          ..write('centavos: $centavos, ')
+          ..write('lugarTipo: $lugarTipo, ')
+          ..write('lugar: $lugar, ')
+          ..write('ciudad: $ciudad, ')
+          ..write('fecha: $fecha, ')
+          ..write('link: $link, ')
+          ..write('creadoEn: $creadoEn, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Movimientos extends Table with TableInfo<Movimientos, Movimiento> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -3160,6 +3776,23 @@ abstract class _$BaseDatos extends GeneratedDatabase {
     'precios_por_producto',
     'CREATE INDEX precios_por_producto ON precios (producto_id, tipo, vigente_desde)',
   );
+  late final PreciosReferencia preciosReferencia = PreciosReferencia(this);
+  late final Index preciosReferenciaPorProducto = Index(
+    'precios_referencia_por_producto',
+    'CREATE INDEX precios_referencia_por_producto ON precios_referencia (producto_id)',
+  );
+  late final Trigger preciosReferenciaSinUpdate = Trigger(
+    'CREATE TRIGGER precios_referencia_sin_update BEFORE UPDATE ON precios_referencia BEGIN SELECT RAISE (ABORT, \'precios_referencia es solo-agregar: un dato nuevo es una fila nueva\'); END',
+    'precios_referencia_sin_update',
+  );
+  late final Trigger preciosReferenciaSinDelete = Trigger(
+    'CREATE TRIGGER precios_referencia_sin_delete BEFORE DELETE ON precios_referencia BEGIN SELECT RAISE (ABORT, \'precios_referencia es solo-agregar: no se borra historial\'); END',
+    'precios_referencia_sin_delete',
+  );
+  late final Trigger preciosReferenciaSinReemplazo = Trigger(
+    'CREATE TRIGGER precios_referencia_sin_reemplazo BEFORE INSERT ON precios_referencia WHEN EXISTS (SELECT 1 FROM precios_referencia WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'precios_referencia es solo-agregar: ese id ya existe\'); END',
+    'precios_referencia_sin_reemplazo',
+  );
   late final Movimientos movimientos = Movimientos(this);
   late final Index movimientosPorFecha = Index(
     'movimientos_por_fecha',
@@ -3308,6 +3941,11 @@ abstract class _$BaseDatos extends GeneratedDatabase {
     unaSolaCuentaPropia,
     precios,
     preciosPorProducto,
+    preciosReferencia,
+    preciosReferenciaPorProducto,
+    preciosReferenciaSinUpdate,
+    preciosReferenciaSinDelete,
+    preciosReferenciaSinReemplazo,
     movimientos,
     movimientosPorFecha,
     movimientosPorCuenta,
@@ -3329,6 +3967,27 @@ abstract class _$BaseDatos extends GeneratedDatabase {
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'precios_referencia',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'precios_referencia',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'precios_referencia',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [],
+    ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'movimientos',
@@ -3432,6 +4091,7 @@ typedef $ProductosCreateCompanionBuilder = ProductosCompanion Function({
   Value<String?> fotoRuta,
   Value<int> favorito,
   required int creadoEn,
+  Value<String?> estante,
   Value<int> rowid,
 });
 typedef $ProductosUpdateCompanionBuilder = ProductosCompanion Function({
@@ -3443,6 +4103,7 @@ typedef $ProductosUpdateCompanionBuilder = ProductosCompanion Function({
   Value<String?> fotoRuta,
   Value<int> favorito,
   Value<int> creadoEn,
+  Value<String?> estante,
   Value<int> rowid,
 });
 
@@ -3483,6 +4144,26 @@ final class $ProductosReferences
     ).filter((f) => f.productoId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_preciosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<PreciosReferencia, List<PreciosReferenciaData>>
+  _preciosReferenciaRefsTable(_$BaseDatos db) => MultiTypedResultKey.fromTable(
+    db.preciosReferencia,
+    aliasName: 'productos__id__precios_referencia__producto_id',
+  );
+
+  $PreciosReferenciaProcessedTableManager get preciosReferenciaRefs {
+    final manager = $PreciosReferenciaTableManager(
+      $_db,
+      $_db.preciosReferencia,
+    ).filter((f) => f.productoId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _preciosReferenciaRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -3555,6 +4236,11 @@ class $ProductosFilterComposer extends Composer<_$BaseDatos, Productos> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get estante => $composableBuilder(
+    column: $table.estante,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> conteosRefs(
     Expression<bool> Function($ConteosFilterComposer f) f,
   ) {
@@ -3596,6 +4282,31 @@ class $ProductosFilterComposer extends Composer<_$BaseDatos, Productos> {
           }) => $PreciosFilterComposer(
             $db: $db,
             $table: $db.precios,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> preciosReferenciaRefs(
+    Expression<bool> Function($PreciosReferenciaFilterComposer f) f,
+  ) {
+    final $PreciosReferenciaFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.preciosReferencia,
+      getReferencedColumn: (t) => t.productoId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $PreciosReferenciaFilterComposer(
+            $db: $db,
+            $table: $db.preciosReferencia,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3678,6 +4389,11 @@ class $ProductosOrderingComposer extends Composer<_$BaseDatos, Productos> {
     column: $table.creadoEn,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get estante => $composableBuilder(
+    column: $table.estante,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $ProductosAnnotationComposer extends Composer<_$BaseDatos, Productos> {
@@ -3713,6 +4429,9 @@ class $ProductosAnnotationComposer extends Composer<_$BaseDatos, Productos> {
 
   GeneratedColumn<int> get creadoEn =>
       $composableBuilder(column: $table.creadoEn, builder: (column) => column);
+
+  GeneratedColumn<String> get estante =>
+      $composableBuilder(column: $table.estante, builder: (column) => column);
 
   Expression<T> conteosRefs<T extends Object>(
     Expression<T> Function($ConteosAnnotationComposer a) f,
@@ -3764,6 +4483,31 @@ class $ProductosAnnotationComposer extends Composer<_$BaseDatos, Productos> {
     return f(composer);
   }
 
+  Expression<T> preciosReferenciaRefs<T extends Object>(
+    Expression<T> Function($PreciosReferenciaAnnotationComposer a) f,
+  ) {
+    final $PreciosReferenciaAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.preciosReferencia,
+      getReferencedColumn: (t) => t.productoId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $PreciosReferenciaAnnotationComposer(
+            $db: $db,
+            $table: $db.preciosReferencia,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> movimientosRefs<T extends Object>(
     Expression<T> Function($MovimientosAnnotationComposer a) f,
   ) {
@@ -3806,6 +4550,7 @@ class $ProductosTableManager
           PrefetchHooks Function({
             bool conteosRefs,
             bool preciosRefs,
+            bool preciosReferenciaRefs,
             bool movimientosRefs,
           })
         > {
@@ -3830,6 +4575,7 @@ class $ProductosTableManager
                 Value<String?> fotoRuta = const Value.absent(),
                 Value<int> favorito = const Value.absent(),
                 Value<int> creadoEn = const Value.absent(),
+                Value<String?> estante = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductosCompanion(
                 id: id,
@@ -3840,6 +4586,7 @@ class $ProductosTableManager
                 fotoRuta: fotoRuta,
                 favorito: favorito,
                 creadoEn: creadoEn,
+                estante: estante,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3852,6 +4599,7 @@ class $ProductosTableManager
                 Value<String?> fotoRuta = const Value.absent(),
                 Value<int> favorito = const Value.absent(),
                 required int creadoEn,
+                Value<String?> estante = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductosCompanion.insert(
                 id: id,
@@ -3862,6 +4610,7 @@ class $ProductosTableManager
                 fotoRuta: fotoRuta,
                 favorito: favorito,
                 creadoEn: creadoEn,
+                estante: estante,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3876,6 +4625,7 @@ class $ProductosTableManager
               ({
                 conteosRefs = false,
                 preciosRefs = false,
+                preciosReferenciaRefs = false,
                 movimientosRefs = false,
               }) {
                 return PrefetchHooks(
@@ -3883,6 +4633,7 @@ class $ProductosTableManager
                   explicitlyWatchedTables: [
                     if (conteosRefs) db.conteos,
                     if (preciosRefs) db.precios,
+                    if (preciosReferenciaRefs) db.preciosReferencia,
                     if (movimientosRefs) db.movimientos,
                   ],
                   addJoins: null,
@@ -3916,6 +4667,25 @@ class $ProductosTableManager
                               ._preciosRefsTable(db),
                           managerFromTypedResult: (p0) =>
                               $ProductosReferences(db, table, p0).preciosRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'producto_id',
+                          typedResults: items,
+                        ),
+                      if (preciosReferenciaRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Producto,
+                          Productos,
+                          PreciosReferenciaData,
+                          PreciosReferencia
+                        >(
+                          currentTable: table,
+                          referencedTable: $ProductosReferences
+                              ._preciosReferenciaRefsTable(db),
+                          managerFromTypedResult: (p0) => $ProductosReferences(
+                            db,
+                            table,
+                            p0,
+                          ).preciosReferenciaRefs,
                           currentColumn: 'id',
                           referencedColumn: 'producto_id',
                           typedResults: items,
@@ -3962,6 +4732,7 @@ typedef $ProductosProcessedTableManager =
       PrefetchHooks Function({
         bool conteosRefs,
         bool preciosRefs,
+        bool preciosReferenciaRefs,
         bool movimientosRefs,
       })
     >;
@@ -4978,6 +5749,399 @@ typedef $PreciosProcessedTableManager =
       Precio,
       PrefetchHooks Function({bool productoId})
     >;
+typedef $PreciosReferenciaCreateCompanionBuilder =
+    PreciosReferenciaCompanion Function({
+      required String id,
+      required String productoId,
+      required int centavos,
+      required String lugarTipo,
+      Value<String?> lugar,
+      Value<String?> ciudad,
+      Value<int?> fecha,
+      Value<String?> link,
+      required int creadoEn,
+      Value<int> rowid,
+    });
+typedef $PreciosReferenciaUpdateCompanionBuilder =
+    PreciosReferenciaCompanion Function({
+      Value<String> id,
+      Value<String> productoId,
+      Value<int> centavos,
+      Value<String> lugarTipo,
+      Value<String?> lugar,
+      Value<String?> ciudad,
+      Value<int?> fecha,
+      Value<String?> link,
+      Value<int> creadoEn,
+      Value<int> rowid,
+    });
+
+final class $PreciosReferenciaReferences
+    extends
+        BaseReferences<_$BaseDatos, PreciosReferencia, PreciosReferenciaData> {
+  $PreciosReferenciaReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Productos _productoIdTable(_$BaseDatos db) => db.productos.createAlias(
+    'precios_referencia__producto_id__productos__id',
+  );
+
+  $ProductosProcessedTableManager get productoId {
+    final $_column = $_itemColumn<String>('producto_id')!;
+
+    final manager = $ProductosTableManager(
+      $_db,
+      $_db.productos,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_productoIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $PreciosReferenciaFilterComposer
+    extends Composer<_$BaseDatos, PreciosReferencia> {
+  $PreciosReferenciaFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get centavos => $composableBuilder(
+    column: $table.centavos,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lugarTipo => $composableBuilder(
+    column: $table.lugarTipo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lugar => $composableBuilder(
+    column: $table.lugar,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ciudad => $composableBuilder(
+    column: $table.ciudad,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get link => $composableBuilder(
+    column: $table.link,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get creadoEn => $composableBuilder(
+    column: $table.creadoEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $ProductosFilterComposer get productoId {
+    final $ProductosFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productoId,
+      referencedTable: $db.productos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $ProductosFilterComposer(
+            $db: $db,
+            $table: $db.productos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $PreciosReferenciaOrderingComposer
+    extends Composer<_$BaseDatos, PreciosReferencia> {
+  $PreciosReferenciaOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get centavos => $composableBuilder(
+    column: $table.centavos,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lugarTipo => $composableBuilder(
+    column: $table.lugarTipo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lugar => $composableBuilder(
+    column: $table.lugar,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ciudad => $composableBuilder(
+    column: $table.ciudad,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fecha => $composableBuilder(
+    column: $table.fecha,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get link => $composableBuilder(
+    column: $table.link,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get creadoEn => $composableBuilder(
+    column: $table.creadoEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $ProductosOrderingComposer get productoId {
+    final $ProductosOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productoId,
+      referencedTable: $db.productos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $ProductosOrderingComposer(
+            $db: $db,
+            $table: $db.productos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $PreciosReferenciaAnnotationComposer
+    extends Composer<_$BaseDatos, PreciosReferencia> {
+  $PreciosReferenciaAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get centavos =>
+      $composableBuilder(column: $table.centavos, builder: (column) => column);
+
+  GeneratedColumn<String> get lugarTipo =>
+      $composableBuilder(column: $table.lugarTipo, builder: (column) => column);
+
+  GeneratedColumn<String> get lugar =>
+      $composableBuilder(column: $table.lugar, builder: (column) => column);
+
+  GeneratedColumn<String> get ciudad =>
+      $composableBuilder(column: $table.ciudad, builder: (column) => column);
+
+  GeneratedColumn<int> get fecha =>
+      $composableBuilder(column: $table.fecha, builder: (column) => column);
+
+  GeneratedColumn<String> get link =>
+      $composableBuilder(column: $table.link, builder: (column) => column);
+
+  GeneratedColumn<int> get creadoEn =>
+      $composableBuilder(column: $table.creadoEn, builder: (column) => column);
+
+  $ProductosAnnotationComposer get productoId {
+    final $ProductosAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productoId,
+      referencedTable: $db.productos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $ProductosAnnotationComposer(
+            $db: $db,
+            $table: $db.productos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $PreciosReferenciaTableManager
+    extends
+        RootTableManager<
+          _$BaseDatos,
+          PreciosReferencia,
+          PreciosReferenciaData,
+          $PreciosReferenciaFilterComposer,
+          $PreciosReferenciaOrderingComposer,
+          $PreciosReferenciaAnnotationComposer,
+          $PreciosReferenciaCreateCompanionBuilder,
+          $PreciosReferenciaUpdateCompanionBuilder,
+          (PreciosReferenciaData, $PreciosReferenciaReferences),
+          PreciosReferenciaData,
+          PrefetchHooks Function({bool productoId})
+        > {
+  $PreciosReferenciaTableManager(_$BaseDatos db, PreciosReferencia table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $PreciosReferenciaFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $PreciosReferenciaOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $PreciosReferenciaAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> productoId = const Value.absent(),
+                Value<int> centavos = const Value.absent(),
+                Value<String> lugarTipo = const Value.absent(),
+                Value<String?> lugar = const Value.absent(),
+                Value<String?> ciudad = const Value.absent(),
+                Value<int?> fecha = const Value.absent(),
+                Value<String?> link = const Value.absent(),
+                Value<int> creadoEn = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PreciosReferenciaCompanion(
+                id: id,
+                productoId: productoId,
+                centavos: centavos,
+                lugarTipo: lugarTipo,
+                lugar: lugar,
+                ciudad: ciudad,
+                fecha: fecha,
+                link: link,
+                creadoEn: creadoEn,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String productoId,
+                required int centavos,
+                required String lugarTipo,
+                Value<String?> lugar = const Value.absent(),
+                Value<String?> ciudad = const Value.absent(),
+                Value<int?> fecha = const Value.absent(),
+                Value<String?> link = const Value.absent(),
+                required int creadoEn,
+                Value<int> rowid = const Value.absent(),
+              }) => PreciosReferenciaCompanion.insert(
+                id: id,
+                productoId: productoId,
+                centavos: centavos,
+                lugarTipo: lugarTipo,
+                lugar: lugar,
+                ciudad: ciudad,
+                fecha: fecha,
+                link: link,
+                creadoEn: creadoEn,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<PreciosReferencia, PreciosReferenciaData>(table),
+                  $PreciosReferenciaReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({productoId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (productoId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.productoId,
+                        referencedTable: $PreciosReferenciaReferences
+                            ._productoIdTable(db),
+                        referencedColumn: $PreciosReferenciaReferences
+                            ._productoIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $PreciosReferenciaProcessedTableManager =
+    ProcessedTableManager<
+      _$BaseDatos,
+      PreciosReferencia,
+      PreciosReferenciaData,
+      $PreciosReferenciaFilterComposer,
+      $PreciosReferenciaOrderingComposer,
+      $PreciosReferenciaAnnotationComposer,
+      $PreciosReferenciaCreateCompanionBuilder,
+      $PreciosReferenciaUpdateCompanionBuilder,
+      (PreciosReferenciaData, $PreciosReferenciaReferences),
+      PreciosReferenciaData,
+      PrefetchHooks Function({bool productoId})
+    >;
 typedef $MovimientosCreateCompanionBuilder = MovimientosCompanion Function({
   required String id,
   required String tipo,
@@ -5684,6 +6848,8 @@ class $BaseDatosManager {
   $ConteosTableManager get conteos => $ConteosTableManager(_db, _db.conteos);
   $CuentasTableManager get cuentas => $CuentasTableManager(_db, _db.cuentas);
   $PreciosTableManager get precios => $PreciosTableManager(_db, _db.precios);
+  $PreciosReferenciaTableManager get preciosReferencia =>
+      $PreciosReferenciaTableManager(_db, _db.preciosReferencia);
   $MovimientosTableManager get movimientos =>
       $MovimientosTableManager(_db, _db.movimientos);
 }

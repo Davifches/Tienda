@@ -15,7 +15,7 @@ class BaseDatos extends _$BaseDatos {
     : super(executor ?? driftDatabase(name: 'tienda'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -30,6 +30,15 @@ class BaseDatos extends _$BaseDatos {
         await m.create(schema.conteosSinUpdate);
         await m.create(schema.conteosSinDelete);
         await m.create(schema.conteosSinReemplazo);
+      },
+      // v3: estante del producto y precios de referencia (solo agregar).
+      from2To3: (m, schema) async {
+        await m.addColumn(schema.productos, schema.productos.estante);
+        await m.create(schema.preciosReferencia);
+        await m.create(schema.preciosReferenciaPorProducto);
+        await m.create(schema.preciosReferenciaSinUpdate);
+        await m.create(schema.preciosReferenciaSinDelete);
+        await m.create(schema.preciosReferenciaSinReemplazo);
       },
     ),
     beforeOpen: (details) async {
