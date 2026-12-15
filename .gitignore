@@ -16,3 +16,6 @@ android/key.properties
 *.keystore
 # Firebase: nunca la config real (PRIVACIDAD.md)
 google-services.json
+
+# Obsidian: estado de ventanas de cada computadora
+boveda/.obsidian/workspace*.json

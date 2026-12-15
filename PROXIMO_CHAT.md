@@ -1,21 +1,4 @@
-# Mensaje para abrir el próximo chat con Claude (copiar y pegar todo el bloque)
-
-Abrir Claude Code en la laptop, carpeta `Documents\Tienda`, modelo Opus 5.5.
-
-```
-Sos Opus 5.5, director técnico del proyecto Tienda (app Android Flutter + Drift para las cuentas de la tienda de mi abuela en Cochabamba). Respondeme en español, corto y simple: dicto por voz y no soy programador.
-
-1. Leé AGENTS.md, la sección Claude de STATE.md y PROXIMO_CHAT.md completo. Leé PLAN_DIRECTOR.md y DECISIONES.md solo si te hacen falta. Rama: claude/laughing-heisenberg-iuzjrk. Trabajá solo en la laptop, no en la nube a la vez.
-2. Estoy probando la beta en MI celular (Honor X7C, igual al de mi abuela). Abajo te paso lo que encontré: arreglá primero eso.
-3. Después seguí la lista «Orden recomendado» de PROXIMO_CHAT.md, empezando por las fotos.
-4. Vos supervisás y un subagente Sonnet construye. Grok investiga y revisa por CLI (comando en STATE.md). Sin gastar dinero extra, sin PRs, sin datos reales ni claves en el repo.
-5. Al terminar: pruebas, APK nuevo, commit + push y STATE.md al día.
-
-LO QUE ENCONTRÉ EN LA BETA:
-- 
-```
-
----
+> Los mensajes para abrir los chats nuevos están en `boveda/Mensajes/`. Este archivo queda como contexto de la beta.
 
 # Contexto para el próximo chat
 
@@ -49,7 +32,7 @@ Está firmada con la **clave de prueba**. Al pasar a la clave definitiva hay que
 - **Frenó:** el límite de 5 horas (de 1:00 a 13:00 sin trabajar porque nadie reanudó); dos Opus haciendo lo mismo en la nube y la laptop; el hook `rtk` cambia los comandos de Bash y el modo automático a veces pide repetirlos; `rtk find` con condiciones compuestas devolvió vacío (usar PowerShell).
 
 ## Consejos para el próximo chat
-- Un solo Claude escribe en la rama. No cambiar de rama con un subagente trabajando.
+- Un solo Claude escribe código: el de la laptop (Operaciones). No cambiar de rama con un subagente trabajando.
 - Encargos chicos a los subagentes, con commit por pantalla, y un chat nuevo por etapa.
 - Antes de decir que algo «está en la app», mirar si tiene botón: lógica probada no es función usable.
 - Para trabajar de noche, programar de entrada quién reanuda después del límite.
