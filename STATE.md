@@ -17,6 +17,7 @@ Cada agente edita **solo su sección**. Al terminar una sesión: commit + push +
 
 **Hecho (14-dic, noche):** etapa 0 (menos APK) y etapa 1. `PLAN_DIRECTOR.md` (arquitectura, riesgos, etapas ★), D-18 a D-25, `AGENTS.md` → «Comandos» reales, F01 `passes: true` con evidencia, F10 parcial. Mensajes 007–010 para Grok y `MENSAJE_PARA_GROK.md`.
 Código: `lib/datos/tablas.drift` (STRICT, triggers, vista `movimientos_vigentes`), `lib/datos/libro.dart`, `lib/dinero/dinero.dart`, tests en `test/reglas/` y `test/drift/`, esquema v1 en `drift_schemas/`.
+**Entorno nuevo «Tienda» (15-dic):** creado, con un script que instala Flutter 3.50.3 (sha256 verificado) y corre `flutter pub get`. Elegirlo en el menú de entorno al abrir la próxima sesión. Esta sesión no pudo pasarse a ese entorno.
 **Entorno (se pierde al cerrar el contenedor):** Flutter en `/opt/flutter` (bajado de storage.googleapis.com, sha256 verificado). Android cmdline-tools en `/opt/android-sdk/cmdline-tools/latest` (sha1 verificado), **sin licencias aceptadas → sin plataformas → sin APK**. Si una sesión nueva no tiene `/opt/flutter`, reinstalar: ver la URL y el sha256 en `PLAN_DIRECTOR.md` → Herramientas (3.50.3 estable).
 **Bloqueado, espera al dueño:**
 - Aceptar licencias del Android SDK (`sdkmanager --licenses`) e instalar `platforms;android-36`, `build-tools`, `platform-tools` → después `flutter build apk --debug`. El modo automático lo bloqueó.
