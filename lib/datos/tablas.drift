@@ -15,7 +15,25 @@ CREATE TABLE productos (
   favorito INTEGER NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1)),
   creado_en INTEGER NOT NULL
 ) STRICT;
--- No hay columna de stock: stock desconocido = NULL (regla 4). Se calculará desde conteos (etapa 2).
+-- No hay columna de stock: stock desconocido = NULL (regla 4). Se calcula desde `conteos` (v2).
+
+-- v2: un código de origen (P-xxxx, T-xxx) no se repite: reimportar no duplica productos.
+CREATE UNIQUE INDEX productos_codigo_origen ON productos (codigo_origen) WHERE codigo_origen IS NOT NULL;
+CREATE INDEX productos_por_nombre ON productos (nombre);
+
+-- v2: conteos de stock (solo agregar). Sin conteo, el stock es desconocido (NULL).
+CREATE TABLE conteos (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  producto_id TEXT NOT NULL REFERENCES productos (id),
+  cantidad INTEGER NOT NULL CHECK (cantidad >= 0),
+  fecha INTEGER NOT NULL,
+  usuario TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')),
+  nota TEXT,
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX conteos_por_producto ON conteos (producto_id, fecha);
 
 CREATE TABLE cuentas (
   id TEXT NOT NULL PRIMARY KEY
@@ -113,6 +131,22 @@ BEGIN
   SELECT RAISE(ABORT, 'precios es solo-agregar: ese id ya existe');
 END;
 
+CREATE TRIGGER conteos_sin_update BEFORE UPDATE ON conteos
+BEGIN
+  SELECT RAISE(ABORT, 'conteos es solo-agregar: un conteo nuevo es una fila nueva');
+END;
+
+CREATE TRIGGER conteos_sin_delete BEFORE DELETE ON conteos
+BEGIN
+  SELECT RAISE(ABORT, 'conteos es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER conteos_sin_reemplazo BEFORE INSERT ON conteos
+WHEN EXISTS (SELECT 1 FROM conteos WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'conteos es solo-agregar: ese id ya existe');
+END;
+
 CREATE TRIGGER productos_sin_delete BEFORE DELETE ON productos
 BEGIN
   SELECT RAISE(ABORT, 'productos no se borran: se marcan inactivo o descontinuado');
@@ -170,3 +204,22 @@ cajaEntre: SELECT coalesce(sum(CASE
 
 -- Movimientos con fecha dudosa (regla 8): no entran en la caja hasta que alguien los revise.
 porRevisarFecha: SELECT count(*) AS n FROM movimientos WHERE fecha IS NULL OR revisar_fecha = 1;
+
+-- v2: stock = último conteo + compras − salidas posteriores (vigentes). Sin conteo: NULL (regla 4).
+-- Un movimiento con la MISMA fecha (ms) que el conteo se considera ya incluido en el conteo.
+stockProducto: SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad
+    + coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes m
+        WHERE m.producto_id = :producto AND m.tipo = 'compra' AND m.cantidad IS NOT NULL
+          AND m.fecha > c.fecha), 0)
+    - coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes m
+        WHERE m.producto_id = :producto AND m.tipo IN ('venta', 'fiado', 'consumo_propio')
+          AND m.fecha > c.fecha), 0)
+  END AS stock
+  FROM (SELECT 1) uno
+  LEFT JOIN (SELECT cantidad, fecha FROM conteos WHERE producto_id = :producto
+             ORDER BY fecha DESC, creado_en DESC LIMIT 1) c ON 1 = 1;
+
+-- v2: historial de precios de un producto, del más nuevo al más viejo.
+historialPrecios: SELECT id, tipo, centavos, vigente_desde, usuario, fuente, confianza, creado_en
+  FROM precios WHERE producto_id = :producto AND tipo = :tipo
+  ORDER BY vigente_desde DESC, creado_en DESC;
