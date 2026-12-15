@@ -103,6 +103,7 @@ class MovimientoVista {
     this.cuenta,
     this.cantidad,
     this.nota,
+    this.grupoId,
   });
   final String id;
   final String tipo; // venta, fiado, consumo_propio, cobro, compra, gasto
@@ -113,6 +114,9 @@ class MovimientoVista {
   final String? cuenta;
   final int? cantidad;
   final String? nota;
+
+  /// Venta a la que pertenece (varios renglones juntos). Para anularla entera con `anularGrupo`.
+  final String? grupoId;
 }
 
 /// Resumen de un período (todo calculado, nada guardado: regla 6).
@@ -763,7 +767,7 @@ class Libro {
   Future<List<MovimientoVista>> movimientosEntre(int desde, int hasta) async {
     final filas = await db
         .customSelect(
-          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.nota, '
+          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.nota, m.grupo_id, '
           'p.nombre AS producto, c.nombre AS cuenta, '
           'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado '
           'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
@@ -786,6 +790,7 @@ class Libro {
             cuenta: r.read<String?>('cuenta'),
             cantidad: r.read<int?>('cantidad'),
             nota: r.read<String?>('nota'),
+            grupoId: r.read<String?>('grupo_id'),
           ),
         )
         .toList();
@@ -830,7 +835,7 @@ class Libro {
   Future<List<MovimientoVista>> movimientosDeCuenta(String cuentaId) async {
     final filas = await db
         .customSelect(
-          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.nota, '
+          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.nota, m.grupo_id, '
           'p.nombre AS producto, c.nombre AS cuenta, '
           'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado '
           'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
@@ -853,6 +858,7 @@ class Libro {
             cuenta: r.read<String?>('cuenta'),
             cantidad: r.read<int?>('cantidad'),
             nota: r.read<String?>('nota'),
+            grupoId: r.read<String?>('grupo_id'),
           ),
         )
         .toList();
