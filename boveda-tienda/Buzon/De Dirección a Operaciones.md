@@ -40,3 +40,6 @@ Se suma a la orden 1, no la reemplaza. Lo pidió el dueño: su abuela vende una 
 
 **Frenar y preguntar solo si:** hay que pagar algo, o un dato real tendría que salir a `Tienda`. Todo lo demás: decidir, anotarlo y seguir.
 **Firma:** sigue la clave de prueba hasta que el dueño diga que sí (D-19). Avisarle que este APK es para su teléfono, no para el de la abuela.
+
+## 2026-12-15 · Revisión de la orden 2 (commit 713449c): APROBADA con un agregado
+Leí la implementación de caja, vuelto y anular; las pruebas no las corrí yo. Falta un caso: se anula una venta de antes del último conteo y se devuelve la plata. La caja esperada queda alta. No se cambia la base: la pantalla pide contar de nuevo (D-40, ya está en `mensajes/017`). Agregar en `test/dinero/` una prueba que fije ese comportamiento: anular algo anterior al conteo deja `cajaEsperada` igual.
