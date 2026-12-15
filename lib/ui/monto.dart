@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../dinero/dinero.dart';
 import 'piezas/estilo.dart';
 import 'piezas/teclado_grande.dart';
 
@@ -164,7 +163,7 @@ class EncabezadoPantalla extends StatelessWidget {
                   ),
                 ),
               ),
-              if (accion != null) accion!,
+              ?accion,
               const SizedBox(width: 4),
             ],
           ),

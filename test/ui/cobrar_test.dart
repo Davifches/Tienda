@@ -48,9 +48,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> coca({int precio = 1300}) => testerProducto(precio);
-
-  Future<void> testerProducto(int precio) async {
+  Future<void> coca({int precio = 1300}) async {
     final id = await libro.crearProducto('Coca', estado: EstadoProducto.activo);
     await libro.nuevoPrecio(id, esVenta: true, centavos: precio);
     await libro.marcarFavorito(id, true);

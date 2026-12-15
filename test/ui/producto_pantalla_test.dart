@@ -1,5 +1,5 @@
 // Ficha de producto: precio de a 0,50, guía, nombre, estante, favorito y foto.
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

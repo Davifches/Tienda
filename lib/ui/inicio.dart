@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../datos/libro.dart';
 import '../datos/respaldo.dart';
 import '../dinero/dinero.dart';
 import 'caja_hoy.dart';
@@ -44,7 +43,9 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
 
   void _recargar() {
     if (!mounted) return;
-    setState(() => _avisos = _leer());
+    setState(() {
+      _avisos = _leer();
+    });
   }
 
   Future<_Avisos> _leer() async {
