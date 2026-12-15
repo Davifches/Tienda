@@ -26,6 +26,9 @@ Código: `lib/datos/tablas.drift` (STRICT, triggers, vista `movimientos_vigentes
 **Cambio (14-dic, noche):** el dueño prefiere trabajar en LOCAL (laptop) para que Opus hable con Grok sin intermediario. Mensaje listo en `PROMPT_LOCAL_OPUS.md`. La nube queda para cuando no esté en la laptop.
 **Siguiente paso:** con licencias aprobadas, `flutter build apk --debug` y completar F15 parcial. Después etapa 2: tabla `conteos` (stock = NULL hasta el primer conteo; nueva versión de esquema con `make-migrations` y test de migración v1→v2), importador de `datos/limpios/` (cuando llegue el 009) y F02/F04/F05/F06 a nivel lógica con tests. Integrar `grok/ui-datos` de a una rama y correr los tests.
 
+**Local (14-dic, tarde):** canal directo con Grok **funciona por Grok CLI** (ver `mensajes/README.md`). Se cortó por límite de uso antes de mandarle 007–010. En la laptop **no hay Flutter, Java ni Android SDK** (instalarlos pide OK del dueño). Los originales de datos para el 009 no están en la laptop.
+**Siguiente paso (local):** crear worktree `../Tienda-grok` en `grok/ui-datos`, mandar 007 con `grok --prompt-file mensajes/007-claude-a-grok.md -m grok-4.7 --effort high --cwd ../Tienda-grok`, después 008; escribir pedidos 05–08 (D-23, D-19, familiar, herramientas Flutter+Drift); pedir OK para instalar Flutter + Android SDK.
+
 ## Grok (rama `grok/ui-datos`)
 **Hecho (2026-12-11):** Tarea 0 → `tareas/resultados/00-mejoras.md`.
 **Siguiente paso:** traer la rama de Claude (`git merge origin/claude/lucid-heisenberg-uhw3sx`), leer `AGENTS.md` y `PLAN.md`, y hacer `tareas/grok-02-arsenal.md` (Fase 1). La tarea de datos (`grok-03-datos-tienda.md`) queda pausada.
