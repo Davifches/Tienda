@@ -205,6 +205,123 @@ class Libro {
   /// Cuántos movimientos tienen fecha dudosa y no entran en la caja hasta revisarlos.
   Future<int> porRevisarFecha() => db.porRevisarFecha().getSingle();
 
+  /// La abuela cuenta cuánto hay de un producto. Es un dato nuevo (nunca pisa otro conteo).
+  Future<String> registrarConteo(
+    String productoId,
+    int cantidad, {
+    String? nota,
+  }) async {
+    if (cantidad < 0) {
+      throw ReglaRota('La cantidad contada no puede ser negativa.');
+    }
+    final id = _nuevoId();
+    final ahora = _reloj();
+    await db.customInsert(
+      'INSERT INTO conteos (id, producto_id, cantidad, fecha, usuario, nota, creado_en) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(productoId),
+        Variable.withInt(cantidad),
+        Variable.withInt(ahora),
+        Variable.withString(Usuario.abuela.name),
+        Variable<String>(nota),
+        Variable.withInt(ahora),
+      ],
+      updates: {db.conteos},
+    );
+    return id;
+  }
+
+  /// Stock estimado: `null` = desconocido (nunca se contó). Nunca devuelve un 0 inventado (regla 4).
+  Future<int?> stockEstimado(String productoId) =>
+      db.stockEstimado(productoId).getSingleOrNull();
+
+  /// Cambia el estado de un producto (D-22: los productos no se borran).
+  Future<void> cambiarEstado(String productoId, EstadoProducto estado) =>
+      _actualizarProducto(productoId, 'estado = ?', [
+        Variable.withString(estado.sql),
+      ]);
+
+  /// Edita nombre, foto o favorito. Lo que no se pasa no se toca.
+  /// [quitarFoto] deja la foto en NULL (sin foto).
+  Future<void> editarProducto(
+    String productoId, {
+    String? nombre,
+    String? fotoRuta,
+    bool quitarFoto = false,
+    bool? favorito,
+  }) async {
+    final sets = <String>[];
+    final vars = <Variable>[];
+    if (nombre != null) {
+      if (nombre.trim().isEmpty) {
+        throw ReglaRota('El nombre no puede quedar vacío.');
+      }
+      sets.add('nombre = ?');
+      vars.add(Variable.withString(nombre.trim()));
+    }
+    if (fotoRuta != null && quitarFoto) {
+      throw ArgumentError('No se puede poner y quitar la foto a la vez.');
+    }
+    if (fotoRuta != null) {
+      sets.add('foto_ruta = ?');
+      vars.add(Variable.withString(fotoRuta));
+    } else if (quitarFoto) {
+      sets.add('foto_ruta = NULL');
+    }
+    if (favorito != null) {
+      sets.add('favorito = ?');
+      vars.add(Variable.withInt(favorito ? 1 : 0));
+    }
+    if (sets.isEmpty) return;
+    await _actualizarProducto(productoId, sets.join(', '), vars);
+  }
+
+  // Único UPDATE de productos: solo columnas que D-22 permite editar.
+  Future<void> _actualizarProducto(
+    String productoId,
+    String sets,
+    List<Variable> vars,
+  ) async {
+    final n = await db.customUpdate(
+      'UPDATE productos SET $sets WHERE id = ?',
+      variables: [...vars, Variable.withString(productoId)],
+      updates: {db.productos},
+    );
+    if (n == 0) throw ReglaRota('Ese producto no existe.');
+  }
+
+  /// Busca por nombre sin importar mayúsculas ni acentos. Favoritos primero, luego por nombre.
+  /// Los descontinuados no salen, salvo con [incluirDescontinuados].
+  Future<List<Producto>> buscarProductos(
+    String texto, {
+    bool incluirDescontinuados = false,
+  }) async {
+    final filas = await db
+        .customSelect(
+          incluirDescontinuados
+              ? 'SELECT * FROM productos'
+              : "SELECT * FROM productos WHERE estado <> 'descontinuado'",
+          readsFrom: {db.productos},
+        )
+        .map((r) => db.productos.map(r.data))
+        .get();
+    final buscado = normalizarTexto(texto);
+    final claves = {for (final p in filas) p.id: normalizarTexto(p.nombre)};
+    final res = filas.where((p) => claves[p.id]!.contains(buscado)).toList()
+      ..sort((a, b) {
+        if (a.favorito != b.favorito) return b.favorito - a.favorito;
+        final c = claves[a.id]!.compareTo(claves[b.id]!);
+        return c != 0 ? c : a.id.compareTo(b.id);
+      });
+    return res;
+  }
+
+  /// Puerta de escritura solo para el importador (usuario `importacion`, fechas dudosas).
+  /// No existe un equivalente para la abuela: sus métodos siempre usan su usuario y la hora actual.
+  EscritorImportacion get importacion => EscritorImportacion._(this);
+
   Future<String> _insertar({
     required String tipo,
     required int monto,
@@ -217,19 +334,24 @@ class Libro {
     String? anulaId,
     String? motivo,
     String? nota,
+    Usuario usuario = Usuario.abuela,
+    int? fecha,
+    bool fechaDudosa = false,
   }) async {
     if (monto < 0) throw ReglaRota('El monto no puede ser negativo.');
     final id = _nuevoId();
     final ahora = _reloj();
     await db.customInsert(
-      'INSERT INTO movimientos (id, tipo, fecha, usuario, grupo_id, producto_id, cuenta_id, '
+      'INSERT INTO movimientos (id, tipo, fecha, revisar_fecha, usuario, grupo_id, producto_id, cuenta_id, '
       'cantidad, precio_unitario_centavos, costo_unitario_centavos, monto_centavos, '
-      'anula_id, motivo, nota, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'anula_id, motivo, nota, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       variables: [
         Variable.withString(id),
         Variable.withString(tipo),
-        Variable.withInt(ahora),
-        Variable.withString(Usuario.abuela.name),
+        // Fecha dudosa (solo importación, regla 8): NULL y marcada para revisar a mano.
+        fechaDudosa ? Variable<int>(null) : Variable.withInt(fecha ?? ahora),
+        Variable.withInt(fechaDudosa ? 1 : 0),
+        Variable.withString(usuario.name),
         Variable<String>(grupoId),
         Variable<String>(productoId),
         Variable<String>(cuentaId),
@@ -246,4 +368,42 @@ class Libro {
     );
     return id;
   }
+}
+
+/// Minúsculas y sin acentos (también ñ→n), para comparar nombres al buscar.
+String normalizarTexto(String t) {
+  const de = 'áàäâãéèëêíìïîóòöôõúùüûñç';
+  const a = 'aaaaaeeeeiiiiooooouuuunc';
+  final b = StringBuffer();
+  for (final c in t.trim().toLowerCase().split('')) {
+    final i = de.indexOf(c);
+    b.write(i >= 0 ? a[i] : c);
+  }
+  return b.toString();
+}
+
+/// Lo único que el importador puede hacer además de lo público: compras con usuario
+/// `importacion` y fecha propia (o dudosa). Vive acá para usar `_insertar` sin exponerlo.
+class EscritorImportacion {
+  EscritorImportacion._(this._libro);
+  final Libro _libro;
+
+  /// [fecha] en milisegundos; si es `null` la compra queda con fecha NULL y marcada
+  /// para revisar (regla 8), y no entra en la caja.
+  Future<String> registrarCompra(
+    int montoCentavos, {
+    int? fecha,
+    String? productoId,
+    int? cantidad,
+    String? nota,
+  }) => _libro._insertar(
+    tipo: 'compra',
+    monto: montoCentavos,
+    productoId: productoId,
+    cantidad: cantidad,
+    nota: nota,
+    usuario: Usuario.importacion,
+    fecha: fecha,
+    fechaDudosa: fecha == null,
+  );
 }
