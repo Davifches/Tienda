@@ -222,6 +222,15 @@ class Libro {
     if (tipo != TipoSalida.venta && cuentaId == null) {
       throw ReglaRota('Falta elegir de quién es la cuenta.');
     }
+    if (cuentaId != null && tipo != TipoSalida.venta) {
+      final t = await _tipoCuenta(cuentaId);
+      if (tipo == TipoSalida.consumoPropio && t != 'propia') {
+        throw ReglaRota('El consumo propio va a la cuenta de la abuela.');
+      }
+      if (tipo == TipoSalida.fiado && t != 'cliente') {
+        throw ReglaRota('El fiado va a la cuenta de un cliente.');
+      }
+    }
     final costo = await precioActual(productoId, esVenta: false);
     return _insertar(
       tipo: switch (tipo) {
@@ -282,8 +291,22 @@ class Libro {
     );
   }
 
-  Future<int> saldoCuenta(String cuentaId) =>
-      db.saldoCuenta(cuentaId).getSingle();
+  Future<int> saldoCuenta(String cuentaId) async {
+    await _tipoCuenta(cuentaId);
+    return db.saldoCuenta(cuentaId).getSingle();
+  }
+
+  /// Tipo de una cuenta ('cliente' o 'propia'); avisa si no existe.
+  Future<String> _tipoCuenta(String cuentaId) async {
+    final f = await db
+        .customSelect(
+          'SELECT tipo FROM cuentas WHERE id = ?',
+          variables: [Variable.withString(cuentaId)],
+        )
+        .getSingleOrNull();
+    if (f == null) throw ReglaRota('Esa cuenta no existe.');
+    return f.read<String>('tipo');
+  }
 
   /// Caja entre [desde] (incluido) y [hasta] (excluido), en milisegundos.
   Future<int> cajaEntre(int desde, int hasta) =>

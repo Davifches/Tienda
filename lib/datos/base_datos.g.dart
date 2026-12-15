@@ -3238,7 +3238,7 @@ abstract class _$BaseDatos extends GeneratedDatabase {
 
   Selectable<int> precioActual(String producto, String tipo, int ahora) {
     return customSelect(
-      'SELECT centavos FROM precios WHERE producto_id = ?1 AND tipo = ?2 AND vigente_desde <= ?3 ORDER BY vigente_desde DESC, creado_en DESC LIMIT 1',
+      'SELECT centavos FROM precios WHERE producto_id = ?1 AND tipo = ?2 AND vigente_desde <= ?3 ORDER BY vigente_desde DESC, creado_en DESC, "rowid" DESC LIMIT 1',
       variables: [
         Variable<String>(producto),
         Variable<String>(tipo),
@@ -3250,7 +3250,7 @@ abstract class _$BaseDatos extends GeneratedDatabase {
 
   Selectable<int> cajaEntre(int? desde, int? hasta) {
     return customSelect(
-      'SELECT coalesce(sum(CASE WHEN tipo IN (\'venta\', \'cobro\') THEN monto_centavos WHEN tipo IN (\'compra\', \'gasto\') THEN -monto_centavos ELSE 0 END), 0) AS caja FROM movimientos_vigentes WHERE fecha >= ?1 AND fecha < ?2',
+      'SELECT coalesce(sum(CASE WHEN v.tipo IN (\'venta\', \'cobro\') THEN v.monto_centavos WHEN v.tipo IN (\'compra\', \'gasto\') THEN -v.monto_centavos ELSE 0 END), 0) AS caja FROM movimientos_vigentes AS v JOIN movimientos AS m ON m.id = v.id WHERE m.revisar_fecha = 0 AND v.fecha >= ?1 AND v.fecha < ?2',
       variables: [Variable<int>(desde), Variable<int>(hasta)],
       readsFrom: {this.movimientos, this.productos, this.cuentas},
     ).map((QueryRow row) => row.read<int>('caja'));
@@ -3258,9 +3258,9 @@ abstract class _$BaseDatos extends GeneratedDatabase {
 
   Selectable<int> porRevisarFecha() {
     return customSelect(
-      'SELECT count(*) AS n FROM movimientos WHERE fecha IS NULL OR revisar_fecha = 1',
+      'SELECT count(*) AS n FROM movimientos_vigentes AS v JOIN movimientos AS m ON m.id = v.id WHERE m.fecha IS NULL OR m.revisar_fecha = 1',
       variables: [],
-      readsFrom: {this.movimientos},
+      readsFrom: {this.movimientos, this.productos, this.cuentas},
     ).map((QueryRow row) => row.read<int>('n'));
   }
 

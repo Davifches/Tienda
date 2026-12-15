@@ -193,17 +193,19 @@ saldoCuenta: SELECT coalesce(sum(CASE
 -- Precio vigente de un producto (el más reciente; si empatan, el último cargado).
 precioActual: SELECT centavos FROM precios
   WHERE producto_id = :producto AND tipo = :tipo AND vigente_desde <= :ahora
-  ORDER BY vigente_desde DESC, creado_en DESC LIMIT 1;
+  ORDER BY vigente_desde DESC, creado_en DESC, rowid DESC LIMIT 1;
 
--- Efectivo que entró menos el que salió entre dos fechas.
+-- Efectivo que entró menos el que salió entre dos fechas. Fecha dudosa (revisar_fecha = 1) no entra.
 cajaEntre: SELECT coalesce(sum(CASE
-    WHEN tipo IN ('venta', 'cobro') THEN monto_centavos
-    WHEN tipo IN ('compra', 'gasto') THEN -monto_centavos
+    WHEN v.tipo IN ('venta', 'cobro') THEN v.monto_centavos
+    WHEN v.tipo IN ('compra', 'gasto') THEN -v.monto_centavos
     ELSE 0 END), 0) AS caja
-  FROM movimientos_vigentes WHERE fecha >= :desde AND fecha < :hasta;
+  FROM movimientos_vigentes v JOIN movimientos m ON m.id = v.id
+  WHERE m.revisar_fecha = 0 AND v.fecha >= :desde AND v.fecha < :hasta;
 
--- Movimientos con fecha dudosa (regla 8): no entran en la caja hasta que alguien los revise.
-porRevisarFecha: SELECT count(*) AS n FROM movimientos WHERE fecha IS NULL OR revisar_fecha = 1;
+-- Movimientos con fecha dudosa (regla 8): no entran en la caja hasta que alguien los revise. Los anulados ya no hay que revisarlos.
+porRevisarFecha: SELECT count(*) AS n FROM movimientos_vigentes v JOIN movimientos m ON m.id = v.id
+  WHERE m.fecha IS NULL OR m.revisar_fecha = 1;
 
 -- v2: stock = último conteo + compras − salidas posteriores (vigentes). Sin conteo: NULL (regla 4).
 -- Un movimiento con la MISMA fecha (ms) que el conteo se considera ya incluido en el conteo.
