@@ -23,6 +23,8 @@ Lo mantiene [[Dirección]]. Se completa con el resumen del chat viejo.
 ## Pedido nuevo (15-dic)
 La beta 2 con todo el catálogo, precios al día, foto en cada producto y opciones para aumentar. Que lo haga sobre todo Grok. Cómo: [[Plan de la beta 2]].
 
+**También (15-dic):** cobrar como en la tienda de verdad: vende una Coca, le dan 20, da el cambio y la caja se calcula sola; barato, sin lector ni caja registradora. Traer las facturas de compra desde Impuestos a la app. Aprender de apps parecidas. Dirección planifica y manda; no construye.
+
 ## Qué falta, comparado con la app de hoy
 | Pedido | Estado |
 |---|---|
@@ -30,6 +32,8 @@ La beta 2 con todo el catálogo, precios al día, foto en cada producto y opcion
 | Cambiar precio con historial, agregar producto, estados, contar | Hecho, sin probar en el celular |
 | Copia y restaurar | Hecho en el mismo teléfono; faltan las fotos y otro teléfono |
 | Catálogo real, fotos, precio de referencia, gastos y compras con botón | Beta 2 |
+| Cobro con vuelto, caja exacta | Beta 2 |
+| Facturas de compra desde Impuestos | Beta 3; Grok averigua qué se puede |
 | Cierre del día, QR, deudas con proveedores, ganancias | Beta 3 |
 | Vista del familiar, envío semanal, informes, alertas, recomendaciones | Después |
 | SIN/SIAT | Falta investigar |

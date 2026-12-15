@@ -7,6 +7,8 @@
 - [ ] Probar la beta en su Honor y anotar abajo qué encontró
 - [ ] Decir que sí a la firma definitiva (D-19). Recomendado: que Operaciones cree la clave en la laptop y el dueño guarde una copia en un USB. No frena nada hasta usar datos reales
 - [ ] Preguntarle a la abuela: si cobra con QR, a quién le debe y quién le debe hoy (para la beta 3)
+- [ ] Apuntar la cámara al QR de una factura de la tienda y contar qué muestra la página (¿fecha, total, productos?)
+- [ ] Averiguar si la abuela tiene NIT, en qué régimen está y si los proveedores le facturan con ese NIT
 - [ ] Decidir si el consumo propio va a precio de venta o de compra (D-23). Mientras no decida, sigue a precio de venta
 
 ## De Operaciones, en orden

@@ -74,6 +74,11 @@ Plan: `boveda-tienda/Plan de la beta 2.md`. Nivel D (criterio propio) salvo los 
 - **D-35** «Monto suelto»: venta, fiado o consumo sin detalle, con un producto reservado «Varios» y el monto como precio de esa venta. No relaja las reglas de la base.
 - **D-36** Precio confirmado = el vigente lo puso `abuela`. Confirmar agrega una fila con el mismo monto. Las referencias van en su propia tabla y nunca pasan a `precios`.
 
+## D-37 a D-39 — Cobro, caja y facturas (2026-12-15, Dirección)
+- **D-37** Cobro con vuelto: a la caja entra el total de la venta. El billete recibido no se guarda (no cambia ninguna cuenta). Square también ofrece montos ya preparados al cobrar en efectivo. Nivel D para el diseño.
+- **D-38** Caja que debería haber = último conteo de plata + movimientos posteriores. El conteo es solo-agregar; la diferencia se muestra y no se corrige sola. Sin conteo: desconocida.
+- **D-39** Facturas de compra en la beta 3. El QR oficial trae NIT del emisor, CUF y número, no el total. Solo 87 de las 244 páginas escaneadas son facturas: la carga a mano y con foto es obligatoria, el QR ayuda. La app no guarda la clave del SIAT. Leer la página del SIN de forma automática: NO VERIFICADO.
+
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
 - La sesión de Grok corrió con un modelo de terceros dentro de Grok Build (no con un modelo Grok). Revisar `/usage` por posible gasto de crédito prepago.

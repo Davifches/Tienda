@@ -188,6 +188,27 @@
       "dueño": "grok",
       "passes": false,
       "evidencia": ""
+    },
+    {
+      "id": "F27",
+      "que": "Cobrar con billete y decir el vuelto; a la caja entra solo el total",
+      "dueño": "grok",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F28",
+      "que": "Contar la plata y decir cuánto debería haber en caja",
+      "dueño": "claude",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F29",
+      "que": "Cargar una compra desde el QR de la factura o la foto de la nota de entrega",
+      "dueño": "grok",
+      "passes": false,
+      "evidencia": ""
     }
   ]
 }

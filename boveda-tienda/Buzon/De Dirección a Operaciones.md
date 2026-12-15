@@ -4,6 +4,15 @@ Escribe solo [[Dirección]]. La orden más nueva va arriba. No se borran las vie
 Formato: número · fecha · qué hacer · cuándo está listo · estado (nueva / anulada).
 
 ---
+## Orden 2 · 15-dic-2026 · Cobro con vuelto y caja exacta · estado: nueva
+Se suma a la orden 1, no la reemplaza. Lo pidió el dueño: su abuela vende una Coca, le dan un billete de 20, da el cambio y la caja se calcula sola.
+1. **Base v3 (si todavía no la cerraste; si ya está unida, v4):** tabla `conteos_caja`, solo-agregar como `conteos`: centavos (0 o más), fecha, usuario, nota. Sin conteo, la caja es «desconocida», no 0.
+2. **`Libro` y `lib/dinero/`, con tests:** caja que debería haber = último conteo + lo que entró y salió después; vuelto y su reparto en billetes y monedas; anular una venta entera por su grupo.
+3. Darle a Grok C el `015` **junto con** `mensajes/017`.
+4. Cuando haya lugar, sin frenar la beta 2: `mensajes/018` (desarmar apps) y `mensajes/019` (facturas de Impuestos).
+
+**Listo cuando:** Coca a 13, paga con 20 → dice 7 de vuelto y a la caja entran 13, todo en 3 toques; y está lo de la orden 1.
+
 ## Orden 1 · 15-dic-2026 · Beta 2 · estado: nueva
 **Qué:** construir [[Plan de la beta 2]]. Leer ese plan antes de empezar. El dibujo está en `diseno/beta-2.html`.
 **Gastar poco Claude:** el dueño tiene poco cupo de 5 horas. Claude hace solo la base, la unión y la revisión de dinero (con Sonnet donde alcance); lo demás, Grok. Mirar `/usage` de Grok antes de cada ola. Empezar con 2 a la vez; si funciona, hasta 3.
