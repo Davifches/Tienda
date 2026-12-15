@@ -59,6 +59,10 @@ Detalle y nivel de evidencia en `PLAN_DIRECTOR.md`.
 - **D-27** Búsqueda de productos: el filtro de texto va en Dart (minúsculas y sin tildes); `lower()` de SQLite no entiende «Ó» ni «ñ».
 - **D-28** El esquema v1 nunca se instaló en un teléfono: su dump se regeneró (estaba viejo) y la migración v1→v2 no trata códigos de origen repetidos. Desde el primer APK que se instale en el Honor, **ningún dump viejo se toca** y toda versión nueva lleva migración con test.
 
+## D-29 y D-30 — Laptop, revisión de Grok (2026-12-15, madrugada)
+- **D-29** Arreglos de la revisión de Grok `rev-01`: la caja no suma movimientos con `revisar_fecha = 1`; `porRevisarFecha` no cuenta anulados; `precioActual` desempata por `rowid`; saldo de una cuenta inexistente avisa; consumo propio solo a la cuenta `propia` y fiado solo a un `cliente`. Nivel A (tests que fallan sin el arreglo).
+- **D-30** (provisional, lo puede cambiar el dueño) Anular = «eso se anotó mal, nunca pasó»: el movimiento sale de la caja **de su día**, no de la de hoy. Si un día hace falta una devolución real de plata, será un tipo de movimiento nuevo. Nivel D. Hallazgo 3 de Grok.
+
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
 - La sesión de Grok corrió con un modelo de terceros dentro de Grok Build (no con un modelo Grok). Revisar `/usage` por posible gasto de crédito prepago.
