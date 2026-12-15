@@ -14,7 +14,7 @@ El plan está bien encaminado (local primero, reglas en la base, Grok en paralel
 | Lógica | `lib/logica/` (etapa 3–4) | ganancia, resúmenes del día/semana/mes | Solo lee; todo sale de `movimientos_vigentes`. |
 | Pantallas | `lib/ui/` | pantallas finales (Claude integra) | Riverpod **sin generación de código** (D-21): un `Provider<Libro>` y `FutureProvider`/`StreamProvider` para leer. |
 | Borradores | `lib/ui/borradores/` | pantallas de Grok con datos de ejemplo | No importan `lib/datos/`; Claude las conecta. |
-| Tests | `test/reglas/` → `test/dinero/` · `test/drift/` | reglas de dinero y append-only · esquema y migraciones | Ver «Pide aprobación». |
+| Tests | `test/dinero/` · `test/drift/` | reglas de dinero y append-only · esquema y migraciones | hook: en `test/dinero/` solo se crean archivos, no se editan |
 
 ## Etapas (cambios marcados ★)
 | Etapa | Qué | Estado |
