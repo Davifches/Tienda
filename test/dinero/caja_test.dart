@@ -113,6 +113,16 @@ void main() {
       expect(n.read<int>('n'), 6);
     });
 
+    test('anular algo anterior al último conteo no cambia la caja esperada (D-40: la pantalla pide contar de nuevo)', () async {
+      final p = await coca();
+      final g = await libro.registrarVentaVarios({p: 1}); // antes del conteo
+      await libro.registrarConteoCaja(5000);
+      final antes = await libro.cajaEsperada();
+      await libro.anularGrupo(g, 'Me equivoqué al cobrar');
+      expect(await libro.cajaEsperada(), antes);
+      expect(antes, 5000);
+    });
+
     test('el monto suelto se suma a la venta y se anula junto con ella', () async {
       final g = await libro.registrarVentaVarios({}, montosSueltos: [500, 300]);
       await libro.registrarConteoCaja(0);
