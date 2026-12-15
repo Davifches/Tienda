@@ -1,0 +1,450 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/libro.dart';
+import '../dinero/dinero.dart';
+import 'monto.dart';
+import 'piezas/estilo.dart';
+
+/// Cómo terminó Cobrar. [justo] no abre el vuelto.
+enum CierreCobro { justo, conVuelto, anulada }
+
+/// Billetes que se muestran en Cobrar, en centavos. Solo entran los que alcanzan.
+const billetesCobro = [1000, 2000, 5000, 10000, 20000];
+
+/// «¿Con cuánto te paga?». Al tocar un billete que alcanza, anota la venta una sola vez.
+class PantallaCobrar extends StatefulWidget {
+  const PantallaCobrar({
+    super.key,
+    required this.totalCentavos,
+    required this.anotar,
+    required this.anular,
+  });
+
+  final int totalCentavos;
+
+  /// Anota la venta y devuelve el grupo. Se llama una sola vez.
+  final Future<String> Function() anotar;
+
+  /// Anula ese grupo con el motivo fijo de «Me equivoqué».
+  final Future<void> Function(String grupoId) anular;
+
+  @override
+  State<PantallaCobrar> createState() => _PantallaCobrarState();
+}
+
+class _PantallaCobrarState extends State<PantallaCobrar> {
+  bool _anotando = false;
+  bool _otro = false;
+  int? _escrito;
+  int? _falta;
+
+  Future<void> _cerrar(int pago) async {
+    if (_anotando) return;
+    if (pago < widget.totalCentavos) {
+      setState(() => _falta = widget.totalCentavos - pago);
+      return;
+    }
+    _anotando = true;
+    setState(() => _falta = null);
+    try {
+      final grupo = await widget.anotar();
+      if (!mounted) return;
+      if (pago == widget.totalCentavos) {
+        Navigator.pop(context, CierreCobro.justo);
+        return;
+      }
+      final cierre = await Navigator.push<CierreCobro>(
+        context,
+        MaterialPageRoute<CierreCobro>(
+          builder: (_) => PantallaVuelto(
+            totalCentavos: widget.totalCentavos,
+            pagoCentavos: pago,
+            alAnular: () => widget.anular(grupo),
+          ),
+        ),
+      );
+      if (!mounted) return;
+      Navigator.pop(context, cierre ?? CierreCobro.conVuelto);
+    } on ReglaRota catch (e) {
+      if (!mounted) return;
+      setState(() => _anotando = false);
+      _aviso(e.mensaje);
+    }
+  }
+
+  void _aviso(String texto) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
+    );
+  }
+
+  String _billete(int centavos) => 'Bs ${centavos ~/ 100}';
+
+  @override
+  Widget build(BuildContext context) {
+    final alcanzan = [
+      for (final b in billetesCobro)
+        if (b >= widget.totalCentavos) b,
+    ];
+    return Scaffold(
+      backgroundColor: Estilo.fondo,
+      body: Column(
+        children: [
+          const EncabezadoPantalla(titulo: 'Cobrar'),
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(
+              children: [
+                const Text('Total', style: TextStyle(fontSize: 21, color: Estilo.textoOscuro)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    textoDesdeCentavos(widget.totalCentavos),
+                    key: const Key('total_cobrar'),
+                    style: const TextStyle(
+                      fontSize: 56,
+                      fontWeight: FontWeight.w800,
+                      color: Estilo.textoOscuro,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+              children: [
+                const Text(
+                  '¿Con cuánto te paga?',
+                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+                ),
+                const SizedBox(height: 12),
+                if (_falta != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Faltan ${textoDesdeCentavos(_falta!)}',
+                      key: const Key('falta'),
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: Estilo.deuda,
+                      ),
+                    ),
+                  ),
+                if (!_otro)
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: alcanzan.length + 1,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      mainAxisExtent: 96,
+                    ),
+                    itemBuilder: (_, i) {
+                      if (i == alcanzan.length) {
+                        return _boton(
+                          'Otro monto',
+                          key: const Key('otro_monto'),
+                          lleno: false,
+                          onPressed: _anotando ? null : () => setState(() => _otro = true),
+                        );
+                      }
+                      final b = alcanzan[i];
+                      return _boton(
+                        _billete(b),
+                        key: Key('billete_$b'),
+                        onPressed: _anotando ? null : () => _cerrar(b),
+                      );
+                    },
+                  )
+                else ...[
+                  TecladoEnPantalla(alCambiar: (c) => _escrito = c),
+                  const SizedBox(height: 8),
+                  _boton(
+                    'Cobrar este monto',
+                    key: const Key('cobrar_este_monto'),
+                    lleno: true,
+                    alto: 76,
+                    onPressed: _anotando
+                        ? null
+                        : () {
+                            final c = _escrito;
+                            if (c == null) {
+                              _aviso('Escribí con cuánto te paga.');
+                              return;
+                            }
+                            _cerrar(c);
+                          },
+                  ),
+                  const SizedBox(height: 8),
+                  _boton(
+                    'Ver los billetes',
+                    lleno: false,
+                    onPressed: _anotando ? null : () => setState(() => _otro = false),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                _boton(
+                  'Me dio justo',
+                  key: const Key('me_dio_justo'),
+                  fondo: Estilo.cobrar,
+                  alto: 88,
+                  onPressed: _anotando ? null : () => _cerrar(widget.totalCentavos),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _boton(
+    String texto, {
+    Key? key,
+    required VoidCallback? onPressed,
+    bool lleno = true,
+    Color? fondo,
+    double alto = 96,
+  }) {
+    final estilo = FilledButton.styleFrom(
+      backgroundColor: fondo ?? (lleno ? Colors.white : Colors.white),
+      foregroundColor: fondo == null ? Estilo.azul : Colors.white,
+      minimumSize: Size.fromHeight(alto),
+      side: fondo == null ? const BorderSide(color: Estilo.azul, width: 3) : BorderSide.none,
+      textStyle: TextStyle(fontSize: alto > 90 ? 28 : 24, fontWeight: FontWeight.w800),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    );
+    return FilledButton(
+      key: key,
+      style: estilo,
+      onPressed: onPressed,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(texto, textAlign: TextAlign.center),
+      ),
+    );
+  }
+}
+
+/// Vuelto en pantalla entera. «Me equivoqué» anula la venta entera.
+class PantallaVuelto extends StatefulWidget {
+  const PantallaVuelto({
+    super.key,
+    required this.totalCentavos,
+    required this.pagoCentavos,
+    required this.alAnular,
+  });
+
+  final int totalCentavos;
+  final int pagoCentavos;
+  final Future<void> Function() alAnular;
+
+  @override
+  State<PantallaVuelto> createState() => _PantallaVueltoState();
+}
+
+class _PantallaVueltoState extends State<PantallaVuelto> {
+  bool _listo = false;
+
+  int get _vueltoCentavos => vuelto(widget.totalCentavos, widget.pagoCentavos);
+
+  void _siguiente() {
+    if (_listo) return;
+    _listo = true;
+    Navigator.pop(context, CierreCobro.conVuelto);
+  }
+
+  Future<void> _mal() async {
+    if (_listo) return;
+    _listo = true;
+    try {
+      await widget.alAnular();
+      if (mounted) Navigator.pop(context, CierreCobro.anulada);
+    } on ReglaRota catch (e) {
+      _listo = false;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.mensaje, style: const TextStyle(fontSize: 20))),
+      );
+    }
+  }
+
+  String _moneda(int centavos) {
+    if (centavos % 100 == 0) return '${centavos ~/ 100}';
+    final bs = centavos ~/ 100;
+    final cts = (centavos % 100).toString().padLeft(2, '0');
+    return '$bs,$cts';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cambio = _vueltoCentavos;
+    final reparto = repartoVuelto(cambio);
+    final piezas = <int>[
+      if (reparto != null)
+        for (final e in reparto.entries)
+          for (var i = 0; i < e.value; i++) e.key,
+    ];
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (salio, _) {
+        if (!salio) _siguiente();
+      },
+      child: Scaffold(
+        backgroundColor: Estilo.cartelito,
+        body: Column(
+          children: [
+            Expanded(
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'Dale de vuelto',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          color: Estilo.textoOscuro,
+                        ),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          textoDesdeCentavos(cambio),
+                          key: const Key('monto_vuelto'),
+                          style: const TextStyle(
+                            fontSize: 70,
+                            fontWeight: FontWeight.w800,
+                            color: Estilo.textoOscuro,
+                          ),
+                        ),
+                      ),
+                      if (piezas.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Por ejemplo',
+                          style: TextStyle(fontSize: 20, color: Estilo.textoOscuro),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (var i = 0; i < piezas.length; i++)
+                              _FichaMoneda(
+                                texto: _moneda(piezas[i]),
+                                billete: piezas[i] >= 1000,
+                                clave: Key('vuelto_${piezas[i]}_$i'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Material(
+              color: Colors.white,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Te pagó ${textoDesdeCentavos(widget.pagoCentavos)}',
+                        style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Era ${textoDesdeCentavos(widget.totalCentavos)}',
+                        style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Venta anotada. Entraron ${textoDesdeCentavos(widget.totalCentavos)} a la caja.',
+                        style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          color: Estilo.cobrar,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        key: const Key('siguiente_venta'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Estilo.azul,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(80),
+                          textStyle: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: _siguiente,
+                        child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Siguiente venta')),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        key: const Key('me_equivoque'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Estilo.deuda,
+                          minimumSize: const Size.fromHeight(Estilo.botonAlto),
+                          side: const BorderSide(color: Estilo.deuda, width: 2),
+                          textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: _mal,
+                        child: const Text('Me equivoqué'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FichaMoneda extends StatelessWidget {
+  const _FichaMoneda({required this.texto, required this.billete, required this.clave});
+
+  final String texto;
+  final bool billete;
+  final Key clave;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: clave,
+      width: billete ? 96 : 72,
+      height: 62,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(billete ? 6 : 31),
+        border: Border.all(color: Estilo.textoOscuro, width: 3),
+      ),
+      child: Text(
+        texto,
+        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+      ),
+    );
+  }
+}
