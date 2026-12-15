@@ -83,12 +83,19 @@ class PantallaCuenta extends ConsumerStatefulWidget {
 }
 
 class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
-  late Future<(int, List<MovimientoVista>)> _datos = _leer();
+  late Future<(int, List<MovimientoVista>, Set<String>)> _datos = _leer();
 
-  Future<(int, List<MovimientoVista>)> _leer() async {
+  /// Saldo, movimientos y los ids de los pagos que fueron en QR.
+  Future<(int, List<MovimientoVista>, Set<String>)> _leer() async {
     final libro = ref.read(libroProvider);
     final saldo = await libro.saldoCuenta(widget.cuenta.id);
-    return (saldo, await libro.movimientosDeCuenta(widget.cuenta.id));
+    final movs = await libro.movimientosDeCuenta(widget.cuenta.id);
+    final enQr = <String>{
+      for (final m in movs)
+        if (m.tipo == 'cobro' && await libro.medioDe(m.id) == MedioPago.qr)
+          m.id,
+    };
+    return (saldo, movs, enQr);
   }
 
   void _avisar(String texto) {
@@ -99,26 +106,30 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
       );
   }
 
-  Future<void> _mePago() async {
+  Future<void> _mePago(MedioPago medio) async {
+    final enQr = medio == MedioPago.qr ? ' en QR' : '';
     final texto = await pedirTexto(
       context,
       '¿Cuánto te pagó? (Bs)',
-      'Me pagó ${widget.cuenta.nombre}',
+      'Me pagó$enQr ${widget.cuenta.nombre}',
       teclado: const TextInputType.numberWithOptions(decimal: true),
     );
-    if (texto == null) return;
+    if (texto == null || !mounted) return;
     try {
       final centavos = centavosDesdeTexto(texto);
       if (centavos == 0) {
         _avisar('El pago tiene que ser más de cero.');
         return;
       }
-      await ref.read(libroProvider).registrarCobro(widget.cuenta.id, centavos);
+      await ref
+          .read(libroProvider)
+          .registrarCobro(widget.cuenta.id, centavos, medio: medio);
+      if (!mounted) return;
       refrescarTodo(ref);
       setState(() {
         _datos = _leer();
       });
-      _avisar('Pago anotado: ${textoDesdeCentavos(centavos)}');
+      _avisar('Pago anotado: ${textoDesdeCentavos(centavos)}$enQr');
     } on MontoInvalido catch (e) {
       _avisar('No entendí el monto: ${e.motivo}');
     } on ReglaRota catch (e) {
@@ -126,14 +137,14 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
     }
   }
 
-  static String _titulo(MovimientoVista m) {
+  static String _titulo(MovimientoVista m, bool enQr) {
     final detalle = m.producto != null
         ? ' · ${m.cantidad ?? ''} ${m.producto}'
         : '';
     return switch (m.tipo) {
       'fiado' => 'Fiado$detalle',
       'consumo_propio' => 'Para la casa$detalle',
-      'cobro' => 'Me pagó',
+      'cobro' => enQr ? 'Me pagó en QR' : 'Me pagó',
       _ => m.tipo,
     };
   }
@@ -157,7 +168,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          final (saldo, movs) = snap.data!;
+          final (saldo, movs, enQr) = snap.data!;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -181,9 +192,19 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
                 height: 80,
                 child: FilledButton.icon(
                   key: const Key('me_pago'),
-                  onPressed: _mePago,
+                  onPressed: () => _mePago(MedioPago.billetes),
                   icon: const Icon(Icons.payments, size: 36),
                   label: const Text('Me pagó', style: TextStyle(fontSize: 26)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('me_pago_qr'),
+                onPressed: () => _mePago(MedioPago.qr),
+                icon: const Icon(Icons.phone_android, size: 32),
+                label: const Text(
+                  'Me pagó en QR',
+                  style: TextStyle(fontSize: 22),
                 ),
               ),
               const SizedBox(height: 16),
@@ -196,7 +217,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
               for (final m in movs)
                 ListTile(
                   title: Text(
-                    _titulo(m),
+                    _titulo(m, enQr.contains(m.id)),
                     style: TextStyle(
                       fontSize: 20,
                       decoration: m.anulado ? TextDecoration.lineThrough : null,

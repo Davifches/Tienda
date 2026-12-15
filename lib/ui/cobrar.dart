@@ -5,8 +5,8 @@ import '../dinero/dinero.dart';
 import 'monto.dart';
 import 'piezas/estilo.dart';
 
-/// Cómo terminó Cobrar. [justo] no abre el vuelto.
-enum CierreCobro { justo, conVuelto, anulada }
+/// Cómo terminó Cobrar. [justo] y [qr] no abren el vuelto.
+enum CierreCobro { justo, conVuelto, anulada, qr }
 
 /// Billetes que se muestran en Cobrar, en centavos. Solo entran los que alcanzan.
 const billetesCobro = [1000, 2000, 5000, 10000, 20000];
@@ -18,12 +18,16 @@ class PantallaCobrar extends StatefulWidget {
     required this.totalCentavos,
     required this.anotar,
     required this.anular,
+    this.anotarQr,
   });
 
   final int totalCentavos;
 
   /// Anota la venta y devuelve el grupo. Se llama una sola vez.
   final Future<String> Function() anotar;
+
+  /// Anota la venta pagada en QR. Se llama una sola vez. NULL = no se ofrece «Venta en QR».
+  final Future<void> Function()? anotarQr;
 
   /// Anula ese grupo con el motivo fijo de «Me equivoqué».
   final Future<void> Function(String grupoId) anular;
@@ -69,6 +73,25 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       if (!mounted) return;
       setState(() => _anotando = false);
       _aviso(e.mensaje);
+    }
+  }
+
+  /// «Venta en QR»: un toque anota y vuelve a Vender. Ella ya cobró con su celular (D-44).
+  Future<void> _cerrarQr() async {
+    final anotar = widget.anotarQr;
+    if (_anotando || anotar == null) return;
+    setState(() {
+      _anotando = true;
+      _falta = null;
+    });
+    try {
+      await anotar();
+      if (mounted) Navigator.pop(context, CierreCobro.qr);
+    } catch (e) {
+      // La venta y su forma de pago van juntas: si algo falla, no quedó nada anotado.
+      if (!mounted) return;
+      setState(() => _anotando = false);
+      _aviso(e is ReglaRota ? e.mensaje : 'No se pudo anotar. Probá otra vez.');
     }
   }
 
@@ -201,7 +224,17 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
                         : () => setState(() => _otro = false),
                   ),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                if (widget.anotarQr != null) ...[
+                  _boton(
+                    'Venta en QR',
+                    key: const Key('venta_qr'),
+                    fondo: Estilo.azul,
+                    alto: 80,
+                    onPressed: _anotando ? null : _cerrarQr,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 _boton(
                   'Me dio justo',
                   key: const Key('me_dio_justo'),
