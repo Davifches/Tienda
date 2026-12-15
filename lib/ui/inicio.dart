@@ -23,7 +23,11 @@ class PantallaInicio extends ConsumerStatefulWidget {
 }
 
 class _Avisos {
-  const _Avisos({required this.fiado, required this.caja, required this.repaso});
+  const _Avisos({
+    required this.fiado,
+    required this.caja,
+    required this.repaso,
+  });
   final String fiado;
   final String caja;
   final String repaso;
@@ -51,7 +55,10 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
   Future<_Avisos> _leer() async {
     final libro = ref.read(libroProvider);
     final saldos = await libro.saldosClientes();
-    final deuda = saldos.fold<int>(0, (s, c) => s + (c.saldoCentavos > 0 ? c.saldoCentavos : 0));
+    final deuda = saldos.fold<int>(
+      0,
+      (s, c) => s + (c.saldoCentavos > 0 ? c.saldoCentavos : 0),
+    );
     final caja = await libro.cajaEsperada();
     final avance = await libro.avanceRepaso();
     return _Avisos(
@@ -65,21 +72,31 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final carpeta = await getApplicationDocumentsDirectory();
-      final archivo = await exportarRespaldo(ref.read(baseDatosProvider), carpeta);
+      final archivo = await exportarRespaldo(
+        ref.read(baseDatosProvider),
+        carpeta,
+      );
       await SharePlus.instance.share(
-        ShareParams(files: [XFile(archivo.path)], text: 'Respaldo de la tienda'),
+        ShareParams(
+          files: [XFile(archivo.path)],
+          text: 'Respaldo de la tienda',
+        ),
       );
     } catch (e) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text('No se pudo guardar la copia: $e', style: const TextStyle(fontSize: 20)),
+          content: Text(
+            'No se pudo guardar la copia: $e',
+            style: const TextStyle(fontSize: 20),
+          ),
         ),
       );
     }
   }
 
   Future<void> _ir(Widget pantalla) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => pantalla));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => pantalla));
     _recargar();
   }
 
@@ -96,7 +113,15 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
   }
 
   String _fecha() {
-    const dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+    const dias = [
+      'lunes',
+      'martes',
+      'miércoles',
+      'jueves',
+      'viernes',
+      'sábado',
+      'domingo',
+    ];
     final f = DateTime.fromMillisecondsSinceEpoch(ref.watch(relojProvider)());
     return '${dias[f.weekday - 1]} ${f.day}';
   }
@@ -110,83 +135,170 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
           future: _avisos,
           builder: (context, snap) {
             final a = snap.data ?? _Avisos.cargando;
-            return ListView(
+            // Columna entera (no ListView perezosa): son pocos botones y todos tienen que existir.
+            return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Mi tienda',
-                        style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Estilo.azul),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Mi tienda',
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            color: Estilo.azul,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _fecha(),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          color: Estilo.textoOscuro,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('ir_vender'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Estilo.azul,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(120),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    Text(_fecha(), style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  key: const Key('ir_vender'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Estilo.azul,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(120),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    onPressed: () => _ir(const PantallaVender()),
+                    child: const Text(
+                      'Vender',
+                      style: TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
-                  onPressed: () => _ir(const PantallaVender()),
-                  child: const Text('Vender', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
-                ),
-                const SizedBox(height: 12),
-                _par(
-                  _tarjeta('Fiado', a.fiado, Icons.person, Estilo.deuda, () => _ir(const PantallaFiado()), key: const Key('ir_fiado')),
-                  _tarjeta('Caja de hoy', a.caja, Icons.account_balance_wallet, Estilo.azul, () => _ir(const PantallaCajaHoy()), key: const Key('ir_caja')),
-                ),
-                const SizedBox(height: 12),
-                _par(
-                  _tarjeta('Llegó mercadería', 'Anotar compra', Icons.local_shipping, Estilo.azul, () => _falta('PantallaMercaderia'), key: const Key('ir_mercaderia')),
-                  _tarjeta('Gasté', 'Luz, bolsas, pasaje', Icons.south, Estilo.azul, () async {
-                    final nota = await Navigator.of(context).push<String>(
-                      MaterialPageRoute<String>(builder: (_) => const PantallaGasto()),
-                    );
-                    if (!context.mounted || nota == null) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Anotado: $nota', style: const TextStyle(fontSize: 20))),
-                    );
-                    _recargar();
-                  }, key: const Key('ir_gaste')),
-                ),
-                const SizedBox(height: 12),
-                _par(
-                  _tarjeta('Productos', 'Foto, precio, cantidad', Icons.inventory_2, Estilo.azul, () => _ir(const PantallaProductos()), key: const Key('ir_productos')),
-                  _tarjeta('Repasar precios', a.repaso, Icons.sell, Estilo.azul, () => _falta('PantallaRepaso'), key: const Key('ir_repaso')),
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  key: const Key('ir_guardar'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Estilo.azul,
-                    minimumSize: const Size.fromHeight(Estilo.botonAlto),
-                    side: const BorderSide(color: Estilo.azul, width: 2),
-                    textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  const SizedBox(height: 12),
+                  _par(
+                    _tarjeta(
+                      'Fiado',
+                      a.fiado,
+                      Icons.person,
+                      Estilo.deuda,
+                      () => _ir(const PantallaFiado()),
+                      key: const Key('ir_fiado'),
+                    ),
+                    _tarjeta(
+                      'Caja de hoy',
+                      a.caja,
+                      Icons.account_balance_wallet,
+                      Estilo.azul,
+                      () => _ir(const PantallaCajaHoy()),
+                      key: const Key('ir_caja'),
+                    ),
                   ),
-                  onPressed: _respaldar,
-                  child: const Text('Guardar copia', textAlign: TextAlign.center),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  key: const Key('ir_restaurar'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Estilo.azul,
-                    minimumSize: const Size.fromHeight(Estilo.botonAlto),
-                    side: const BorderSide(color: Estilo.azul, width: 2),
-                    textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  const SizedBox(height: 12),
+                  _par(
+                    _tarjeta(
+                      'Llegó mercadería',
+                      'Anotar compra',
+                      Icons.local_shipping,
+                      Estilo.azul,
+                      () => _falta('PantallaMercaderia'),
+                      key: const Key('ir_mercaderia'),
+                    ),
+                    _tarjeta(
+                      'Gasté',
+                      'Luz, bolsas, pasaje',
+                      Icons.south,
+                      Estilo.azul,
+                      () async {
+                        final nota = await Navigator.of(context).push<String>(
+                          MaterialPageRoute<String>(
+                            builder: (_) => const PantallaGasto(),
+                          ),
+                        );
+                        if (!context.mounted || nota == null) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Anotado: $nota',
+                              style: const TextStyle(fontSize: 20),
+                            ),
+                          ),
+                        );
+                        _recargar();
+                      },
+                      key: const Key('ir_gaste'),
+                    ),
                   ),
-                  onPressed: () => _ir(const PantallaRestaurar()),
-                  child: const Text('Restaurar una copia', textAlign: TextAlign.center),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  _par(
+                    _tarjeta(
+                      'Productos',
+                      'Foto, precio, cantidad',
+                      Icons.inventory_2,
+                      Estilo.azul,
+                      () => _ir(const PantallaProductos()),
+                      key: const Key('ir_productos'),
+                    ),
+                    _tarjeta(
+                      'Repasar precios',
+                      a.repaso,
+                      Icons.sell,
+                      Estilo.azul,
+                      () => _falta('PantallaRepaso'),
+                      key: const Key('ir_repaso'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    key: const Key('ir_guardar'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Estilo.azul,
+                      minimumSize: const Size.fromHeight(Estilo.botonAlto),
+                      side: const BorderSide(color: Estilo.azul, width: 2),
+                      textStyle: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _respaldar,
+                    child: const Text(
+                      'Guardar copia',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    key: const Key('ir_restaurar'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Estilo.azul,
+                      minimumSize: const Size.fromHeight(Estilo.botonAlto),
+                      side: const BorderSide(color: Estilo.azul, width: 2),
+                      textStyle: const TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () => _ir(const PantallaRestaurar()),
+                    child: const Text(
+                      'Restaurar una copia',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         ),
@@ -242,7 +354,9 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                   style: TextStyle(
                     fontSize: 18,
                     height: 1.15,
-                    color: colorIcono == Estilo.deuda ? Estilo.deuda : Estilo.textoOscuro,
+                    color: colorIcono == Estilo.deuda
+                        ? Estilo.deuda
+                        : Estilo.textoOscuro,
                   ),
                 ),
               ],

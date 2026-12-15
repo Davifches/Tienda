@@ -190,6 +190,9 @@ void main() {
       }
     });
     await abrir(tester, const PantallaVender());
+    await tester.scrollUntilVisible(find.byKey(const Key('estante_Otros')), 200);
+    await tester.ensureVisible(find.byKey(const Key('estante_Otros')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('estante_Otros')));
     await tester.pumpAndSettle();
     final grilla = tester.widget<GridView>(find.byKey(const Key('lista_productos')));

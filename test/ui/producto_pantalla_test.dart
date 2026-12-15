@@ -39,6 +39,8 @@ void main() {
         : const Size(1080, 2340);
     tester.view.devicePixelRatio = chico ? 1 : 2.75;
     addTearDown(tester.view.reset);
+    // Árbol limpio: si no, el Navigator conserva las rutas de la apertura anterior.
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -177,18 +179,18 @@ void main() {
             ],
           );
       await ref(
-        'r1',
+        '00000000-0000-4000-8000-000000000001',
         1590,
         'supermercado',
         DateTime(2026, 12, 1).millisecondsSinceEpoch,
       );
       await ref(
-        'r2',
+        '00000000-0000-4000-8000-000000000002',
         1400,
         'mercado',
         DateTime(2026, 11, 20).millisecondsSinceEpoch,
       );
-      await ref('r3', 900, 'barrio', null);
+      await ref('00000000-0000-4000-8000-000000000003', 900, 'barrio', null);
       return p;
     });
     await abrir(tester, PantallaProducto(id: id!));
@@ -253,14 +255,17 @@ void main() {
     await tester.scrollUntilVisible(
       find.byKey(const Key('estante_Bebidas')),
       400,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.byKey(const Key('estante_Bebidas')));
     await esperar(tester);
     expect(find.text('Bebidas, elegido'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('camara')));
     await tester.tap(find.byKey(const Key('camara')));
     await esperar(tester);
     expect(origen, 'camara');
+    await tester.ensureVisible(find.byKey(const Key('galeria')));
     await tester.tap(find.byKey(const Key('galeria')));
     await esperar(tester);
     final ficha = await tester.runAsync(
@@ -280,6 +285,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.byKey(Key('estante_${Estilo.estantes.last}')),
       400,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

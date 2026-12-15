@@ -379,14 +379,15 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
               ),
             ),
           Expanded(child: _cuerpo(mostrarEstantes)),
-          _BarraVenta(
-            venta: _venta,
-            onCobrar: _cobrar,
-            onFiado: _fiado,
-            onCasa: _casa,
-            onQuitarSuelto: (i) => setState(() => _venta.montosSueltos.removeAt(i)),
-          ),
         ],
+      ),
+      // En bottomNavigationBar para que los avisos queden encima y no tapen Cobrar.
+      bottomNavigationBar: _BarraVenta(
+        venta: _venta,
+        onCobrar: _cobrar,
+        onFiado: _fiado,
+        onCasa: _casa,
+        onQuitarSuelto: (i) => setState(() => _venta.montosSueltos.removeAt(i)),
       ),
     );
   }

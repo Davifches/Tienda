@@ -79,7 +79,8 @@ void main() {
     );
     await tester.tap(find.text('Listo'));
     await esperar(tester);
-    expect(find.text('Stock: sin contar'), findsOneWidget); // abrió el producto
+    // Abrió la pantalla del producto: sin conteo dice «Sin contar», nunca 0.
+    expect(tester.widget<Text>(find.byKey(const Key('stock'))).data, 'Sin contar');
     final n = await tester.runAsync(
       () => libro.buscarProductos('fideo').then((l) => l.length),
     );
@@ -92,61 +93,59 @@ void main() {
     await tester.runAsync(datos);
     await abrir(tester, const PantallaProductos());
     await tester.tap(find.text('Arroz 1 kg'));
-    await tester.pumpAndSettle();
-    expect(find.text('Precio: Bs 10,00'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('cambiar_precio')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '11,5');
-    await tester.tap(find.text('Listo'));
     await esperar(tester);
-    expect(find.text('Precio: Bs 11,50'), findsOneWidget);
+    expect(find.text('Bs 10,00'), findsWidgets);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byKey(const Key('mas_050')));
+    }
+    await tester.pump();
+    expect(find.text('Guardar Bs 11,50'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('guardar_precio')));
+    await esperar(tester);
+    expect(find.text('Este precio está bien'), findsOneWidget);
     final h = await tester.runAsync(
       () => libro.historialPrecios(arroz, esVenta: true),
     );
     expect(h, [1150, 1000]);
   });
 
-  testWidgets('cambiar estado y marcar favorito', (tester) async {
+  // La pantalla nueva del producto (016) no tiene botón para cambiar el estado:
+  // «Ya no lo vendo» (Inactivo) vive en Repasar precios y se prueba en repaso_precios_test.
+  testWidgets('marcar favorito desde el producto', (tester) async {
     await tester.runAsync(datos);
     await abrir(tester, const PantallaProductos());
     await tester.tap(find.text('Arroz 1 kg'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('cambiar_estado')));
-    await tester.pumpAndSettle();
-    for (final e in [
-      'Activo',
-      'Inactivo',
-      'Pendiente de verificar',
-      'Descontinuado',
-    ]) {
-      expect(find.text(e), findsWidgets);
-    }
-    await tester.tap(find.text('Pendiente de verificar'));
     await esperar(tester);
-    expect(find.text('Estado: Pendiente de verificar'), findsOneWidget);
+    expect(find.text('Marcar favorito'), findsOneWidget);
     await tester.tap(find.byKey(const Key('favorito')));
     await esperar(tester);
+    expect(find.text('Favorito'), findsOneWidget);
     final p = await tester.runAsync(
       () => libro.buscarProductos('arroz').then((l) => l.single),
     );
-    expect(p!.estado, EstadoProducto.pendienteVerificar);
+    expect(p!.estado, EstadoProducto.activo);
     expect(p.favorito, isTrue);
   });
 
-  testWidgets('stock: «sin contar» hasta que se cuenta con «Conté»', (
+  testWidgets('stock: «sin contar» hasta que se cuenta con «Contar»', (
     tester,
   ) async {
     await tester.runAsync(datos);
     await abrir(tester, const PantallaProductos());
     await tester.tap(find.text('Arroz 1 kg'));
-    await tester.pumpAndSettle();
-    expect(find.text('Stock: sin contar'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('conte')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '24');
-    await tester.tap(find.text('Listo'));
     await esperar(tester);
-    expect(find.text('Stock: 24'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('stock'))).data, 'Sin contar');
+    await tester.ensureVisible(find.byKey(const Key('contar')));
+    await tester.tap(find.byKey(const Key('contar')));
+    await esperar(tester);
+    for (final d in ['2', '4']) {
+      await tester.tap(find.byKey(Key('cant_$d')));
+    }
+    await tester.tap(find.byKey(const Key('cant_listo')));
+    await esperar(tester);
+    await tester.tap(find.byKey(const Key('listo')));
+    await esperar(tester);
+    expect(tester.widget<Text>(find.byKey(const Key('stock'))).data, '24');
     expect(await tester.runAsync(() => libro.stock(arroz)), 24);
   });
 

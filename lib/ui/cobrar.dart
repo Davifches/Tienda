@@ -97,7 +97,10 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Column(
               children: [
-                const Text('Total', style: TextStyle(fontSize: 21, color: Estilo.textoOscuro)),
+                const Text(
+                  'Total',
+                  style: TextStyle(fontSize: 21, color: Estilo.textoOscuro),
+                ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -119,7 +122,11 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
               children: [
                 const Text(
                   '¿Con cuánto te paga?',
-                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w800,
+                    color: Estilo.textoOscuro,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (_falta != null)
@@ -140,19 +147,22 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: alcanzan.length + 1,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      mainAxisExtent: 96,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          mainAxisExtent: 96,
+                        ),
                     itemBuilder: (_, i) {
                       if (i == alcanzan.length) {
                         return _boton(
                           'Otro monto',
                           key: const Key('otro_monto'),
                           lleno: false,
-                          onPressed: _anotando ? null : () => setState(() => _otro = true),
+                          onPressed: _anotando
+                              ? null
+                              : () => setState(() => _otro = true),
                         );
                       }
                       final b = alcanzan[i];
@@ -186,7 +196,9 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
                   _boton(
                     'Ver los billetes',
                     lleno: false,
-                    onPressed: _anotando ? null : () => setState(() => _otro = false),
+                    onPressed: _anotando
+                        ? null
+                        : () => setState(() => _otro = false),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -195,7 +207,9 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
                   key: const Key('me_dio_justo'),
                   fondo: Estilo.cobrar,
                   alto: 88,
-                  onPressed: _anotando ? null : () => _cerrar(widget.totalCentavos),
+                  onPressed: _anotando
+                      ? null
+                      : () => _cerrar(widget.totalCentavos),
                 ),
               ],
             ),
@@ -217,8 +231,13 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       backgroundColor: fondo ?? (lleno ? Colors.white : Colors.white),
       foregroundColor: fondo == null ? Estilo.azul : Colors.white,
       minimumSize: Size.fromHeight(alto),
-      side: fondo == null ? const BorderSide(color: Estilo.azul, width: 3) : BorderSide.none,
-      textStyle: TextStyle(fontSize: alto > 90 ? 28 : 24, fontWeight: FontWeight.w800),
+      side: fondo == null
+          ? const BorderSide(color: Estilo.azul, width: 3)
+          : BorderSide.none,
+      textStyle: TextStyle(
+        fontSize: alto > 90 ? 28 : 24,
+        fontWeight: FontWeight.w800,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
     );
@@ -272,7 +291,9 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
       _listo = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.mensaje, style: const TextStyle(fontSize: 20))),
+        SnackBar(
+          content: Text(e.mensaje, style: const TextStyle(fontSize: 20)),
+        ),
       );
     }
   }
@@ -293,6 +314,12 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
         for (final e in reparto.entries)
           for (var i = 0; i < e.value; i++) e.key,
     ];
+    // La llave cuenta dentro de cada valor: vuelto_200_0, vuelto_200_1...
+    final vistas = <int, int>{};
+    final llaves = [
+      for (final v in piezas)
+        Key('vuelto_${v}_${vistas.update(v, (n) => n + 1, ifAbsent: () => 0)}'),
+    ];
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (salio, _) {
@@ -305,54 +332,64 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
             Expanded(
               child: SafeArea(
                 bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text(
-                        'Dale de vuelto',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w800,
-                          color: Estilo.textoOscuro,
-                        ),
+                child: LayoutBuilder(
+                  builder: (context, caja) => SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: caja.maxHeight - 32,
                       ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          textoDesdeCentavos(cambio),
-                          key: const Key('monto_vuelto'),
-                          style: const TextStyle(
-                            fontSize: 70,
-                            fontWeight: FontWeight.w800,
-                            color: Estilo.textoOscuro,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'Dale de vuelto',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w800,
+                              color: Estilo.textoOscuro,
+                            ),
                           ),
-                        ),
-                      ),
-                      if (piezas.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Por ejemplo',
-                          style: TextStyle(fontSize: 20, color: Estilo.textoOscuro),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (var i = 0; i < piezas.length; i++)
-                              _FichaMoneda(
-                                texto: _moneda(piezas[i]),
-                                billete: piezas[i] >= 1000,
-                                clave: Key('vuelto_${piezas[i]}_$i'),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              textoDesdeCentavos(cambio),
+                              key: const Key('monto_vuelto'),
+                              style: const TextStyle(
+                                fontSize: 70,
+                                fontWeight: FontWeight.w800,
+                                color: Estilo.textoOscuro,
                               ),
+                            ),
+                          ),
+                          if (piezas.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Por ejemplo',
+                              style: TextStyle(
+                                fontSize: 20,
+                                color: Estilo.textoOscuro,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (var i = 0; i < piezas.length; i++)
+                                  _FichaMoneda(
+                                    texto: _moneda(piezas[i]),
+                                    billete: piezas[i] >= 1000,
+                                    clave: llaves[i],
+                                  ),
+                              ],
+                            ),
                           ],
-                        ),
-                      ],
-                    ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -368,12 +405,18 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                     children: [
                       Text(
                         'Te pagó ${textoDesdeCentavos(widget.pagoCentavos)}',
-                        style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          color: Estilo.textoOscuro,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Era ${textoDesdeCentavos(widget.totalCentavos)}',
-                        style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          color: Estilo.textoOscuro,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -391,11 +434,19 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                           backgroundColor: Estilo.azul,
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(80),
-                          textStyle: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          textStyle: const TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         onPressed: _siguiente,
-                        child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Siguiente venta')),
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Siguiente venta'),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton(
@@ -404,8 +455,13 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                           foregroundColor: Estilo.deuda,
                           minimumSize: const Size.fromHeight(Estilo.botonAlto),
                           side: const BorderSide(color: Estilo.deuda, width: 2),
-                          textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          textStyle: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
                         onPressed: _mal,
                         child: const Text('Me equivoqué'),
@@ -423,7 +479,11 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
 }
 
 class _FichaMoneda extends StatelessWidget {
-  const _FichaMoneda({required this.texto, required this.billete, required this.clave});
+  const _FichaMoneda({
+    required this.texto,
+    required this.billete,
+    required this.clave,
+  });
 
   final String texto;
   final bool billete;
@@ -443,7 +503,11 @@ class _FichaMoneda extends StatelessWidget {
       ),
       child: Text(
         texto,
-        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+        style: const TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+          color: Estilo.textoOscuro,
+        ),
       ),
     );
   }

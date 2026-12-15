@@ -63,6 +63,19 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
   String? _error;
 
   @override
+  void didUpdateWidget(PantallaProducto anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.id != widget.id) {
+      // Otro producto en el mismo lugar: se lee de nuevo desde cero.
+      _nombreListo = false;
+      _precioListo = false;
+      _precioVisto = null;
+      _error = null;
+      _datos = _leer();
+    }
+  }
+
+  @override
   void dispose() {
     _nombre.dispose();
     super.dispose();
@@ -100,7 +113,9 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
 
   void _releer() {
     refrescarTodo(ref);
-    setState(() => _datos = _leer());
+    setState(() {
+      _datos = _leer();
+    });
   }
 
   void _mover(int delta) {
@@ -227,7 +242,8 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
                 if (snap.hasError) {
                   return Center(child: Text('Error: ${snap.error}'));
                 }
-                if (!snap.hasData && snap.connectionState != ConnectionState.done) {
+                if (!snap.hasData &&
+                    snap.connectionState != ConnectionState.done) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final ficha = snap.data;
@@ -254,207 +270,212 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
     final guardar = sucio
         ? 'Guardar ${textoDesdeCentavos(_borrador)}'
         : 'Este precio está bien';
-    return ListView(
+    // Columna entera (no ListView perezosa): son pocos renglones y así todo existe para leerse.
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        Center(
-          child: FotoProducto(
-            fotoRuta: p.fotoRuta,
-            codigoOrigen: p.codigoOrigen,
-            estante: p.estante,
-            lado: 140,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                key: const Key('camara'),
-                style: _relleno(Estilo.azul, Colors.white),
-                onPressed: () => _foto(true),
-                icon: const Icon(Icons.photo_camera),
-                label: const Text('Cámara', textAlign: TextAlign.center),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                key: const Key('galeria'),
-                style: _relleno(Colors.white, Estilo.azul),
-                onPressed: () => _foto(false),
-                icon: const Icon(Icons.photo_library),
-                label: const Text('Galería', textAlign: TextAlign.center),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          key: const Key('nombre'),
-          controller: _nombre,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-          textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(
-            labelText: 'Nombre',
-            filled: true,
-            fillColor: Colors.white,
-          ),
-          onSubmitted: (_) => _guardarNombre(),
-        ),
-        const SizedBox(height: 8),
-        FilledButton(
-          key: const Key('guardar_nombre'),
-          style: _relleno(Colors.white, Estilo.azul),
-          onPressed: _guardarNombre,
-          child: const Text('Guardar nombre', textAlign: TextAlign.center),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          key: const Key('favorito'),
-          style: _relleno(Colors.white, Estilo.textoOscuro),
-          onPressed: () => _favorito(p),
-          icon: Icon(
-            p.favorito ? Icons.star : Icons.star_border,
-            color: Estilo.azul,
-          ),
-          label: Text(
-            p.favorito ? 'Favorito' : 'Marcar favorito',
-            textAlign: TextAlign.center,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: sucio
-              ? Column(
-                  children: [
-                    Text(
-                      textoDesdeCentavos(_borrador),
-                      key: const Key('precio_numero'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Text('Sin guardar', style: TextStyle(fontSize: 18)),
-                  ],
-                )
-              : CartelitoPrecio(
-                  centavos: p.precioVenta,
-                  confirmado: p.precioConfirmado,
-                  tamano: 32,
-                ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton(
-                key: const Key('menos_050'),
-                style: _relleno(Colors.white, Estilo.azul),
-                onPressed: () => _mover(-_pasoCentavos),
-                child: const Text('− 0,50', textAlign: TextAlign.center),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton(
-                key: const Key('mas_050'),
-                style: _relleno(Colors.white, Estilo.azul),
-                onPressed: () => _mover(_pasoCentavos),
-                child: const Text('+ 0,50', textAlign: TextAlign.center),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          key: const Key('guardar_precio'),
-          style: _relleno(sucio ? Estilo.azul : Estilo.cobrar, Colors.white),
-          onPressed: () => _guardar(p),
-          child: Text(guardar, textAlign: TextAlign.center),
-        ),
-        ..._guia(ficha.costo, ficha.referencias),
-        const Divider(height: 32, thickness: 2),
-        const Text(
-          'Cuántos hay',
-          style: TextStyle(fontSize: 18, color: Color(0xFF4A5068)),
-        ),
-        Text(
-          ficha.stock == null ? 'Sin contar' : '${ficha.stock}',
-          key: const Key('stock'),
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton(
-                key: const Key('contar'),
-                style: _relleno(Estilo.azul, Colors.white),
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PantallaLlegada(
-                        productoId: p.id,
-                        soloConteo: true,
-                      ),
-                    ),
-                  );
-                  if (mounted) _releer();
-                },
-                child: const Text('Contar', textAlign: TextAlign.center),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton(
-                key: const Key('llegaron'),
-                style: _relleno(Estilo.azul, Colors.white),
-                onPressed: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PantallaLlegada(productoId: p.id),
-                    ),
-                  );
-                  if (mounted) _releer();
-                },
-                child: const Text('Llegaron más', textAlign: TextAlign.center),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Estante',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        for (final nombre in Estilo.estantes)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: FilledButton(
-              key: Key('estante_$nombre'),
-              style: _relleno(
-                p.estante == nombre ? Estilo.azul : Colors.white,
-                p.estante == nombre ? Colors.white : Estilo.azul,
-              ),
-              onPressed: () => _estante(nombre),
-              child: Text(
-                p.estante == nombre ? '$nombre, elegido' : nombre,
-                textAlign: TextAlign.center,
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: FotoProducto(
+              fotoRuta: p.fotoRuta,
+              codigoOrigen: p.codigoOrigen,
+              estante: p.estante,
+              lado: 140,
             ),
           ),
-        if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(
-            _error!,
-            style: const TextStyle(fontSize: 18, color: Estilo.deuda),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('camara'),
+                  style: _relleno(Estilo.azul, Colors.white),
+                  onPressed: () => _foto(true),
+                  icon: const Icon(Icons.photo_camera),
+                  label: const Text('Cámara', textAlign: TextAlign.center),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('galeria'),
+                  style: _relleno(Colors.white, Estilo.azul),
+                  onPressed: () => _foto(false),
+                  icon: const Icon(Icons.photo_library),
+                  label: const Text('Galería', textAlign: TextAlign.center),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('nombre'),
+            controller: _nombre,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(
+              labelText: 'Nombre',
+              filled: true,
+              fillColor: Colors.white,
+            ),
+            onSubmitted: (_) => _guardarNombre(),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const Key('guardar_nombre'),
+            style: _relleno(Colors.white, Estilo.azul),
+            onPressed: _guardarNombre,
+            child: const Text('Guardar nombre', textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            key: const Key('favorito'),
+            style: _relleno(Colors.white, Estilo.textoOscuro),
+            onPressed: () => _favorito(p),
+            icon: Icon(
+              p.favorito ? Icons.star : Icons.star_border,
+              color: Estilo.azul,
+            ),
+            label: Text(
+              p.favorito ? 'Favorito' : 'Marcar favorito',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Center(
+            child: sucio
+                ? Column(
+                    children: [
+                      Text(
+                        textoDesdeCentavos(_borrador),
+                        key: const Key('precio_numero'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 36,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const Text('Sin guardar', style: TextStyle(fontSize: 18)),
+                    ],
+                  )
+                : CartelitoPrecio(
+                    centavos: p.precioVenta,
+                    confirmado: p.precioConfirmado,
+                    tamano: 32,
+                  ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  key: const Key('menos_050'),
+                  style: _relleno(Colors.white, Estilo.azul),
+                  onPressed: () => _mover(-_pasoCentavos),
+                  child: const Text('− 0,50', textAlign: TextAlign.center),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  key: const Key('mas_050'),
+                  style: _relleno(Colors.white, Estilo.azul),
+                  onPressed: () => _mover(_pasoCentavos),
+                  child: const Text('+ 0,50', textAlign: TextAlign.center),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const Key('guardar_precio'),
+            style: _relleno(sucio ? Estilo.azul : Estilo.cobrar, Colors.white),
+            onPressed: () => _guardar(p),
+            child: Text(guardar, textAlign: TextAlign.center),
+          ),
+          ..._guia(ficha.costo, ficha.referencias),
+          const Divider(height: 32, thickness: 2),
+          const Text(
+            'Cuántos hay',
+            style: TextStyle(fontSize: 18, color: Color(0xFF4A5068)),
+          ),
+          Text(
+            ficha.stock == null ? 'Sin contar' : '${ficha.stock}',
+            key: const Key('stock'),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  key: const Key('contar'),
+                  style: _relleno(Estilo.azul, Colors.white),
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            PantallaLlegada(productoId: p.id, soloConteo: true),
+                      ),
+                    );
+                    if (mounted) _releer();
+                  },
+                  child: const Text('Contar', textAlign: TextAlign.center),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  key: const Key('llegaron'),
+                  style: _relleno(Estilo.azul, Colors.white),
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => PantallaLlegada(productoId: p.id),
+                      ),
+                    );
+                    if (mounted) _releer();
+                  },
+                  child: const Text(
+                    'Llegaron más',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Estante',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          for (final nombre in Estilo.estantes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: FilledButton(
+                key: Key('estante_$nombre'),
+                style: _relleno(
+                  p.estante == nombre ? Estilo.azul : Colors.white,
+                  p.estante == nombre ? Colors.white : Estilo.azul,
+                ),
+                onPressed: () => _estante(nombre),
+                child: Text(
+                  p.estante == nombre ? '$nombre, elegido' : nombre,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: const TextStyle(fontSize: 18, color: Estilo.deuda),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -473,11 +494,7 @@ List<Widget> _guia(int? costo, List<ReferenciaVista> refs) {
   return [
     const Divider(height: 32, thickness: 2),
     if (costo != null)
-      _linea(
-        'Te costó',
-        textoDesdeCentavos(costo),
-        'guia_te_costo',
-      ),
+      _linea('Te costó', textoDesdeCentavos(costo), 'guia_te_costo'),
     for (final r in elegidas)
       _linea(_etiqueta(r.lugarTipo), _textoRef(r), 'guia_${r.lugarTipo}'),
   ];

@@ -79,10 +79,12 @@ class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
     super.dispose();
   }
 
-  Future<List<ProductoVista>> _leer() => ref.read(libroProvider).buscarProductos(
-    _buscar.text,
-    estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
-  );
+  Future<List<ProductoVista>> _leer() => ref
+      .read(libroProvider)
+      .buscarProductos(
+        _buscar.text,
+        estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +114,9 @@ class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
                         filled: true,
                         fillColor: Colors.white,
                       ),
-                      onChanged: (_) => setState(() => _lista = _leer()),
+                      onChanged: (_) => setState(() {
+                        _lista = _leer();
+                      }),
                     ),
                     const SizedBox(height: 12),
                     FilledButton(
@@ -563,7 +567,10 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
                         key: const Key('anotar_pago'),
                         style: _relleno(Estilo.cobrar, Colors.white),
                         onPressed: _ocupado ? null : _anotarPago,
-                        child: const Text('Anotar', textAlign: TextAlign.center),
+                        child: const Text(
+                          'Anotar',
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       FilledButton(
@@ -617,7 +624,10 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
                       const SizedBox(height: 8),
                       Text(
                         _error!,
-                        style: const TextStyle(fontSize: 18, color: Estilo.deuda),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          color: Estilo.deuda,
+                        ),
                       ),
                     ],
                   ],
@@ -691,7 +701,8 @@ class _TecladoMontoState extends State<TecladoMonto> {
         ),
       ),
     );
-    Widget fila(List<String> ts) => Row(children: [for (final t in ts) tecla(t)]);
+    Widget fila(List<String> ts) =>
+        Row(children: [for (final t in ts) tecla(t)]);
 
     return Column(
       children: [
@@ -766,7 +777,8 @@ class _TecladoCantidadState extends State<TecladoCantidad> {
         ),
       ),
     );
-    Widget fila(List<String> ts) => Row(children: [for (final t in ts) tecla(t)]);
+    Widget fila(List<String> ts) =>
+        Row(children: [for (final t in ts) tecla(t)]);
 
     return Column(
       children: [

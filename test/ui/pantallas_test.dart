@@ -14,10 +14,11 @@ void main() {
   late BaseDatos db;
   late Libro libro;
   // Mediodía de un día fijo, en hora local: todo cae "hoy".
-  final ahora = DateTime(2026, 12, 15, 12).millisecondsSinceEpoch;
+  var ahora = DateTime(2026, 12, 15, 12).millisecondsSinceEpoch;
 
   setUp(() {
     db = BaseDatos(NativeDatabase.memory());
+    ahora = DateTime(2026, 12, 15, 12).millisecondsSinceEpoch;
     libro = Libro(db, reloj: () => ahora);
   });
   tearDown(() => db.close());
@@ -41,9 +42,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<String> producto(String nombre, int precio) async {
+  // Favorito = aparece en «De siempre», que es donde abre Vender.
+  Future<String> producto(String nombre, int? precio, {bool favorito = true}) async {
     final p = await libro.crearProducto(nombre, estado: EstadoProducto.activo);
-    await libro.nuevoPrecio(p, esVenta: true, centavos: precio);
+    if (precio != null) await libro.nuevoPrecio(p, esVenta: true, centavos: precio);
+    if (favorito) await libro.marcarFavorito(p, true);
     return p;
   }
 
@@ -61,12 +64,14 @@ void main() {
       await tester.tap(find.text('Gaseosa 500 ml'));
       await tester.tap(find.text('Pan'));
       await tester.pump();
-      expect(find.text('Total: Bs 10,50'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('total'))).data, 'Bs 10,50');
 
       await tester.tap(find.byKey(const Key('cobrar')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('me_dio_justo')));
+      await tester.pumpAndSettle();
       expect(find.text('Venta anotada'), findsOneWidget);
-      expect(find.text('Total: Bs 0,00'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('total'))).data, 'Bs 0,00');
 
       final caja = await tester.runAsync(
         () => libro.cajaEntre(ahora - 1, ahora + 1),
@@ -85,15 +90,15 @@ void main() {
   );
 
   testWidgets(
-    'vender: «Para mí» anota consumo propio en la cuenta de la abuela',
+    'vender: «Para la casa» anota consumo propio en la cuenta de la abuela',
     (tester) async {
       await tester.runAsync(() => producto('Gaseosa 2 L', 1200));
       await abrir(tester, const PantallaVender());
       await tester.tap(find.text('Gaseosa 2 L'));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('para_mi')));
+      await tester.tap(find.byKey(const Key('para_la_casa')));
       await tester.pumpAndSettle();
-      expect(find.text('Anotado para vos'), findsOneWidget);
+      expect(find.text('Anotado para la casa'), findsOneWidget);
       final saldo = await tester.runAsync(
         () async => libro.saldoCuenta(await libro.cuentaPropia()),
       );
@@ -104,17 +109,18 @@ void main() {
   testWidgets(
     'vender: producto sin precio pide el precio (lo pone la abuela)',
     (tester) async {
-      await tester.runAsync(
-        () => libro.crearProducto('Fideo', estado: EstadoProducto.activo),
-      );
+      await tester.runAsync(() => producto('Fideo', null));
       await abrir(tester, const PantallaVender());
       expect(find.text('Poner precio'), findsOneWidget);
       await tester.tap(find.text('Fideo'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '6,50');
-      await tester.tap(find.text('Listo'));
+      for (final t in ['6', ',', '5', '0']) {
+        await tester.tap(find.byKey(Key('tecla_$t')));
+      }
+      await tester.tap(find.byKey(const Key('guardar_precio')));
       await tester.pumpAndSettle();
-      expect(find.text('Bs 6,50'), findsOneWidget);
+      expect(find.text('Bs 6,50'), findsWidgets);
+      expect(find.text('Poner precio'), findsNothing);
     },
   );
 
@@ -122,29 +128,28 @@ void main() {
     late String gasto;
     await tester.runAsync(() async {
       final p = await producto('Pan', 50);
+      await libro.registrarConteoCaja(0);
+      ahora += 1000;
       await libro.registrarSalida(p, 10); // +500
       gasto = await libro.registrarGasto(200, nota: 'bolsas'); // −200
     });
     await abrir(tester, const PantallaCajaHoy());
-    expect(find.text('Bs 300,00'), findsNothing);
-    final caja = tester.widget<Text>(find.byKey(const Key('caja')));
-    expect(caja.data, 'Bs 3,00');
+    String caja() => tester.widget<Text>(find.byKey(const Key('caja_esperada'))).data!;
+    expect(caja(), 'Bs 3,00');
 
     // Anular el gasto: queda tachado y la caja vuelve a 5,00.
+    await tester.ensureVisible(find.text('Gasto · bolsas'));
     await tester.tap(
       find.descendant(
-        of: find.ancestor(
-          of: find.text('Gasto'),
-          matching: find.byType(ListTile),
-        ),
-        matching: find.byTooltip('Anular'),
+        of: find.ancestor(of: find.text('Gasto · bolsas'), matching: find.byType(ListTile)),
+        matching: find.text('Anular'),
       ),
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'era de la casa');
     await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(find.byKey(const Key('caja'))).data, 'Bs 5,00');
+    expect(caja(), 'Bs 5,00');
     expect(find.text('anulado'), findsOneWidget);
     final motivo = await tester.runAsync(
       () => db

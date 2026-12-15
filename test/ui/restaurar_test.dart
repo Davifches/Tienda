@@ -119,6 +119,8 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('confirmar_restaurar')));
     await esperar(tester);
+    await esperar(tester);
+    expect(find.text('Listo: respaldo restaurado'), findsOneWidget);
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(MaterialApp)),

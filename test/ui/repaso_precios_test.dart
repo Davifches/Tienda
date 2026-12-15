@@ -191,7 +191,7 @@ void main() {
     await tester.pump();
     expect(find.text('Arroz'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abrir'));
     await esperar(tester);
@@ -216,12 +216,13 @@ void main() {
       id = await libro.crearProducto('Sal', estado: EstadoProducto.activo);
     });
     await abrir(tester, const PantallaRepaso());
-    expect(find.text('Poner precio'), findsOneWidget);
+    // El cartelito y el botón dicen «Poner precio»; lo que no puede haber es «Sí, está bien».
+    expect(find.byKey(const Key('poner_precio')), findsOneWidget);
     expect(find.text('Sí, está bien'), findsNothing);
     await tester.tap(find.byKey(const Key('poner_precio')));
     await esperar(tester);
     expect(find.text('− 0,50'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Volver'));
     await esperar(tester);
     expect(await tester.runAsync(() => libro.precioActual(id, esVenta: true)), isNull);
   });

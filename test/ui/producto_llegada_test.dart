@@ -39,6 +39,8 @@ void main() {
         : const Size(1080, 2340);
     tester.view.devicePixelRatio = chico ? 1 : 2.75;
     addTearDown(tester.view.reset);
+    // Árbol limpio: si no, el Navigator conserva las rutas de la apertura anterior.
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -252,18 +254,34 @@ void main() {
   testWidgets('letra al 130 % en 360×800, sin cortes', (tester) async {
     final id = await tester.runAsync(() => producto('Arroz'));
     await abrir(tester, const PantallaMercaderia(), chico: true);
-    await tester.scrollUntilVisible(find.byKey(const Key('solo_total')), 300);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('solo_total')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(tester.takeException(), isNull);
 
     await abrir(tester, const PantallaPagoSuelto(), chico: true);
-    await tester.scrollUntilVisible(find.byKey(const Key('anotar_pago')), 300);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('anotar_pago')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const Key('tecla_1')), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await abrir(tester, PantallaLlegada(productoId: id!), chico: true);
-    await tester.scrollUntilVisible(find.byKey(const Key('cant_listo')), 300);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('cant_listo')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await digitos(tester, '1');
-    await tester.scrollUntilVisible(find.byKey(const Key('no_se')), 300);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('no_se')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const Key('tecla_borrar')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
