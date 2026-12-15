@@ -15,7 +15,7 @@ class BaseDatos extends _$BaseDatos {
     : super(executor ?? driftDatabase(name: 'tienda'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -47,6 +47,15 @@ class BaseDatos extends _$BaseDatos {
         await m.create(schema.conteosCajaSinUpdate);
         await m.create(schema.conteosCajaSinDelete);
         await m.create(schema.conteosCajaSinReemplazo);
+      },
+      // v5: medios de pago (QR) y ajustes. cajaEntre ya no cuenta lo cobrado por QR.
+      from4To5: (m, schema) async {
+        await m.create(schema.mediosPago);
+        await m.create(schema.unMedioPorMovimiento);
+        await m.create(schema.mediosPagoSinUpdate);
+        await m.create(schema.mediosPagoSinDelete);
+        await m.create(schema.mediosPagoSinReemplazo);
+        await m.create(schema.ajustes);
       },
     ),
     beforeOpen: (details) async {
