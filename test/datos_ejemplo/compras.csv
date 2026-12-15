@@ -1,0 +1,8 @@
+fecha,revisar_fecha,codigo_origen,cantidad,monto_centavos,fuente
+2026-11-03,0,P-0001,24,8400,ejemplo
+,1,P-0002,,5000,ejemplo fecha dudosa
+2026-11-04,1,,,2000,ejemplo marcada dudosa
+2026-02-30,0,P-0001,1,100,prueba fecha imposible
+2026-11-05,0,P-0001,2,0,prueba monto cero
+2026-11-05,0,P-0001,2,12.5,prueba monto decimal
+2026-11-05,0,P-8888,2,100,prueba producto inexistente

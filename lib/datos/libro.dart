@@ -10,13 +10,41 @@ enum Usuario { abuela, importacion }
 /// Estados de producto (regla 7).
 enum EstadoProducto { activo, inactivo, pendienteVerificar, descontinuado }
 
-extension on EstadoProducto {
+extension EstadoSql on EstadoProducto {
   String get sql => switch (this) {
     EstadoProducto.activo => 'activo',
     EstadoProducto.inactivo => 'inactivo',
     EstadoProducto.pendienteVerificar => 'pendiente_verificar',
     EstadoProducto.descontinuado => 'descontinuado',
   };
+
+  static EstadoProducto desdeSql(String s) => EstadoProducto.values.firstWhere(
+    (e) => e.sql == s,
+    orElse: () =>
+        throw ArgumentError.value(s, 'estado', 'no es un estado válido'),
+  );
+}
+
+/// Un producto tal como lo ve la pantalla. [stock] NULL = desconocido (regla 4).
+class Producto {
+  Producto({
+    required this.id,
+    required this.nombre,
+    required this.unidad,
+    required this.estado,
+    required this.favorito,
+    this.codigoOrigen,
+    this.fotoRuta,
+    this.precioVenta,
+  });
+  final String id;
+  final String nombre;
+  final String unidad;
+  final EstadoProducto estado;
+  final bool favorito;
+  final String? codigoOrigen;
+  final String? fotoRuta;
+  final int? precioVenta; // NULL = sin precio todavía
 }
 
 /// Tipos de venta de un producto: contado, fiado a un cliente o consumo de la abuela.
@@ -204,6 +232,142 @@ class Libro {
 
   /// Cuántos movimientos tienen fecha dudosa y no entran en la caja hasta revisarlos.
   Future<int> porRevisarFecha() => db.porRevisarFecha().getSingle();
+
+  // ===== Catálogo (etapa 2: F02, F04, F05, F06) =====
+
+  /// Busca productos por nombre (sin importar mayúsculas). Favoritos primero, después por nombre.
+  /// Por defecto no muestra los descontinuados.
+  Future<List<Producto>> buscarProductos(
+    String texto, {
+    Set<EstadoProducto>? estados,
+  }) async {
+    final permitidos =
+        (estados ??
+                {
+                  EstadoProducto.activo,
+                  EstadoProducto.pendienteVerificar,
+                  EstadoProducto.inactivo,
+                })
+            .map((e) => e.sql)
+            .toList();
+    final marcas = List.filled(permitidos.length, '?').join(', ');
+    final patron =
+        '%${texto.trim().toLowerCase().replaceAll('%', '').replaceAll('_', '')}%';
+    final filas = await db
+        .customSelect(
+          'SELECT p.id, p.nombre, p.unidad, p.estado, p.favorito, p.codigo_origen, p.foto_ruta, '
+          '(SELECT pr.centavos FROM precios pr WHERE pr.producto_id = p.id AND pr.tipo = \'venta\' '
+          ' AND pr.vigente_desde <= ? ORDER BY pr.vigente_desde DESC, pr.creado_en DESC LIMIT 1) AS precio '
+          'FROM productos p WHERE lower(p.nombre) LIKE ? AND p.estado IN ($marcas) '
+          'ORDER BY p.favorito DESC, lower(p.nombre)',
+          variables: [
+            Variable.withInt(_reloj()),
+            Variable.withString(patron),
+            ...permitidos.map(Variable.withString),
+          ],
+          readsFrom: {db.productos, db.precios},
+        )
+        .get();
+    return filas
+        .map(
+          (r) => Producto(
+            id: r.read<String>('id'),
+            nombre: r.read<String>('nombre'),
+            unidad: r.read<String>('unidad'),
+            estado: EstadoSql.desdeSql(r.read<String>('estado')),
+            favorito: r.read<int>('favorito') == 1,
+            codigoOrigen: r.read<String?>('codigo_origen'),
+            fotoRuta: r.read<String?>('foto_ruta'),
+            precioVenta: r.read<int?>('precio'),
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> cambiarEstado(String productoId, EstadoProducto estado) =>
+      _actualizarProducto(
+        productoId,
+        'estado',
+        Variable.withString(estado.sql),
+      );
+
+  Future<void> renombrar(String productoId, String nombre) async {
+    if (nombre.trim().isEmpty) {
+      throw ReglaRota('El nombre no puede quedar vacío.');
+    }
+    await _actualizarProducto(
+      productoId,
+      'nombre',
+      Variable.withString(nombre.trim()),
+    );
+  }
+
+  Future<void> marcarFavorito(String productoId, bool favorito) =>
+      _actualizarProducto(
+        productoId,
+        'favorito',
+        Variable.withInt(favorito ? 1 : 0),
+      );
+
+  Future<void> ponerFoto(String productoId, String? rutaFoto) =>
+      _actualizarProducto(productoId, 'foto_ruta', Variable<String>(rutaFoto));
+
+  Future<void> _actualizarProducto(
+    String id,
+    String columna,
+    Variable valor,
+  ) async {
+    final n = await db.customUpdate(
+      'UPDATE productos SET $columna = ? WHERE id = ?',
+      variables: [valor, Variable.withString(id)],
+      updates: {db.productos},
+      updateKind: UpdateKind.update,
+    );
+    if (n == 0) throw ReglaRota('Ese producto no existe.');
+  }
+
+  /// Historial de precios, del más nuevo al más viejo (nunca se pisa: regla 2).
+  Future<List<int>> historialPrecios(
+    String productoId, {
+    required bool esVenta,
+  }) async {
+    final filas = await db
+        .historialPrecios(productoId, esVenta ? 'venta' : 'compra')
+        .get();
+    return filas.map((f) => f.centavos).toList();
+  }
+
+  /// La abuela contó cuántos hay. A partir de acá el stock se conoce.
+  Future<String> registrarConteo(
+    String productoId,
+    int cantidad, {
+    String? nota,
+  }) async {
+    if (cantidad < 0) {
+      throw ReglaRota('La cantidad contada no puede ser negativa.');
+    }
+    final id = _nuevoId();
+    final ahora = _reloj();
+    await db.customInsert(
+      'INSERT INTO conteos (id, producto_id, cantidad, fecha, usuario, nota, creado_en) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(productoId),
+        Variable.withInt(cantidad),
+        Variable.withInt(ahora),
+        Variable.withString(Usuario.abuela.name),
+        Variable<String>(nota),
+        Variable.withInt(ahora),
+      ],
+      updates: {db.conteos},
+    );
+    return id;
+  }
+
+  /// Stock calculado. NULL = desconocido / pendiente de conteo (regla 4). Nunca 0 inventado.
+  Future<int?> stock(String productoId) =>
+      db.stockProducto(productoId).getSingle();
 
   Future<String> _insertar({
     required String tipo,
