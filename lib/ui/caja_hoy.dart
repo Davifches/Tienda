@@ -3,168 +3,346 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'monto.dart';
+import 'piezas/estilo.dart';
 import 'proveedores.dart';
 import 'vender.dart' show pedirTexto;
 
-/// «Caja de hoy»: cuánto vendió, cobró y gastó, cuánto queda, y lo anotado hoy (con «Anular»).
-class PantallaCajaHoy extends ConsumerWidget {
+/// Caja de hoy: con cuánto empezó, lo que entró y salió, y lo que debería haber.
+/// Si nunca se contó, no se asume 0.
+class PantallaCajaHoy extends ConsumerStatefulWidget {
   const PantallaCajaHoy({super.key});
 
-  static String _titulo(MovimientoVista m) {
-    final que = switch (m.tipo) {
-      'venta' => 'Venta',
-      'fiado' => 'Fiado${m.cuenta != null ? ' a ${m.cuenta}' : ''}',
-      'consumo_propio' => 'Para mí',
-      'cobro' => 'Me pagó${m.cuenta != null ? ' ${m.cuenta}' : ''}',
-      'compra' => 'Compra',
-      'gasto' => 'Gasto',
-      _ => m.tipo,
-    };
-    final detalle = m.producto != null
-        ? ' · ${m.cantidad ?? ''} ${m.producto}'
-        : '';
-    return '$que$detalle';
+  @override
+  ConsumerState<PantallaCajaHoy> createState() => _PantallaCajaHoyState();
+}
+
+class _CajaVista {
+  const _CajaVista({
+    required this.conteo,
+    required this.mov,
+    required this.esperada,
+    required this.movimientos,
+  });
+
+  final ({int centavos, int fecha})? conteo;
+  final Resumen mov;
+  final int? esperada;
+  final List<MovimientoVista> movimientos;
+}
+
+class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
+  _CajaVista? _vista;
+  String? _error;
+  String? _resultado;
+  int _token = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _cargar());
   }
 
-  Future<void> _anular(
-    BuildContext context,
-    WidgetRef ref,
-    MovimientoVista m,
-  ) async {
-    final motivo = await pedirTexto(
-      context,
-      '¿Por qué se anula?',
-      'Anular: ${_titulo(m)}',
-    );
-    if (motivo == null) return;
+  Future<void> _cargar() async {
+    final token = ++_token;
+    final libro = ref.read(libroProvider);
+    final ahora = ref.read(relojProvider)();
     try {
-      await ref.read(libroProvider).anular(m.id, motivo);
-      refrescarTodo(ref);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Anulado (queda en el historial)',
-              style: TextStyle(fontSize: 20),
-            ),
-          ),
+      final conteo = await libro.ultimoConteoCaja();
+      final desde = conteo == null ? 0 : conteo.fecha + 1;
+      final mov = await libro.resumenEntre(desde, ahora + 1);
+      final esperada = await libro.cajaEsperada();
+      final movimientos = await libro.movimientosEntre(0, ahora + 1);
+      if (!mounted || token != _token) return;
+      setState(() {
+        _vista = _CajaVista(
+          conteo: conteo,
+          mov: mov,
+          esperada: esperada,
+          movimientos: movimientos,
         );
-      }
-    } on ReglaRota catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.mensaje, style: const TextStyle(fontSize: 20)),
-          ),
-        );
-      }
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted || token != _token) return;
+      setState(() => _error = '$e');
     }
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final resumen = ref.watch(resumenHoyProvider);
-    final movimientos = ref.watch(movimientosHoyProvider);
-    final estilo = Theme.of(context).textTheme;
-    Widget fila(String texto, int centavos, {bool fuerte = false, Key? key}) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  texto,
-                  style: fuerte ? estilo.titleLarge : estilo.bodyLarge,
-                ),
-              ),
-              Text(
-                textoDesdeCentavos(centavos),
-                key: key,
-                style: fuerte ? estilo.titleLarge : estilo.bodyLarge,
-              ),
-            ],
-          ),
-        );
-    return Scaffold(
-      appBar: AppBar(title: const Text('Caja de hoy')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          resumen.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Error: $e'),
-            data: (r) => Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    fila('Vendí hoy', r.ventas, key: const Key('ventas')),
-                    fila('Me pagaron (fiado)', r.cobros),
-                    fila('Gasté / compré', r.compras + r.gastos),
-                    const Divider(),
-                    fila(
-                      'Me queda en caja',
-                      r.caja,
-                      fuerte: true,
-                      key: const Key('caja'),
-                    ),
-                    if (r.fiado > 0) fila('Fiado hoy (no es caja)', r.fiado),
-                    if (r.consumoPropio > 0)
-                      fila('Para mí hoy', r.consumoPropio),
-                  ],
-                ),
-              ),
+  Future<void> _contar() async {
+    final escrito = await Navigator.push<int>(
+      context,
+      MaterialPageRoute<int>(
+        builder: (_) => const PantallaEscribirMonto(
+          titulo: 'Contar la plata',
+          ayuda: 'Escribí lo que hay. Si no hay nada, poné 0.',
+          boton: 'Anotar el conteo',
+          botonKey: Key('anotar_conteo'),
+        ),
+      ),
+    );
+    if (escrito == null || !mounted) return;
+    if (escrito < 0) return;
+    final libro = ref.read(libroProvider);
+    final antes = await libro.cajaEsperada();
+    try {
+      await libro.registrarConteoCaja(escrito);
+    } on ReglaRota catch (e) {
+      if (mounted) _aviso(e.mensaje);
+      return;
+    }
+    refrescarTodo(ref);
+    final mensaje = antes == null
+        ? 'Anotado. La caja empieza con ${textoDesdeCentavos(escrito)}.'
+        : _frase(diferenciaCaja(contado: escrito, esperado: antes));
+    if (!mounted) return;
+    setState(() => _resultado = mensaje);
+    await _cargar();
+  }
+
+  String _frase(int diferencia) {
+    if (diferencia == 0) return 'Está justo';
+    if (diferencia < 0) return 'Falta ${textoDesdeCentavos(-diferencia)}';
+    return 'Sobra ${textoDesdeCentavos(diferencia)}';
+  }
+
+  Future<void> _anular(MovimientoVista m) async {
+    final conteo = _vista?.conteo;
+    final anterior = conteo != null && m.fecha != null && m.fecha! <= conteo.fecha;
+    final motivo = await pedirTexto(context, '¿Por qué se anula?', 'Anular');
+    if (motivo == null || motivo.trim().isEmpty || !mounted) return;
+    try {
+      await ref.read(libroProvider).anular(m.id, motivo);
+      refrescarTodo(ref);
+      await _cargar();
+      if (!mounted) return;
+      if (!anterior) {
+        _aviso('Anulado. Queda en el historial.');
+        return;
+      }
+      final contar = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Contá la plata de nuevo', style: TextStyle(fontSize: 24)),
+          actions: [
+            TextButton(
+              key: const Key('ahora_no'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Ahora no', style: TextStyle(fontSize: 20)),
             ),
-          ),
-          const SizedBox(height: 16),
-          Text('Lo que anoté hoy', style: estilo.titleMedium),
-          movimientos.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Error: $e'),
-            data: (lista) => lista.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'Nada todavía.',
-                      style: TextStyle(fontSize: 20),
-                    ),
-                  )
-                : Column(
+            FilledButton(
+              key: const Key('contar_desde_aviso'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Contar la plata', style: TextStyle(fontSize: 20)),
+            ),
+          ],
+        ),
+      );
+      if (contar == true && mounted) await _contar();
+    } on ReglaRota catch (e) {
+      if (mounted) _aviso(e.mensaje);
+    }
+  }
+
+  void _aviso(String texto) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _vista;
+    return Scaffold(
+      backgroundColor: Estilo.fondo,
+      body: Column(
+        children: [
+          const EncabezadoPantalla(titulo: 'Caja de hoy'),
+          Expanded(
+            child: v == null
+                ? Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!))
+                : ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
                     children: [
-                      for (final m in lista)
-                        ListTile(
-                          title: Text(
-                            _titulo(m),
-                            style: TextStyle(
-                              fontSize: 20,
-                              decoration: m.anulado
-                                  ? TextDecoration.lineThrough
-                                  : null,
+                      _encabezado(v),
+                      if (v.conteo != null) _desglose(v),
+                      if (_resultado != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: Text(
+                            _resultado!,
+                            key: const Key('resultado_conteo'),
+                            style: const TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              color: Estilo.textoOscuro,
                             ),
                           ),
-                          subtitle: m.anulado ? const Text('anulado') : null,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                textoDesdeCentavos(m.montoCentavos),
-                                style: const TextStyle(fontSize: 20),
-                              ),
-                              if (!m.anulado)
-                                IconButton(
-                                  tooltip: 'Anular',
-                                  iconSize: 32,
-                                  icon: const Icon(Icons.undo),
-                                  onPressed: () => _anular(context, ref, m),
-                                ),
-                            ],
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: FilledButton(
+                          key: const Key('contar_la_plata'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Estilo.azul,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(80),
+                            textStyle: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          onPressed: _contar,
+                          child: const Text('Contar la plata'),
+                        ),
+                      ),
+                      if (v.mov.fiado > 0)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          child: Text(
+                            'Fiado: ${textoDesdeCentavos(v.mov.fiado)}. No está en la caja.',
+                            style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
                           ),
                         ),
+                      if (v.mov.consumoPropio > 0)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          child: Text(
+                            'Para la casa: ${textoDesdeCentavos(v.mov.consumoPropio)}. No está en la caja.',
+                            style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
+                          ),
+                        ),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Text(
+                          'Lo anotado',
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Estilo.azul),
+                        ),
+                      ),
+                      if (v.movimientos.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: Text('Nada todavía.', style: TextStyle(fontSize: 20)),
+                        ),
+                      for (final m in v.movimientos) _fila(m),
                     ],
                   ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _encabezado(_CajaVista v) {
+    final conocida = v.esperada != null;
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      child: conocida
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Debería haber', style: TextStyle(fontSize: 21, color: Estilo.textoOscuro)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    textoDesdeCentavos(v.esperada!),
+                    key: const Key('caja_esperada'),
+                    style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+                  ),
+                ),
+              ],
+            )
+          : const Text(
+              'Contá la plata para empezar',
+              key: Key('caja_esperada'),
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+            ),
+    );
+  }
+
+  Widget _desglose(_CajaVista v) {
+    final c = v.conteo!;
+    final m = v.mov;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        children: [
+          _linea('Empecé con', textoDesdeCentavos(c.centavos), key: const Key('empece')),
+          if (m.ventas > 0) _linea('Vendí', '+ ${textoDesdeCentavos(m.ventas)}', key: const Key('vendi'), color: Estilo.cobrar),
+          if (m.cobros > 0)
+            _linea('Me pagaron fiado', '+ ${textoDesdeCentavos(m.cobros)}', key: const Key('cobros'), color: Estilo.cobrar),
+          if (m.compras > 0)
+            _linea('Compré mercadería', '− ${textoDesdeCentavos(m.compras)}', key: const Key('compras'), color: Estilo.deuda),
+          if (m.gastos > 0)
+            _linea('Gasté', '− ${textoDesdeCentavos(m.gastos)}', key: const Key('gastos'), color: Estilo.deuda),
+          const Divider(color: Estilo.azul, thickness: 3),
+          _linea('Debería haber', textoDesdeCentavos(v.esperada ?? c.centavos), fuerte: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _linea(String nombre, String monto, {Key? key, Color? color, bool fuerte = false}) {
+    final estilo = TextStyle(
+      fontSize: fuerte ? 22 : 21,
+      fontWeight: FontWeight.w800,
+      color: color ?? Estilo.textoOscuro,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(child: Text(nombre, style: const TextStyle(fontSize: 21, color: Estilo.textoOscuro))),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(monto, key: key, textAlign: TextAlign.end, style: estilo),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fila(MovimientoVista m) {
+    return ListTile(
+      title: Text(
+        _titulo(m),
+        style: TextStyle(
+          fontSize: 20,
+          decoration: m.anulado ? TextDecoration.lineThrough : null,
+          color: Estilo.textoOscuro,
+        ),
+      ),
+      subtitle: Text(
+        m.anulado ? 'anulado' : textoDesdeCentavos(m.montoCentavos),
+        style: const TextStyle(fontSize: 18),
+      ),
+      trailing: m.anulado
+          ? null
+          : TextButton(
+              onPressed: () => _anular(m),
+              child: const Text('Anular', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+    );
+  }
+
+  String _titulo(MovimientoVista m) {
+    final base = switch (m.tipo) {
+      'venta' => 'Venta',
+      'fiado' => 'Fiado',
+      'consumo_propio' => 'Para la casa',
+      'cobro' => 'Me pagó',
+      'compra' => 'Compra',
+      'gasto' => 'Gasto',
+      _ => m.tipo,
+    };
+    final partes = [
+      if (m.cuenta != null) m.cuenta!,
+      if (m.cantidad != null && m.producto != null) '${m.cantidad} ${m.producto}',
+      if (m.producto != null && m.cantidad == null) m.producto!,
+      if (m.nota != null && m.nota!.trim().isNotEmpty) m.nota!.trim(),
+    ];
+    if (partes.isEmpty) return base;
+    return '$base · ${partes.join(' · ')}';
   }
 }
