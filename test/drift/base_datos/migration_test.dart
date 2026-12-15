@@ -148,4 +148,60 @@ void main() {
     );
     await db.close();
   });
+
+  test('v4 → v5: lo ya anotado cuenta como billetes, la caja no cambia y formas_pago queda protegida', () async {
+    final schema = await verifier.schemaAt(4);
+    const p = '11111111-1111-4111-8111-111111111111';
+    const c = '33333333-3333-4333-8333-333333333333';
+    String id(int n) => '44444444-4444-4444-8444-44444444444$n';
+    final raw = schema.rawDatabase;
+    raw.execute("INSERT INTO productos (id, nombre, creado_en) VALUES ('$p', 'Pan', 1)");
+    raw.execute("INSERT INTO cuentas (id, nombre, tipo, creado_en) VALUES ('$c', 'Cliente 1', 'cliente', 1)");
+    raw.execute(
+      "INSERT INTO conteos_caja (id, centavos, fecha, usuario, creado_en) "
+      "VALUES ('77777777-7777-4777-8777-777777777777', 1000, 1, 'abuela', 1)",
+    );
+    void mov(int n, String tipo, int monto, {String? grupo, String? cuenta, bool producto = false}) => raw.execute(
+      "INSERT INTO movimientos (id, tipo, fecha, usuario, grupo_id, producto_id, cuenta_id, cantidad, "
+      "precio_unitario_centavos, monto_centavos, creado_en) VALUES (?, ?, ?, 'abuela', ?, ?, ?, ?, ?, ?, ?)",
+      [id(n), tipo, n + 1, grupo, producto ? p : null, cuenta, producto ? 1 : null, producto ? monto : null, monto, n],
+    );
+    mov(1, 'venta', 50, grupo: 'g1', producto: true);
+    mov(2, 'venta', 70, grupo: 'g1', producto: true);
+    mov(3, 'venta', 30, producto: true); // vieja, sin grupo
+    mov(4, 'fiado', 500, grupo: 'g2', cuenta: c, producto: true);
+    mov(5, 'cobro', 200, cuenta: c);
+    mov(6, 'gasto', 20);
+    raw.execute(
+      "INSERT INTO movimientos (id, tipo, fecha, usuario, monto_centavos, anula_id, motivo, creado_en) "
+      "VALUES ('${id(7)}', 'anulacion', 8, 'abuela', 70, '${id(2)}', 'x', 8)",
+    );
+
+    final db = BaseDatos(schema.newConnection());
+    await verifier.migrateAndValidate(db, 5);
+
+    Future<int> n(String sql) async => (await db.customSelect('SELECT $sql AS n').getSingle()).read<int>('n');
+    expect(await n('(SELECT count(*) FROM movimientos)'), 7);
+    expect(await n('(SELECT count(*) FROM conteos_caja)'), 1);
+    expect(await n('(SELECT count(*) FROM formas_pago)'), 0); // no se inventa nada
+    expect(await n('(SELECT count(*) FROM movimientos_qr)'), 0);
+    expect(await db.cajaEntre(0, 100).getSingle(), 50 + 30 + 200 - 20);
+    expect(await db.saldoCuenta(c).getSingle(), 300);
+
+    const f = '99999999-9999-4999-8999-999999999999';
+    await db.customStatement(
+      "INSERT INTO formas_pago (id, grupo_id, medio, usuario, creado_en) VALUES ('$f', 'g1', 'qr', 'abuela', 9)",
+    );
+    expect(await db.cajaEntre(0, 100).getSingle(), 30 + 200 - 20);
+    await expectLater(db.customStatement("UPDATE formas_pago SET medio = 'billetes'"), throwsA(anything));
+    await expectLater(db.customStatement('DELETE FROM formas_pago'), throwsA(anything));
+    await expectLater(
+      db.customStatement(
+        "INSERT OR REPLACE INTO formas_pago (id, grupo_id, medio, usuario, creado_en) "
+        "VALUES ('88888888-8888-4888-8888-888888888888', 'g1', 'billetes', 'abuela', 9)",
+      ),
+      throwsA(anything),
+    );
+    await db.close();
+  });
 }
