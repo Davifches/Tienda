@@ -814,7 +814,7 @@
           10
         ],
         "name": "medios_pago_sin_reemplazo",
-        "sql": "CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago\r\nWHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'medios_pago es solo-agregar: ese id ya existe');\r\nEND;"
+        "sql": "CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago\r\nWHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id OR movimiento_id = NEW.movimiento_id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'medios_pago es solo-agregar: ese id o ese movimiento ya tiene medio de pago');\r\nEND;"
       }
     },
     {
@@ -1674,7 +1674,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago WHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'medios_pago es solo-agregar: ese id ya existe'); END"
+          "sql": "CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago WHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id OR movimiento_id = NEW.movimiento_id) BEGIN SELECT RAISE (ABORT, 'medios_pago es solo-agregar: ese id o ese movimiento ya tiene medio de pago'); END"
         }
       ]
     },

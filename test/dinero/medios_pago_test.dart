@@ -59,4 +59,20 @@ void main() {
     await l2.anularGrupo(g, 'Me equivoqué');
     expect((await l2.resumenEntre(0, 10000)).porQr, 0);
   });
+
+  test('con recursive_triggers APAGADO el REPLACE tampoco pisa el medio de pago', () async {
+    final db = BaseDatos(NativeDatabase.memory());
+    addTearDown(db.close);
+    final libro = Libro(db, reloj: () => 5000);
+    final id = await libro.registrarMontoSuelto(500, medio: MedioPago.qr);
+    await db.customStatement('PRAGMA recursive_triggers = OFF');
+    await expectLater(
+      db.customStatement(
+        "INSERT OR REPLACE INTO medios_pago (id, movimiento_id, medio, creado_en) "
+        "VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', '$id', 'billetes', 1)",
+      ),
+      throwsA(anything),
+    );
+    expect(await libro.medioDe(id), MedioPago.qr);
+  });
 }

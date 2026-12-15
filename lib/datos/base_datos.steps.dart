@@ -1670,7 +1670,7 @@ final class Schema5 extends i0.VersionedSchema {
     'medios_pago_sin_delete',
   );
   final i1.Trigger mediosPagoSinReemplazo = i1.Trigger(
-    'CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago WHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'medios_pago es solo-agregar: ese id ya existe\'); END',
+    'CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago WHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id OR movimiento_id = NEW.movimiento_id) BEGIN SELECT RAISE (ABORT, \'medios_pago es solo-agregar: ese id o ese movimiento ya tiene medio de pago\'); END',
     'medios_pago_sin_reemplazo',
   );
   late final Shape10 ajustes = Shape10(

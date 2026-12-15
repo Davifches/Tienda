@@ -86,10 +86,11 @@ BEGIN
   SELECT RAISE(ABORT, 'medios_pago es solo-agregar: no se borra historial');
 END;
 
+-- Rechaza el id repetido Y un segundo medio para el mismo movimiento, sin depender de recursive_triggers.
 CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago
-WHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id)
+WHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id OR movimiento_id = NEW.movimiento_id)
 BEGIN
-  SELECT RAISE(ABORT, 'medios_pago es solo-agregar: ese id ya existe');
+  SELECT RAISE(ABORT, 'medios_pago es solo-agregar: ese id o ese movimiento ya tiene medio de pago');
 END;
 
 -- v5: ajustes chicos de la app (ej. «Ahora no» de contar 5). NO es historial de dinero: se puede cambiar.
