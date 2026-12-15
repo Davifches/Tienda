@@ -54,6 +54,11 @@ Detalle y nivel de evidencia en `PLAN_DIRECTOR.md`.
 - **D-24** Usuarios en la base: `abuela` e `importacion`. Solo ellos ponen precios (regla 3 impuesta en la base). El familiar no escribe.
 - **D-25** `INSERT OR REPLACE` bloqueado (trigger por id repetido + `PRAGMA recursive_triggers = ON`): era un hueco real del append-only, encontrado por el revisor y probado.
 
+## D-26 a D-28 — Etapa 2, catálogo y stock (2026-12-15)
+- **D-26** Stock: tabla `conteos` solo-agregar (UUID, producto, cantidad ≥ 0, fecha, usuario). Stock estimado = último conteo − salidas (venta, fiado, consumo propio vigentes) + compras con cantidad, **después** de ese conteo. Sin conteo → `NULL` (desconocido, regla 4). Nivel D (criterio propio), probado con tests.
+- **D-27** Importación: el importador escribe con usuario `importacion`; no repite productos ya importados (mismo `codigo_origen`); compras con fecha dudosa entran con `fecha NULL` y `revisar_fecha = 1` (regla 8) y no cuentan en la caja.
+- **D-28** El hook de `test/dinero/` deja **crear** archivos nuevos pero no editar ni pisar los existentes; funciona con rutas de Windows. Aprobado por el dueño el 14-dic noche.
+
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
 - La sesión de Grok corrió con un modelo de terceros dentro de Grok Build (no con un modelo Grok). Revisar `/usage` por posible gasto de crédito prepago.
