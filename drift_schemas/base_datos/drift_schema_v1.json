@@ -20,7 +20,7 @@
             "getter_name": "id",
             "moor_type": "string",
             "nullable": false,
-            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36)",
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": [
@@ -117,7 +117,7 @@
             "getter_name": "id",
             "moor_type": "string",
             "nullable": false,
-            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36)",
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": [
@@ -190,7 +190,7 @@
             "getter_name": "id",
             "moor_type": "string",
             "nullable": false,
-            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36)",
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": [
@@ -326,7 +326,7 @@
             "getter_name": "id",
             "moor_type": "string",
             "nullable": false,
-            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36)",
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": [
@@ -524,6 +524,7 @@
         "without_rowid": false,
         "constraints": [
           "CHECK (fecha IS NOT NULL OR (usuario = 'importacion' AND revisar_fecha = 1))",
+          "CHECK (tipo NOT IN ('cobro', 'compra', 'gasto') OR monto_centavos > 0)",
           "CHECK ((tipo = 'anulacion') = (anula_id IS NOT NULL))",
           "CHECK (tipo <> 'anulacion' OR length(trim(coalesce(motivo, ''))) > 0)",
           "CHECK (tipo NOT IN ('fiado', 'consumo_propio', 'cobro') OR cuenta_id IS NOT NULL)",
@@ -638,6 +639,36 @@
     {
       "id": 13,
       "references": [
+        5
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 5,
+        "references_in_body": [
+          5
+        ],
+        "name": "movimientos_sin_reemplazo",
+        "sql": "CREATE TRIGGER movimientos_sin_reemplazo BEFORE INSERT ON movimientos\nWHEN EXISTS (SELECT 1 FROM movimientos WHERE id = NEW.id)\nBEGIN\n  SELECT RAISE(ABORT, 'movimientos es solo-agregar: ese id ya existe');\nEND;"
+      }
+    },
+    {
+      "id": 14,
+      "references": [
+        3
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 3,
+        "references_in_body": [
+          3
+        ],
+        "name": "precios_sin_reemplazo",
+        "sql": "CREATE TRIGGER precios_sin_reemplazo BEFORE INSERT ON precios\nWHEN EXISTS (SELECT 1 FROM precios WHERE id = NEW.id)\nBEGIN\n  SELECT RAISE(ABORT, 'precios es solo-agregar: ese id ya existe');\nEND;"
+      }
+    },
+    {
+      "id": 15,
+      "references": [
         0
       ],
       "type": "trigger",
@@ -651,7 +682,22 @@
       }
     },
     {
-      "id": 14,
+      "id": 16,
+      "references": [
+        1
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 1,
+        "references_in_body": [
+          1
+        ],
+        "name": "cuentas_sin_cambiar_tipo",
+        "sql": "CREATE TRIGGER cuentas_sin_cambiar_tipo BEFORE UPDATE OF tipo ON cuentas\nWHEN NEW.tipo <> OLD.tipo\nBEGIN\n  SELECT RAISE(ABORT, 'cuentas: el tipo no se cambia (cambiaría el sentido del historial)');\nEND;"
+      }
+    },
+    {
+      "id": 17,
       "references": [
         1
       ],
@@ -666,7 +712,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 18,
       "references": [
         5
       ],
@@ -681,14 +727,14 @@
       }
     },
     {
-      "id": 16,
+      "id": 19,
       "references": [
         5
       ],
       "type": "view",
       "data": {
         "name": "movimientos_vigentes",
-        "sql": "CREATE VIEW movimientos_vigentes AS SELECT m.* FROM movimientos AS m WHERE m.tipo <> 'anulacion' AND NOT EXISTS (SELECT 1 FROM movimientos AS a WHERE a.anula_id = m.id)",
+        "sql": "CREATE VIEW movimientos_vigentes AS SELECT m.id, m.tipo, m.fecha, m.usuario, m.grupo_id, m.producto_id, m.cuenta_id, m.cantidad, m.precio_unitario_centavos, m.costo_unitario_centavos, m.monto_centavos, m.creado_en FROM movimientos AS m WHERE m.tipo <> 'anulacion' AND NOT EXISTS (SELECT 1 FROM movimientos AS a WHERE a.anula_id = m.id)",
         "dart_info_name": "MovimientosVigentes",
         "columns": [
           {
@@ -716,16 +762,6 @@
             "getter_name": "fecha",
             "moor_type": "int",
             "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "revisar_fecha",
-            "getter_name": "revisarFecha",
-            "moor_type": "int",
-            "nullable": false,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
@@ -812,36 +848,6 @@
             "dsl_features": []
           },
           {
-            "name": "anula_id",
-            "getter_name": "anulaId",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "motivo",
-            "getter_name": "motivo",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "nota",
-            "getter_name": "nota",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
             "name": "creado_en",
             "getter_name": "creadoEn",
             "moor_type": "int",
@@ -861,7 +867,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"productos\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36), \"codigo_origen\" TEXT, \"nombre\" TEXT NOT NULL CHECK (length(trim(nombre)) > 0), \"unidad\" TEXT NOT NULL DEFAULT 'unidad', \"estado\" TEXT NOT NULL DEFAULT 'pendiente_verificar' CHECK (estado IN ('activo', 'inactivo', 'pendiente_verificar', 'descontinuado')), \"foto_ruta\" TEXT, \"favorito\" INTEGER NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1)), \"creado_en\" INTEGER NOT NULL) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"productos\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"codigo_origen\" TEXT, \"nombre\" TEXT NOT NULL CHECK (length(trim(nombre)) > 0), \"unidad\" TEXT NOT NULL DEFAULT 'unidad', \"estado\" TEXT NOT NULL DEFAULT 'pendiente_verificar' CHECK (estado IN ('activo', 'inactivo', 'pendiente_verificar', 'descontinuado')), \"foto_ruta\" TEXT, \"favorito\" INTEGER NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1)), \"creado_en\" INTEGER NOT NULL) STRICT;"
         }
       ]
     },
@@ -870,7 +876,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"cuentas\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36), \"nombre\" TEXT NOT NULL CHECK (length(trim(nombre)) > 0), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('cliente', 'propia')), \"creado_en\" INTEGER NOT NULL) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"cuentas\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"nombre\" TEXT NOT NULL CHECK (length(trim(nombre)) > 0), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('cliente', 'propia')), \"creado_en\" INTEGER NOT NULL) STRICT;"
         }
       ]
     },
@@ -888,7 +894,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"precios\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36), \"producto_id\" TEXT NOT NULL REFERENCES productos(id), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('venta', 'compra')), \"centavos\" INTEGER NOT NULL CHECK (centavos >= 0), \"vigente_desde\" INTEGER NOT NULL, \"usuario\" TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')), \"fuente\" TEXT, \"confianza\" TEXT CHECK (confianza IN ('alta', 'media', 'baja')), \"creado_en\" INTEGER NOT NULL) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"precios\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"producto_id\" TEXT NOT NULL REFERENCES productos(id), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('venta', 'compra')), \"centavos\" INTEGER NOT NULL CHECK (centavos >= 0), \"vigente_desde\" INTEGER NOT NULL, \"usuario\" TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')), \"fuente\" TEXT, \"confianza\" TEXT CHECK (confianza IN ('alta', 'media', 'baja')), \"creado_en\" INTEGER NOT NULL) STRICT;"
         }
       ]
     },
@@ -906,7 +912,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"movimientos\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('venta', 'fiado', 'consumo_propio', 'cobro', 'compra', 'gasto', 'anulacion')), \"fecha\" INTEGER, \"revisar_fecha\" INTEGER NOT NULL DEFAULT 0 CHECK (revisar_fecha IN (0, 1)), \"usuario\" TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')), \"grupo_id\" TEXT, \"producto_id\" TEXT REFERENCES productos(id), \"cuenta_id\" TEXT REFERENCES cuentas(id), \"cantidad\" INTEGER CHECK (cantidad > 0), \"precio_unitario_centavos\" INTEGER CHECK (precio_unitario_centavos >= 0), \"costo_unitario_centavos\" INTEGER CHECK (costo_unitario_centavos >= 0), \"monto_centavos\" INTEGER NOT NULL CHECK (monto_centavos >= 0), \"anula_id\" TEXT REFERENCES movimientos(id), \"motivo\" TEXT, \"nota\" TEXT, \"creado_en\" INTEGER NOT NULL, CHECK (fecha IS NOT NULL OR (usuario = 'importacion' AND revisar_fecha = 1)), CHECK ((tipo = 'anulacion') = (anula_id IS NOT NULL)), CHECK (tipo <> 'anulacion' OR length(trim(coalesce(motivo, ''))) > 0), CHECK (tipo NOT IN ('fiado', 'consumo_propio', 'cobro') OR cuenta_id IS NOT NULL), CHECK (tipo NOT IN ('venta', 'fiado', 'consumo_propio') OR (producto_id IS NOT NULL AND cantidad IS NOT NULL AND precio_unitario_centavos IS NOT NULL)), CHECK (cantidad IS NULL OR precio_unitario_centavos IS NULL OR monto_centavos = cantidad * precio_unitario_centavos)) STRICT;"
+          "sql": "CREATE TABLE IF NOT EXISTS \"movimientos\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('venta', 'fiado', 'consumo_propio', 'cobro', 'compra', 'gasto', 'anulacion')), \"fecha\" INTEGER, \"revisar_fecha\" INTEGER NOT NULL DEFAULT 0 CHECK (revisar_fecha IN (0, 1)), \"usuario\" TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')), \"grupo_id\" TEXT, \"producto_id\" TEXT REFERENCES productos(id), \"cuenta_id\" TEXT REFERENCES cuentas(id), \"cantidad\" INTEGER CHECK (cantidad > 0), \"precio_unitario_centavos\" INTEGER CHECK (precio_unitario_centavos >= 0), \"costo_unitario_centavos\" INTEGER CHECK (costo_unitario_centavos >= 0), \"monto_centavos\" INTEGER NOT NULL CHECK (monto_centavos >= 0), \"anula_id\" TEXT REFERENCES movimientos(id), \"motivo\" TEXT, \"nota\" TEXT, \"creado_en\" INTEGER NOT NULL, CHECK (fecha IS NOT NULL OR (usuario = 'importacion' AND revisar_fecha = 1)), CHECK (tipo NOT IN ('cobro', 'compra', 'gasto') OR monto_centavos > 0), CHECK ((tipo = 'anulacion') = (anula_id IS NOT NULL)), CHECK (tipo <> 'anulacion' OR length(trim(coalesce(motivo, ''))) > 0), CHECK (tipo NOT IN ('fiado', 'consumo_propio', 'cobro') OR cuenta_id IS NOT NULL), CHECK (tipo NOT IN ('venta', 'fiado', 'consumo_propio') OR (producto_id IS NOT NULL AND cantidad IS NOT NULL AND precio_unitario_centavos IS NOT NULL)), CHECK (cantidad IS NULL OR precio_unitario_centavos IS NULL OR monto_centavos = cantidad * precio_unitario_centavos)) STRICT;"
         }
       ]
     },
@@ -974,11 +980,38 @@
       ]
     },
     {
+      "name": "movimientos_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER movimientos_sin_reemplazo BEFORE INSERT ON movimientos WHEN EXISTS (SELECT 1 FROM movimientos WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'movimientos es solo-agregar: ese id ya existe'); END"
+        }
+      ]
+    },
+    {
+      "name": "precios_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER precios_sin_reemplazo BEFORE INSERT ON precios WHEN EXISTS (SELECT 1 FROM precios WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'precios es solo-agregar: ese id ya existe'); END"
+        }
+      ]
+    },
+    {
       "name": "productos_sin_delete",
       "sql": [
         {
           "dialect": "sqlite",
           "sql": "CREATE TRIGGER productos_sin_delete BEFORE DELETE ON productos BEGIN SELECT RAISE (ABORT, 'productos no se borran: se marcan inactivo o descontinuado'); END"
+        }
+      ]
+    },
+    {
+      "name": "cuentas_sin_cambiar_tipo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER cuentas_sin_cambiar_tipo BEFORE UPDATE OF tipo ON cuentas WHEN NEW.tipo <> OLD.tipo BEGIN SELECT RAISE (ABORT, 'cuentas: el tipo no se cambia (cambiaría el sentido del historial)'); END"
         }
       ]
     },
@@ -1005,7 +1038,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE VIEW movimientos_vigentes AS SELECT m.* FROM movimientos AS m WHERE m.tipo <> 'anulacion' AND NOT EXISTS (SELECT 1 FROM movimientos AS a WHERE a.anula_id = m.id)"
+          "sql": "CREATE VIEW movimientos_vigentes AS SELECT m.id, m.tipo, m.fecha, m.usuario, m.grupo_id, m.producto_id, m.cuenta_id, m.cantidad, m.precio_unitario_centavos, m.costo_unitario_centavos, m.monto_centavos, m.creado_en FROM movimientos AS m WHERE m.tipo <> 'anulacion' AND NOT EXISTS (SELECT 1 FROM movimientos AS a WHERE a.anula_id = m.id)"
         }
       ]
     }

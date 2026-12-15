@@ -6,8 +6,14 @@ path="$(printf '%s' "$in" | python3 -c 'import sys,json
 try:
   d=json.load(sys.stdin); t=d.get("tool_input",{}); print(t.get("file_path") or t.get("path") or "")
 except Exception: print("")')"
+tool="$(printf '%s' "$in" | python3 -c 'import sys,json
+try: print(json.load(sys.stdin).get("tool_name",""))
+except Exception: print("")')"
 case "$path" in
   *test/dinero/*|*drift_schemas/*)
+    # Crear un archivo NUEVO está permitido (Write a una ruta que no existe). Editar uno existente, no.
+    # Aprobado por el dueño en PLAN_NOCHE.md (15-dic).
+    if [ "$tool" = "Write" ] && [ -n "$path" ] && [ ! -e "$path" ]; then exit 0; fi
     if [ "${TIENDA_PERMITIR:-0}" != "1" ]; then
       echo "Bloqueado: $path está protegido (tests de dinero / esquemas). Los tests no se editan para que pasen: arreglá la implementación, o pedí aprobación al dueño." >&2
       exit 2

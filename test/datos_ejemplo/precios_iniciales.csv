@@ -1,0 +1,9 @@
+codigo_origen,tipo,centavos,confianza,fuente
+P-0001,venta,500,alta,ejemplo
+P-0001,compra,350,media,ejemplo
+P-0002,venta,1200,baja,ejemplo
+P-0003|T-002,venta,1850,alta,ejemplo
+T-001,venta,4.35,alta,prueba decimal (se rechaza)
+P-9999,venta,100,alta,prueba producto inexistente
+P-0001,regalo,100,alta,prueba tipo malo
+P-0002,venta,300,segura,prueba confianza mala

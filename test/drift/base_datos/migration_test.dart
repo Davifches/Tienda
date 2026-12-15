@@ -1,0 +1,83 @@
+// Tests de migración (D-10). Generados por `make-migrations` y completados a mano.
+// ignore_for_file: unused_local_variable, unused_import
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift_dev/api/migrations_native.dart';
+import 'package:tienda/datos/base_datos.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'generated/schema.dart';
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  late SchemaVerifier verifier;
+
+  setUpAll(() {
+    verifier = SchemaVerifier(GeneratedHelper());
+  });
+
+  group('migraciones sin datos: el esquema final es el esperado', () {
+    const versions = GeneratedHelper.versions;
+    for (final (i, fromVersion) in versions.indexed) {
+      group('desde v$fromVersion', () {
+        for (final toVersion in versions.skip(i + 1)) {
+          test('a v$toVersion', () async {
+            final schema = await verifier.schemaAt(fromVersion);
+            final db = BaseDatos(schema.newConnection());
+            await verifier.migrateAndValidate(db, toVersion);
+            await db.close();
+          });
+        }
+      });
+    }
+  });
+
+  test('el JSON de la última versión coincide con el código (si falla: volver a generar el dump)', () async {
+    final ultima = GeneratedHelper.versions.last;
+    final schema = await verifier.schemaAt(ultima);
+    final db = BaseDatos(schema.newConnection());
+    await verifier.migrateAndValidate(db, ultima);
+    await db.close();
+  });
+
+  test('v1 → v2 conserva productos, precios, cuentas y movimientos, y siguen protegidos', () async {
+    final schema = await verifier.schemaAt(1);
+    const p = '11111111-1111-4111-8111-111111111111';
+    const pr = '22222222-2222-4222-8222-222222222222';
+    const c = '33333333-3333-4333-8333-333333333333';
+    const m = '44444444-4444-4444-8444-444444444444';
+    final raw = schema.rawDatabase;
+    raw.execute(
+      "INSERT INTO productos (id, codigo_origen, nombre, creado_en) VALUES ('$p', 'P-0001', 'Pan', 1)",
+    );
+    raw.execute(
+      "INSERT INTO precios (id, producto_id, tipo, centavos, vigente_desde, usuario, creado_en) "
+      "VALUES ('$pr', '$p', 'venta', 50, 1, 'abuela', 1)",
+    );
+    raw.execute(
+      "INSERT INTO cuentas (id, nombre, tipo, creado_en) VALUES ('$c', 'Cliente 1', 'cliente', 1)",
+    );
+    raw.execute(
+      "INSERT INTO movimientos (id, tipo, fecha, usuario, producto_id, cuenta_id, cantidad, "
+      "precio_unitario_centavos, monto_centavos, creado_en) "
+      "VALUES ('$m', 'fiado', 2, 'abuela', '$p', '$c', 3, 50, 150, 2)",
+    );
+
+    final db = BaseDatos(schema.newConnection());
+    await verifier.migrateAndValidate(db, 2);
+
+    expect(await db.saldoCuenta(c).getSingle(), 150);
+    expect(await db.precioActual(p, 'venta', 10).getSingle(), 50);
+    // Sin conteo, el stock es desconocido (regla 4).
+    expect(await db.stockProducto(p).getSingle(), isNull);
+    // Los triggers siguen activos después de migrar.
+    await expectLater(
+      db.customStatement('DELETE FROM movimientos'),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.customStatement('UPDATE precios SET centavos = 1'),
+      throwsA(anything),
+    );
+    await db.close();
+  });
+}
