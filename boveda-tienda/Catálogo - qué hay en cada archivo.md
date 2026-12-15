@@ -1,5 +1,7 @@
 # Catálogo: qué hay en cada archivo
 
+> **Operaciones, 15-dic:** los originales ya están en la laptop (ver [[Datos y catálogo]]). Se contaron las filas y coinciden con esta tabla.
+
 Descripción de los 5 archivos que el dueño adjuntó en el chat origen. **Solo estructura y conteos: ningún dato real.** Los originales no están en el repo (es público).
 
 | Archivo | Qué es | Tamaño |
@@ -9,6 +11,15 @@ Descripción de los 5 archivos que el dueño adjuntó en el chat origen. **Solo 
 | `historial_compras.csv` | Las 536 líneas de compra: documento, página, fecha, proveedor, nro, texto OCR, producto, presentación, cantidad, unidad, precio, subtotal, confianza, observaciones | 536 filas |
 | `indice_paginas.csv` | Las 244 páginas del OCR: tipo, proveedor detectado, fechas detectadas (muchas fechas dudosas) | 244 filas |
 | `Auditoria_Precios_Tienda.xlsx` | Cruce de facturas + audio 1 + audio 2 sobre el inventario hablado. Hojas: Auditoria_Precios (340 filas `T-001`…, 25 columnas), Audio2_vs_Audio1, Contradicciones, Alertas_Margen, Pendientes_Confirmar (53), Estados_Propuestos (10) | 6 hojas |
+
+## Los otros 3 documentos (planes anteriores)
+| Archivo | Para qué sirve hoy |
+|---|---|
+| `Resumen_Ejecutivo_Final_ChatGPT.md` (8-dic) | El mejor para empezar: objetivo, condiciones, dudas de precios y qué falta |
+| `Plan_Cuentas_Beta_y_Arquitectura.md` (8-dic) | Rutina diaria de cuentas, fórmulas de caja y deudas, y cómo probar la beta |
+| `Investigacion_y_Plan_App_Tienda.md` (6-dic) | **Superado en parte:** recomendaba una app web (PWA); después se eligió Flutter |
+
+Si algo se contradice, manda `DECISIONES.md`.
 
 ## Resumen de calidad (según el archivo y el resumen ejecutivo)
 - Facturas: 279 productos, 536 líneas, 142 documentos, 30 proveedores. Confirmado 113 / Probable 351 / Pendiente 72 líneas. 39 documentos sin fecha.

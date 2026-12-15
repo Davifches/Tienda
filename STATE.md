@@ -20,6 +20,6 @@ Ojo: `sdkmanager.bat` en Git Bash no acepta `;` en los nombres: usar `ndk/28.2.1
 ## Pendientes del dueño
 - **Decidir D-23:** consumo propio a precio de venta (hoy) o de compra. Grok trae información (pedido 05).
 - **Decidir D-19:** dónde guardar la clave de firma del APK. Grok trae información (pedido 06). Hasta entonces, la beta va solo en el celular del dueño y con datos inventados.
-- **Poner los archivos originales de la tienda en `datos/originales/`** (no están en la laptop; sin ellos no hay catálogo real ni precios de referencia).
+- ~~Poner los archivos originales~~ **Hecho el 15-dic:** los 8 están en `datos/originales/` (git la ignora). Falta limpiarlos e importarlos. Guía: `boveda-tienda/Catálogo - qué hay en cada archivo.md`.
 - En la próxima sesión en la nube, elegir el entorno «Tienda» (instala Flutter solo).
 - Revisar `/usage` en Grok: la Tarea 0 corrió con un modelo de terceros dentro de Grok Build.

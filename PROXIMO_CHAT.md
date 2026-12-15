@@ -9,7 +9,7 @@
 - Se prueba **primero en el celular del dueño** (Honor X7C, mismo modelo que el de ella) y recién después en el de ella.
 
 ## Lo que falta o no está comprobado
-- **Catálogo real: no está en la app ni en la laptop** (buscado por nombre el 15-dic en Descargas, Documentos, Escritorio, OneDrive e Imágenes). El dueño cree que ya lo mandó; habrá sido en otro chat. Archivos: `catalogo_maestro.csv`, `Auditoria_Precios_Tienda.xlsx`, `historial_compras.csv`, `indice_paginas.csv`, `Catalogo_Historico_Tienda.xlsx`. Van en `datos/originales/` (git la ignora; el repo es público).
+- **Catálogo real: los 8 archivos originales ya están en la laptop** (`datos/originales/`, git la ignora; el repo es público). Falta limpiarlos e importarlos a la app. Guía: `boveda-tienda/Catálogo - qué hay en cada archivo.md`.
 - **Informe de precios reales de venta: no se hizo.** El pedido recién quedó escrito (`investigacion/grok/pedido-09-precios-referencia.md`) y necesita la lista de productos.
 - **Importar catálogo:** el código existe y está probado con datos inventados, pero la app no tiene botón para usarlo.
 - **Fotos:** la base guarda la ruta y «Vender» la muestra, pero no hay forma de sacar ni elegir una foto.

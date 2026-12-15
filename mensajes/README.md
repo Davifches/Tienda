@@ -13,4 +13,4 @@
 - `--disallowed-tools edit,bash` no hace nada en esta ruta: para que solo lea, usar `--permission-mode plan`.
 - Para que Grok escriba en su rama: carpeta aparte (`git worktree add ../Tienda-grok grok/ui-datos`) y `--cwd` ahí. Claude hace commit/push de lo que Grok deje.
 - **(b) grok.com con el navegador:** no se probó. Sería el camino para lo que necesite X.
-- Pendiente: los originales de los datos (009) **no están en la laptop** (búsqueda por nombre sin resultados). Hay que pedírselos al dueño.
+- Los originales de los datos (009) **ya están en la laptop** desde el 15-dic, en `datos/originales/`. El 009 se puede hacer.

@@ -3,6 +3,8 @@
 Escrito el 15-dic-2026 por el chat de la nube que arrancó el proyecto (rama `claude/lucid-heisenberg-uhw3sx`). Sirve para abrir chats nuevos sin perder nada. Sin datos personales: el repo es público.
 Convención: **[dueño]** = lo dijo el dueño · **[Claude]** = lo propuso Claude, el dueño no lo pidió · **[ChatGPT/Claude 1]** = viene de trabajo anterior · **NO VERIFICADO** = sin fuente.
 
+> Copiado tal cual de la rama de ese chat. Donde dice «esta rama» o «no los pude comprobar», habla ese chat. Si algo ya se decidió después, manda `DECISIONES.md`.
+
 ## 1. Para quién es y cómo es la tienda
 - Tienda de barrio **mediana** en Cochabamba, Bolivia. La usa la **abuela del dueño**. Es un regalo, no un negocio profesional. [dueño]
 - Teléfono de la abuela: **Honor X7C** (Android). Familiares ayudan o consultan desde los suyos. [dueño]

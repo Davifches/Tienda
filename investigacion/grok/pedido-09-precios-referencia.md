@@ -1,6 +1,6 @@
 # Pedido 09 — Precio de venta de referencia por producto
 
-**BLOQUEADO hasta tener la lista real de productos** (los originales no están en la laptop; ver `PROXIMO_CHAT.md`). Modelo: grok-4.7 `medium`.
+**Falta la lista limpia de productos** (los originales ya están en `datos/originales/`, solo en la laptop; primero va la limpieza, `mensajes/009`). Modelo: grok-4.7 `medium`.
 
 **Objetivo único:** a cuánto se vende hoy cada producto al público en Cochabamba, para que la abuela tenga una guía. No es para cambiarle los precios (regla 3).
 
