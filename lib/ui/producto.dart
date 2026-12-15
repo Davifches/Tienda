@@ -222,6 +222,17 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
     if (mounted) _releer();
   }
 
+  Future<void> _estado(EstadoProducto nuevo) async {
+    final id = widget.id;
+    try {
+      await ref.read(libroProvider).cambiarEstado(id, nuevo);
+      refrescarTodo(ref);
+      if (mounted) _releer();
+    } on ReglaRota catch (e) {
+      if (mounted) setState(() => _error = e.mensaje);
+    }
+  }
+
   Future<void> _favorito(ProductoVista p) async {
     final libro = ref.read(libroProvider);
     await libro.marcarFavorito(p.id, !p.favorito);
@@ -316,6 +327,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
             textInputAction: TextInputAction.done,
             decoration: const InputDecoration(
               labelText: 'Nombre',
+              floatingLabelStyle: TextStyle(fontSize: 18),
               filled: true,
               fillColor: Colors.white,
             ),
@@ -401,10 +413,24 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
             style: TextStyle(fontSize: 18, color: Color(0xFF4A5068)),
           ),
           Text(
-            ficha.stock == null ? 'Sin contar' : '${ficha.stock}',
+            ficha.stock == null
+                ? 'Sin contar'
+                : ficha.stock! < 0
+                ? 'Revisar'
+                : '${ficha.stock}',
             key: const Key('stock'),
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: (ficha.stock ?? 0) < 0 ? Estilo.deuda : null,
+            ),
           ),
+          if ((ficha.stock ?? 0) < 0)
+            Text(
+              'Salió más de lo contado (${ficha.stock}). Contá de nuevo.',
+              key: const Key('stock_revisar'),
+              style: const TextStyle(fontSize: 18, color: Estilo.deuda),
+            ),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -466,6 +492,21 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
                   textAlign: TextAlign.center,
                 ),
               ),
+            ),
+          const SizedBox(height: 16),
+          if (p.estado == EstadoProducto.activo)
+            FilledButton(
+              key: const Key('ya_no_lo_vendo'),
+              style: _relleno(Colors.white, Estilo.deuda),
+              onPressed: () => _estado(EstadoProducto.inactivo),
+              child: const Text('Ya no lo vendo', textAlign: TextAlign.center),
+            ),
+          if (p.estado == EstadoProducto.inactivo)
+            FilledButton(
+              key: const Key('volver_a_vender'),
+              style: _relleno(Estilo.cobrar, Colors.white),
+              onPressed: () => _estado(EstadoProducto.activo),
+              child: const Text('Volver a vender', textAlign: TextAlign.center),
             ),
           if (_error != null) ...[
             const SizedBox(height: 12),

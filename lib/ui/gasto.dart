@@ -48,7 +48,9 @@ class _PantallaGastoState extends ConsumerState<PantallaGasto> {
       if (!mounted) return;
       setState(() => _ocupado = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.mensaje, style: const TextStyle(fontSize: 20))),
+        SnackBar(
+          content: Text(e.mensaje, style: const TextStyle(fontSize: 20)),
+        ),
       );
     }
   }
@@ -83,8 +85,13 @@ class _PantallaGastoState extends ConsumerState<PantallaGasto> {
                         foregroundColor: Estilo.azul,
                         minimumSize: const Size.fromHeight(Estilo.botonAlto),
                         side: const BorderSide(color: Estilo.azul, width: 2),
-                        textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        textStyle: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                       onPressed: _ocupado ? null : () => _anotar(m),
                       child: Text(m),

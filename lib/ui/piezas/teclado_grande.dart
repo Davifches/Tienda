@@ -29,7 +29,9 @@ class _TecladoGrandeState extends State<TecladoGrande> {
       nuevo = _texto.isEmpty ? '0,' : '$_texto,';
     } else {
       final partes = _texto.split(',');
-      if (partes.length > 1 && partes[1].length >= 2) return; // máximo 2 decimales
+      if (partes.length > 1 && partes[1].length >= 2) {
+        return; // máximo 2 decimales
+      }
       if (partes[0].length >= 7) return;
       nuevo = _texto + t;
     }
@@ -58,13 +60,20 @@ class _TecladoGrandeState extends State<TecladoGrande> {
             onPressed: () => _tocar(t),
             child: Text(
               etiqueta ?? t,
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                // «⌫ Borrar» cae en dos líneas y va más chico que los números (nunca bajo 18).
+                fontSize: etiqueta == null ? 32 : 20,
+                height: etiqueta == null ? null : 1.1,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),
       ),
     );
-    Widget fila(List<String> ts) => Row(children: [for (final t in ts) tecla(t)]);
+    Widget fila(List<String> ts) =>
+        Row(children: [for (final t in ts) tecla(t)]);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -91,7 +100,7 @@ class _TecladoGrandeState extends State<TecladoGrande> {
           children: [
             tecla(','),
             tecla('0'),
-            tecla('borrar', etiqueta: '⌫ Borrar'),
+            tecla('borrar', etiqueta: '⌫\nBorrar'),
           ],
         ),
       ],

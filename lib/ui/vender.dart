@@ -19,7 +19,8 @@ class VentaEnCurso {
 
   bool get vacia => cantidades.isEmpty && montosSueltos.isEmpty;
 
-  int get piezas => cantidades.values.fold<int>(0, (s, n) => s + n) + montosSueltos.length;
+  int get piezas =>
+      cantidades.values.fold<int>(0, (s, n) => s + n) + montosSueltos.length;
 
   int total() {
     var t = 0;
@@ -103,7 +104,9 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
   void _avisar(String texto) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))));
+      ..showSnackBar(
+        SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
+      );
   }
 
   Future<void> _cargar() async {
@@ -120,13 +123,21 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
           estados: _estados,
         );
       } else if (_vista == _Vista.estante && _estante != null) {
-        lista = await libro.buscarProductos('', estante: _estante, estados: _estados);
+        lista = await libro.buscarProductos(
+          '',
+          estante: _estante,
+          estados: _estados,
+        );
       } else {
         final todos = await libro.buscarProductos('', estados: _estados);
         final fav = todos.where((p) => p.favorito).toList();
         final top = await libro.masVendidos();
         final ids = {for (final p in fav) p.id};
-        lista = [...fav, for (final p in top) if (!ids.contains(p.id)) p];
+        lista = [
+          ...fav,
+          for (final p in top)
+            if (!ids.contains(p.id)) p,
+        ];
         sinHabituales = lista.isEmpty;
       }
       if (!mounted || token != _token) return;
@@ -160,7 +171,9 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       return;
     }
     try {
-      await ref.read(libroProvider).nuevoPrecio(p.id, esVenta: true, centavos: centavos);
+      await ref
+          .read(libroProvider)
+          .nuevoPrecio(p.id, esVenta: true, centavos: centavos);
       refrescarTodo(ref);
       await _cargar();
       if (mounted) _avisar('Precio guardado: ${textoDesdeCentavos(centavos)}');
@@ -224,10 +237,12 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
   }
 
   Future<String> _anotarVenta() {
-    return ref.read(libroProvider).registrarVentaVarios(
-      Map<String, int>.of(_venta.cantidades),
-      montosSueltos: List<int>.of(_venta.montosSueltos),
-    );
+    return ref
+        .read(libroProvider)
+        .registrarVentaVarios(
+          Map<String, int>.of(_venta.cantidades),
+          montosSueltos: List<int>.of(_venta.montosSueltos),
+        );
   }
 
   Future<void> _fiado() async {
@@ -260,12 +275,14 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
   Future<void> _anotar(TipoSalida tipo, String cuenta, String aviso) async {
     setState(() => _ocupado = true);
     try {
-      await ref.read(libroProvider).registrarVentaVarios(
-        Map<String, int>.of(_venta.cantidades),
-        tipo: tipo,
-        cuentaId: cuenta,
-        montosSueltos: List<int>.of(_venta.montosSueltos),
-      );
+      await ref
+          .read(libroProvider)
+          .registrarVentaVarios(
+            Map<String, int>.of(_venta.cantidades),
+            tipo: tipo,
+            cuentaId: cuenta,
+            montosSueltos: List<int>.of(_venta.montosSueltos),
+          );
       refrescarTodo(ref);
       setState(_venta.limpiar);
       _avisar(aviso);
@@ -322,7 +339,10 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
   @override
   Widget build(BuildContext context) {
     final buscando = _buscando;
-    final mostrarEstantes = _sinHabituales && _buscar.text.trim().isEmpty && _vista == _Vista.siempre;
+    final mostrarEstantes =
+        _sinHabituales &&
+        _buscar.text.trim().isEmpty &&
+        _vista == _Vista.siempre;
     return Scaffold(
       backgroundColor: Estilo.fondo,
       body: Column(
@@ -333,7 +353,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
               key: const Key('buscar'),
               style: TextButton.styleFrom(
                 foregroundColor: Estilo.azul,
-                minimumSize: const Size(64, 48),
+                minimumSize: const Size(64, 60),
               ),
               onPressed: () {
                 setState(() => _buscando = !_buscando);
@@ -343,7 +363,10 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
                 }
               },
               icon: const Icon(Icons.search),
-              label: const Text('Buscar', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              label: const Text(
+                'Buscar',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
             ),
           ),
           Padding(
@@ -351,17 +374,40 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _chip('De siempre', key: const Key('de_siempre'), activo: _vista == _Vista.siempre, onTap: _deSiempre),
                 _chip(
-                  _estante ?? 'Estantes',
+                  'De siempre',
+                  key: const Key('de_siempre'),
+                  activo: _vista == _Vista.siempre,
+                  onTap: _deSiempre,
+                ),
+                _chip(
+                  'Estantes',
                   key: const Key('ir_estantes'),
                   activo: _vista == _Vista.estante,
                   onTap: _abrirEstantes,
                 ),
-                _chip('Monto suelto', key: const Key('ir_monto'), activo: false, onTap: _abrirMonto),
+                _chip(
+                  'Monto suelto',
+                  key: const Key('ir_monto'),
+                  activo: false,
+                  onTap: _abrirMonto,
+                ),
               ],
             ),
           ),
+          if (_estante != null && _vista == _Vista.estante)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+              child: Text(
+                _estante!,
+                key: const Key('nombre_estante'),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Estilo.azul,
+                ),
+              ),
+            ),
           if (buscando)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
@@ -392,7 +438,12 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     );
   }
 
-  Widget _chip(String texto, {required Key key, required bool activo, required VoidCallback onTap}) {
+  Widget _chip(
+    String texto, {
+    required Key key,
+    required bool activo,
+    required VoidCallback onTap,
+  }) {
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -403,8 +454,13 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
             foregroundColor: activo ? Colors.white : Estilo.azul,
             minimumSize: const Size(0, Estilo.botonAlto),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            textStyle: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: onTap,
@@ -419,7 +475,10 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('No pude leer los productos.', style: const TextStyle(fontSize: 22)),
+          child: Text(
+            'No pude leer los productos.',
+            style: const TextStyle(fontSize: 22),
+          ),
         ),
       );
     }
@@ -442,7 +501,11 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(vacio, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22)),
+          child: Text(
+            vacio,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 22),
+          ),
         ),
       );
     }
@@ -494,7 +557,10 @@ class _Ficha extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: cantidad > 0 ? Estilo.azul : Colors.white, width: 3),
+        border: Border.all(
+          color: cantidad > 0 ? Estilo.azul : Colors.white,
+          width: 3,
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(8),
@@ -515,10 +581,13 @@ class _Ficha extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     producto.nombre,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: 4,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.1),
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      height: 1.1,
+                    ),
                   ),
                 ],
               ),
@@ -553,26 +622,44 @@ class _Ficha extends StatelessWidget {
                     IconButton(
                       tooltip: 'Quitar ${producto.nombre}',
                       onPressed: onRestar,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(60, 60),
+                      ),
                       color: Colors.white,
                       icon: const Text(
                         '−',
-                        style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white),
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                     Expanded(
                       child: Text(
                         '$cantidad',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white),
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                     IconButton(
                       tooltip: 'Agregar ${producto.nombre}',
                       onPressed: onSumar,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(60, 60),
+                      ),
                       color: Colors.white,
                       icon: const Text(
                         '+',
-                        style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white),
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -629,8 +716,14 @@ class _BarraVenta extends StatelessWidget {
                         ),
                         IconButton(
                           tooltip: 'Quitar monto suelto',
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(60, 60),
+                          ),
                           onPressed: () => onQuitarSuelto(i),
-                          icon: const Text('−', style: TextStyle(fontSize: 28, color: Estilo.azul)),
+                          icon: const Text(
+                            '−',
+                            style: TextStyle(fontSize: 28, color: Estilo.azul),
+                          ),
                         ),
                       ],
                     ),
@@ -641,7 +734,10 @@ class _BarraVenta extends StatelessWidget {
                   Expanded(
                     child: Text(
                       n == 1 ? '1 producto' : '$n productos',
-                      style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        color: Estilo.textoOscuro,
+                      ),
                     ),
                   ),
                   Flexible(
@@ -650,7 +746,10 @@ class _BarraVenta extends StatelessWidget {
                       child: Text(
                         textoDesdeCentavos(venta.total()),
                         key: const Key('total'),
-                        style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          fontSize: 36,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
@@ -663,8 +762,13 @@ class _BarraVenta extends StatelessWidget {
                   backgroundColor: Estilo.cobrar,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(76),
-                  textStyle: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  textStyle: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 onPressed: onCobrar,
                 child: const Text('Cobrar'),
@@ -679,8 +783,13 @@ class _BarraVenta extends StatelessWidget {
                         foregroundColor: Estilo.deuda,
                         minimumSize: const Size(0, Estilo.botonAlto),
                         side: const BorderSide(color: Estilo.deuda, width: 2),
-                        textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        textStyle: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                       onPressed: onFiado,
                       child: const Text('Fiado', textAlign: TextAlign.center),
@@ -694,12 +803,24 @@ class _BarraVenta extends StatelessWidget {
                         foregroundColor: Estilo.azul,
                         minimumSize: const Size(0, Estilo.botonAlto),
                         side: const BorderSide(color: Estilo.azul, width: 2),
-                        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                        textStyle: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 8,
+                        ),
                       ),
                       onPressed: onCasa,
-                      child: const Text('Para la casa', textAlign: TextAlign.center, maxLines: 2),
+                      child: const Text(
+                        'Para la casa',
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                      ),
                     ),
                   ),
                 ],
@@ -729,11 +850,21 @@ Future<String?> pedirTexto(
         autofocus: true,
         keyboardType: teclado,
         style: const TextStyle(fontSize: 22),
-        decoration: InputDecoration(labelText: etiqueta),
+        decoration: InputDecoration(
+          labelText: etiqueta,
+          floatingLabelStyle: const TextStyle(fontSize: 18),
+        ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Listo')),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(60, 60)),
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, ctrl.text),
+          child: const Text('Listo'),
+        ),
       ],
     ),
   );

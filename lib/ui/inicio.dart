@@ -9,8 +9,10 @@ import 'caja_hoy.dart';
 import 'fiado.dart';
 import 'gasto.dart';
 import 'piezas/estilo.dart';
+import 'mercaderia.dart';
 import 'productos.dart';
 import 'proveedores.dart';
+import 'repaso.dart';
 import 'restaurar.dart';
 import 'vender.dart';
 
@@ -98,18 +100,6 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => pantalla));
     _recargar();
-  }
-
-  void _falta(String clase) {
-    // Cuando existan, reemplazar por: ir(const PantallaRepaso()) y ir(const PantallaMercaderia()).
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Falta $clase. La arma el otro encargo.',
-          style: const TextStyle(fontSize: 20),
-        ),
-      ),
-    );
   }
 
   String _fecha() {
@@ -208,7 +198,7 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       'Anotar compra',
                       Icons.local_shipping,
                       Estilo.azul,
-                      () => _falta('PantallaMercaderia'),
+                      () => _ir(const PantallaMercaderia()),
                       key: const Key('ir_mercaderia'),
                     ),
                     _tarjeta(
@@ -251,7 +241,7 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       a.repaso,
                       Icons.sell,
                       Estilo.azul,
-                      () => _falta('PantallaRepaso'),
+                      () => _ir(const PantallaRepaso()),
                       key: const Key('ir_repaso'),
                     ),
                   ),

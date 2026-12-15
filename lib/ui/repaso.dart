@@ -158,9 +158,9 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
   }
 
   Future<void> _cambiar(ProductoVista p) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => PantallaProducto(id: p.id)),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => PantallaProducto(id: p.id)));
     if (mounted) await _cargar();
   }
 
@@ -216,7 +216,10 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
                 Text(
                   _progreso(actual),
                   key: const Key('avance'),
-                  style: const TextStyle(fontSize: 18, color: Color(0xFF4A5068)),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    color: Color(0xFF4A5068),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 ClipRRect(
@@ -289,7 +292,9 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
                     ),
                   FilledButton(
                     key: Key(
-                      actual.precioVenta == null ? 'poner_precio' : 'si_esta_bien',
+                      actual.precioVenta == null
+                          ? 'poner_precio'
+                          : 'si_esta_bien',
                     ),
                     style: _boton(Estilo.cobrar, Colors.white),
                     onPressed: _ocupado ? null : () => _si(actual),

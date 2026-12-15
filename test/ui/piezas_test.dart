@@ -32,7 +32,7 @@ void main() {
   });
 
   testWidgets('foto: sin foto ni catálogo muestra el dibujo del estante, nunca un hueco', (t) async {
-    await t.pumpWidget(_en(const FotoProducto(codigoOrigen: 'T-001', estante: 'Bebidas')));
+    await t.pumpWidget(_en(const FotoProducto(codigoOrigen: 'X-999', estante: 'Bebidas')));
     await t.pumpAndSettle();
     expect(find.byIcon(Icons.local_drink), findsOneWidget);
     await t.pumpWidget(_en(const FotoProducto(fotoRuta: 'no_existe.jpg', estante: 'Helados')));

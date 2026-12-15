@@ -36,6 +36,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
   String? _error;
   String? _resultado;
   int _token = 0;
+  bool _anulando = false;
 
   @override
   void initState() {
@@ -107,33 +108,67 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
   }
 
   Future<void> _anular(MovimientoVista m) async {
+    if (_anulando) return;
+    _anulando = true;
+    try {
+      await _anularUno(m);
+    } finally {
+      _anulando = false;
+    }
+  }
+
+  Future<void> _anularUno(MovimientoVista m) async {
     final conteo = _vista?.conteo;
-    final anterior = conteo != null && m.fecha != null && m.fecha! <= conteo.fecha;
-    final motivo = await pedirTexto(context, '¿Por qué se anula?', 'Anular');
+    final anterior =
+        conteo != null && m.fecha != null && m.fecha! <= conteo.fecha;
+    final grupo = m.grupoId;
+    final motivo = await pedirTexto(
+      context,
+      grupo == null
+          ? '¿Por qué se anula?'
+          : 'Se anula la venta entera. ¿Por qué?',
+      'Anular',
+    );
     if (motivo == null || motivo.trim().isEmpty || !mounted) return;
     try {
-      await ref.read(libroProvider).anular(m.id, motivo);
+      final libro = ref.read(libroProvider);
+      if (grupo != null) {
+        await libro.anularGrupo(grupo, motivo);
+      } else {
+        await libro.anular(m.id, motivo);
+      }
       refrescarTodo(ref);
       await _cargar();
       if (!mounted) return;
       if (!anterior) {
-        _aviso('Anulado. Queda en el historial.');
+        _aviso(
+          grupo == null
+              ? 'Anulado. Queda en el historial.'
+              : 'Se anuló la venta entera. Queda en el historial.',
+        );
         return;
       }
       final contar = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Contá la plata de nuevo', style: TextStyle(fontSize: 24)),
+          title: const Text(
+            'Contá la plata de nuevo',
+            style: TextStyle(fontSize: 24),
+          ),
           actions: [
             TextButton(
               key: const Key('ahora_no'),
+              style: TextButton.styleFrom(minimumSize: const Size(60, 60)),
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Ahora no', style: TextStyle(fontSize: 20)),
             ),
             FilledButton(
               key: const Key('contar_desde_aviso'),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Contar la plata', style: TextStyle(fontSize: 20)),
+              child: const Text(
+                'Contar la plata',
+                style: TextStyle(fontSize: 20),
+              ),
             ),
           ],
         ),
@@ -141,6 +176,12 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       if (contar == true && mounted) await _contar();
     } on ReglaRota catch (e) {
       if (mounted) _aviso(e.mensaje);
+    } catch (_) {
+      // Un segundo Anular choca con el índice de la base: no se rompe la pantalla.
+      if (mounted) {
+        _aviso('Eso ya está anulado.');
+        await _cargar();
+      }
     }
   }
 
@@ -160,7 +201,11 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           const EncabezadoPantalla(titulo: 'Caja de hoy'),
           Expanded(
             child: v == null
-                ? Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!))
+                ? Center(
+                    child: _error == null
+                        ? const CircularProgressIndicator()
+                        : Text(_error!),
+                  )
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
@@ -187,8 +232,13 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             backgroundColor: Estilo.azul,
                             foregroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(80),
-                            textStyle: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            textStyle: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                           onPressed: _contar,
                           child: const Text('Contar la plata'),
@@ -196,31 +246,50 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                       ),
                       if (v.mov.fiado > 0)
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
                           child: Text(
                             'Fiado: ${textoDesdeCentavos(v.mov.fiado)}. No está en la caja.',
-                            style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              color: Estilo.textoOscuro,
+                            ),
                           ),
                         ),
                       if (v.mov.consumoPropio > 0)
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
                           child: Text(
                             'Para la casa: ${textoDesdeCentavos(v.mov.consumoPropio)}. No está en la caja.',
-                            style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              color: Estilo.textoOscuro,
+                            ),
                           ),
                         ),
                       const Padding(
                         padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                         child: Text(
                           'Lo anotado',
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Estilo.azul),
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: Estilo.azul,
+                          ),
                         ),
                       ),
                       if (v.movimientos.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 16),
-                          child: Text('Nada todavía.', style: TextStyle(fontSize: 20)),
+                          child: Text(
+                            'Nada todavía.',
+                            style: TextStyle(fontSize: 20),
+                          ),
                         ),
                       for (final m in v.movimientos) _fila(m),
                     ],
@@ -241,14 +310,21 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Debería haber', style: TextStyle(fontSize: 21, color: Estilo.textoOscuro)),
+                const Text(
+                  'Debería haber',
+                  style: TextStyle(fontSize: 21, color: Estilo.textoOscuro),
+                ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
                     textoDesdeCentavos(v.esperada!),
                     key: const Key('caja_esperada'),
-                    style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+                    style: const TextStyle(
+                      fontSize: 52,
+                      fontWeight: FontWeight.w800,
+                      color: Estilo.textoOscuro,
+                    ),
                   ),
                 ),
               ],
@@ -256,7 +332,11 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           : const Text(
               'Contá la plata para empezar',
               key: Key('caja_esperada'),
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: Estilo.textoOscuro,
+              ),
             ),
     );
   }
@@ -268,22 +348,57 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Column(
         children: [
-          _linea('Empecé con', textoDesdeCentavos(c.centavos), key: const Key('empece')),
-          if (m.ventas > 0) _linea('Vendí', '+ ${textoDesdeCentavos(m.ventas)}', key: const Key('vendi'), color: Estilo.cobrar),
+          _linea(
+            'Empecé con',
+            textoDesdeCentavos(c.centavos),
+            key: const Key('empece'),
+          ),
+          if (m.ventas > 0)
+            _linea(
+              'Vendí',
+              '+ ${textoDesdeCentavos(m.ventas)}',
+              key: const Key('vendi'),
+              color: Estilo.cobrar,
+            ),
           if (m.cobros > 0)
-            _linea('Me pagaron fiado', '+ ${textoDesdeCentavos(m.cobros)}', key: const Key('cobros'), color: Estilo.cobrar),
+            _linea(
+              'Me pagaron fiado',
+              '+ ${textoDesdeCentavos(m.cobros)}',
+              key: const Key('cobros'),
+              color: Estilo.cobrar,
+            ),
           if (m.compras > 0)
-            _linea('Compré mercadería', '− ${textoDesdeCentavos(m.compras)}', key: const Key('compras'), color: Estilo.deuda),
+            _linea(
+              'Compré mercadería',
+              '− ${textoDesdeCentavos(m.compras)}',
+              key: const Key('compras'),
+              color: Estilo.deuda,
+            ),
           if (m.gastos > 0)
-            _linea('Gasté', '− ${textoDesdeCentavos(m.gastos)}', key: const Key('gastos'), color: Estilo.deuda),
+            _linea(
+              'Gasté',
+              '− ${textoDesdeCentavos(m.gastos)}',
+              key: const Key('gastos'),
+              color: Estilo.deuda,
+            ),
           const Divider(color: Estilo.azul, thickness: 3),
-          _linea('Debería haber', textoDesdeCentavos(v.esperada ?? c.centavos), fuerte: true),
+          _linea(
+            'Debería haber',
+            textoDesdeCentavos(v.esperada ?? c.centavos),
+            fuerte: true,
+          ),
         ],
       ),
     );
   }
 
-  Widget _linea(String nombre, String monto, {Key? key, Color? color, bool fuerte = false}) {
+  Widget _linea(
+    String nombre,
+    String monto, {
+    Key? key,
+    Color? color,
+    bool fuerte = false,
+  }) {
     final estilo = TextStyle(
       fontSize: fuerte ? 22 : 21,
       fontWeight: FontWeight.w800,
@@ -293,10 +408,20 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Expanded(child: Text(nombre, style: const TextStyle(fontSize: 21, color: Estilo.textoOscuro))),
+          Expanded(
+            child: Text(
+              nombre,
+              style: const TextStyle(fontSize: 21, color: Estilo.textoOscuro),
+            ),
+          ),
           const SizedBox(width: 8),
           Flexible(
-            child: Text(monto, key: key, textAlign: TextAlign.end, style: estilo),
+            child: Text(
+              monto,
+              key: key,
+              textAlign: TextAlign.end,
+              style: estilo,
+            ),
           ),
         ],
       ),
@@ -320,8 +445,13 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       trailing: m.anulado
           ? null
           : TextButton(
+              key: Key('anular_${m.id}'),
+              style: TextButton.styleFrom(minimumSize: const Size(60, 60)),
               onPressed: () => _anular(m),
-              child: const Text('Anular', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              child: const Text(
+                'Anular',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
             ),
     );
   }
@@ -338,7 +468,8 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     };
     final partes = [
       if (m.cuenta != null) m.cuenta!,
-      if (m.cantidad != null && m.producto != null) '${m.cantidad} ${m.producto}',
+      if (m.cantidad != null && m.producto != null)
+        '${m.cantidad} ${m.producto}',
       if (m.producto != null && m.cantidad == null) m.producto!,
       if (m.nota != null && m.nota!.trim().isNotEmpty) m.nota!.trim(),
     ];

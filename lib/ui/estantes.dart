@@ -14,7 +14,9 @@ class PantallaEstantes extends StatelessWidget {
       body: Column(
         children: [
           const EncabezadoPantalla(titulo: 'Estantes'),
-          Expanded(child: GrillaEstantes(alElegir: (n) => Navigator.pop(context, n))),
+          Expanded(
+            child: GrillaEstantes(alElegir: (n) => Navigator.pop(context, n)),
+          ),
         ],
       ),
     );

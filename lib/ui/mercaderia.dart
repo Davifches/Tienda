@@ -16,28 +16,32 @@ class BarraVolver extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: 'Volver',
-              iconSize: 32,
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.arrow_back, color: Estilo.azul),
-            ),
-            Expanded(
-              child: Text(
-                titulo,
-                style: const TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.w800,
-                  color: Estilo.azul,
-                  height: 1.15,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Volver',
+                iconSize: 32,
+                style: IconButton.styleFrom(minimumSize: const Size(60, 60)),
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, color: Estilo.azul),
+              ),
+              Expanded(
+                child: Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w800,
+                    color: Estilo.azul,
+                    height: 1.15,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -110,6 +114,7 @@ class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
                       style: const TextStyle(fontSize: 22),
                       decoration: const InputDecoration(
                         labelText: 'Buscar producto',
+                        floatingLabelStyle: TextStyle(fontSize: 18),
                         prefixIcon: Icon(Icons.search, size: 32),
                         filled: true,
                         fillColor: Colors.white,

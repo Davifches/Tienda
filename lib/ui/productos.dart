@@ -111,6 +111,7 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
               style: const TextStyle(fontSize: 22),
               decoration: const InputDecoration(
                 labelText: 'Buscar producto',
+                floatingLabelStyle: TextStyle(fontSize: 18),
                 prefixIcon: Icon(Icons.search, size: 32),
               ),
               onChanged: (_) => setState(() {

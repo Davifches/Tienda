@@ -27,7 +27,11 @@ class FotoProducto extends StatelessWidget {
       width: lado,
       height: lado,
       color: Colors.white,
-      child: Icon(Estilo.iconoDeEstante(estante), size: lado * 0.55, color: Estilo.azul),
+      child: Icon(
+        Estilo.iconoDeEstante(estante),
+        size: lado * 0.55,
+        color: Estilo.azul,
+      ),
     );
 
     Widget catalogo() {
@@ -37,7 +41,8 @@ class FotoProducto extends StatelessWidget {
         width: lado,
         height: lado,
         fit: BoxFit.contain,
-        cacheWidth: (lado * 2).round(), // se lee achicada: 340 fotos en una lista
+        cacheWidth: (lado * 2)
+            .round(), // se lee achicada: 340 fotos en una lista
         errorBuilder: (_, _, _) => dibujo(), // sin foto en el catálogo
       );
     }
@@ -56,7 +61,8 @@ class FotoProducto extends StatelessWidget {
                 height: lado,
                 fit: BoxFit.cover,
                 cacheWidth: (lado * 2).round(),
-                errorBuilder: (_, _, _) => catalogo(), // archivo perdido: se cae al catálogo
+                errorBuilder: (_, _, _) =>
+                    catalogo(), // archivo perdido: se cae al catálogo
               ),
       ),
     );

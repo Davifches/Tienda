@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'piezas/estilo.dart';
 import 'piezas/teclado_grande.dart';
 
-/// Teclado grande de la pieza, achicado solo si la tecla «⌫ Borrar» no entra.
-/// La pieza usa 32 px y un rótulo largo: en 360 dp al 130 % se corta. No se toca la pieza.
+/// Teclado grande de la pieza. «⌫ Borrar» cae en dos líneas: los números no se achican.
 class TecladoEnPantalla extends StatelessWidget {
   const TecladoEnPantalla({super.key, required this.alCambiar, this.inicial});
 
@@ -12,29 +11,8 @@ class TecladoEnPantalla extends StatelessWidget {
   final int? inicial;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, caja) {
-        final padre = MediaQuery.textScalerOf(context).scale(1);
-        final estilo = TextStyle(fontSize: 32 * padre, fontWeight: FontWeight.bold);
-        final pintor = TextPainter(
-          text: TextSpan(text: '⌫ Borrar', style: estilo),
-          textDirection: TextDirection.ltr,
-          maxLines: 1,
-        )..layout();
-        final hueco = caja.maxWidth / 3 - 28;
-        final escala = hueco >= pintor.width || pintor.width == 0
-            ? padre
-            : padre * (hueco / pintor.width);
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(escala.clamp(0.55, padre)),
-          ),
-          child: TecladoGrande(alCambiar: alCambiar, inicial: inicial),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) =>
+      TecladoGrande(alCambiar: alCambiar, inicial: inicial);
 }
 
 /// Monto sin producto (caramelos, pan). Al confirmar, vuelve el monto en centavos.
@@ -102,8 +80,13 @@ class _PantallaMontoState extends State<PantallaMonto> {
                   backgroundColor: Estilo.cobrar,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(80),
-                  textStyle: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  textStyle: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 onPressed: _agregar,
                 child: const Text('Agregar a la venta'),
@@ -146,8 +129,13 @@ class EncabezadoPantalla extends StatelessWidget {
               if (Navigator.canPop(context))
                 IconButton(
                   tooltip: 'Volver',
+                  style: IconButton.styleFrom(minimumSize: const Size(60, 60)),
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back, size: 34, color: Estilo.azul),
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    size: 34,
+                    color: Estilo.azul,
+                  ),
                 )
               else
                 const SizedBox(width: 12),
@@ -239,8 +227,13 @@ class _PantallaEscribirMontoState extends State<PantallaEscribirMonto> {
                   backgroundColor: Estilo.azul,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(Estilo.botonAlto),
-                  textStyle: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  textStyle: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 onPressed: _listo,
                 child: Text(widget.boton),
