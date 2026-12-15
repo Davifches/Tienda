@@ -29,10 +29,33 @@ int inicioDeMes(int ms) {
   return DateTime.utc(d.year, d.month, 1).millisecondsSinceEpoch + _utcMenos4;
 }
 
-int _mesAnterior(int inicioMes) {
-  final d = DateTime.fromMillisecondsSinceEpoch(inicioMes - _utcMenos4, isUtc: true);
-  return DateTime.utc(d.year, d.month - 1, 1).millisecondsSinceEpoch + _utcMenos4;
+// Las cuentas de acá cortan en la hora del TELÉFONO, igual que «Caja de hoy» (`rangoDeHoy`): si el
+// teléfono está en otra zona, las dos pantallas tienen que hablar del mismo día.
+DateTime _lunes(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  return DateTime(d.year, d.month, d.day - (d.weekday - DateTime.monday));
 }
+
+/// Inicio de la semana o del mes de [ms] ([atras] = 0) o del anterior ([atras] = 1).
+int _inicio(int ms, {required bool semana, int atras = 0}) {
+  final DateTime r;
+  if (semana) {
+    final l = _lunes(ms);
+    r = DateTime(l.year, l.month, l.day - 7 * atras);
+  } else {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    r = DateTime(d.year, d.month - atras);
+  }
+  return r.millisecondsSinceEpoch;
+}
+
+/// Lo que se puede vender hoy: lo mismo que muestra «Vender».
+const _seVenden = {EstadoProducto.activo, EstadoProducto.pendienteVerificar};
+
+/// Movimientos que cuentan: ni anulados, ni con fecha dudosa (regla 8).
+const _ciertos =
+    '(SELECT v.* FROM movimientos_vigentes v JOIN movimientos o ON o.id = v.id '
+    'WHERE o.revisar_fecha = 0)';
 
 class LineaHistorial {
   LineaHistorial(this.producto, this.cantidad, this.montoCentavos);
@@ -78,14 +101,19 @@ class ComoVa {
     required this.pocosDias,
     required this.masVendidos,
     required this.noSeVendio,
+    this.anteriorIncompleto = false,
   });
   final int totalCentavos;
 
-  /// Mismo tramo del período anterior. NULL si hay pocos días anotados (no se compara).
+  /// Mismo tramo del período anterior. NULL si no se compara ([pocosDias] o [anteriorIncompleto]).
   final int? anteriorCentavos;
   final bool pocosDias;
+
+  /// Hay 7 días o más, pero el período anterior empezó antes que la historia: compararlo
+  /// diría «más que el mes pasado» de un mes que no se anotó.
+  final bool anteriorIncompleto;
   final List<VendidoVista> masVendidos; // 5, por cantidad
-  final List<String> noSeVendio; // nombres de productos activos sin ventas
+  final List<String> noSeVendio; // productos que hoy se venden y no salieron
 
   int? get diferenciaCentavos =>
       anteriorCentavos == null ? null : totalCentavos - anteriorCentavos!;
@@ -98,6 +126,7 @@ class CompraSugerida {
     required this.diasAlcanza,
     required this.vendidosSemana,
     required this.revisar,
+    this.vendidos14 = 0,
   });
   final ProductoVista producto;
 
@@ -106,7 +135,12 @@ class CompraSugerida {
 
   /// «Alcanza para N días». NULL si no se contó o no se vende.
   final int? diasAlcanza;
+
+  /// De lunes a hoy, igual que en «Cómo va». Con fiado, sin «Para la casa».
   final int vendidosSemana;
+
+  /// Lo mismo, en los últimos 14 días: un lunes temprano todavía no hay nada «esta semana».
+  final int vendidos14;
 
   /// El conteo quedó corto y el stock da negativo: «Contá de nuevo».
   final bool revisar;
@@ -198,7 +232,7 @@ class Estadisticas {
   Future<int> _primerMovimiento() async {
     final f = await db
         .customSelect(
-          "SELECT min(fecha) AS f FROM movimientos_vigentes WHERE tipo IN ('venta', 'fiado', 'consumo_propio')",
+          "SELECT min(fecha) AS f FROM $_ciertos WHERE tipo IN ('venta', 'fiado', 'consumo_propio')",
           readsFrom: {db.movimientos},
         )
         .getSingle();
@@ -208,7 +242,7 @@ class Estadisticas {
   Future<int> _vendido(int desde, int hasta) async {
     final f = await db
         .customSelect(
-          "SELECT coalesce(sum(monto_centavos), 0) AS t FROM movimientos_vigentes "
+          "SELECT coalesce(sum(monto_centavos), 0) AS t FROM $_ciertos "
           "WHERE tipo IN ('venta', 'fiado') AND fecha >= ? AND fecha < ?",
           variables: [Variable.withInt(desde), Variable.withInt(hasta)],
           readsFrom: {db.movimientos},
@@ -221,18 +255,25 @@ class Estadisticas {
   /// Con menos de 7 días anotados no se compara.
   Future<ComoVa> comoVa({required bool semana}) async {
     final ahora = _reloj();
-    final inicio = semana ? inicioDeSemana(ahora) : inicioDeMes(ahora);
+    final inicio = _inicio(ahora, semana: semana);
     final largo = ahora + 1 - inicio;
-    final inicioAnt = semana ? inicio - 7 * _ms : _mesAnterior(inicio);
+    final inicioAnt = _inicio(ahora, semana: semana, atras: 1);
     final finAnt = (inicioAnt + largo).clamp(inicioAnt, inicio);
     final primero = await _primerMovimiento();
     final pocos = ahora - primero < 7 * _ms;
+    // El primer día cuenta entero aunque la primera venta haya sido a la tarde.
+    final p = DateTime.fromMillisecondsSinceEpoch(primero);
+    final incompleto =
+        !pocos &&
+        DateTime(p.year, p.month, p.day).millisecondsSinceEpoch > inicioAnt;
     final total = await _vendido(inicio, ahora + 1);
-    final anterior = pocos ? null : await _vendido(inicioAnt, finAnt);
+    final anterior = pocos || incompleto
+        ? null
+        : await _vendido(inicioAnt, finAnt);
 
     final filas = await db
         .customSelect(
-          'SELECT m.producto_id AS id, p.nombre, sum(m.cantidad) AS n FROM movimientos_vigentes m '
+          'SELECT m.producto_id AS id, p.nombre, sum(m.cantidad) AS n FROM $_ciertos m '
           'JOIN productos p ON p.id = m.producto_id '
           "WHERE m.tipo IN ('venta', 'fiado') AND m.fecha >= ? AND m.fecha < ? "
           "AND coalesce(p.codigo_origen, '') <> '$codigoVarios' "
@@ -242,14 +283,12 @@ class Estadisticas {
         )
         .get();
     final vendidos = {for (final f in filas) f.read<String>('id')};
-    final activos = await libro.buscarProductos(
-      '',
-      estados: {EstadoProducto.activo},
-    );
+    final activos = await libro.buscarProductos('', estados: _seVenden);
     return ComoVa(
       totalCentavos: total,
       anteriorCentavos: anterior,
       pocosDias: pocos,
+      anteriorIncompleto: incompleto,
       masVendidos: [
         for (final f in filas.take(5))
           VendidoVista(f.read<String>('id'), f.read<String>('nombre'), f.read<int>('n')),
@@ -263,11 +302,16 @@ class Estadisticas {
 
   // ===== Qué comprar =====
 
-  Future<Map<String, int>> _salidas(int desde, int hasta) async {
+  /// Unidades que salieron, por producto. [casa] suma también «Para la casa».
+  Future<Map<String, int>> _salidas(
+    int desde,
+    int hasta, {
+    bool casa = false,
+  }) async {
     final f = await db
         .customSelect(
-          'SELECT producto_id AS id, sum(cantidad) AS n FROM movimientos_vigentes '
-          "WHERE tipo IN ('venta', 'fiado', 'consumo_propio') AND producto_id IS NOT NULL "
+          'SELECT producto_id AS id, sum(cantidad) AS n FROM $_ciertos '
+          "WHERE tipo IN ('venta', 'fiado'${casa ? ", 'consumo_propio'" : ''}) AND producto_id IS NOT NULL "
           'AND fecha >= ? AND fecha < ? GROUP BY producto_id',
           variables: [Variable.withInt(desde), Variable.withInt(hasta)],
           readsFrom: {db.movimientos},
@@ -278,36 +322,41 @@ class Estadisticas {
 
   /// Productos para comprar, ordenados por lo que se acaba antes. Solo aconseja.
   /// Promedio diario = unidades de los últimos 14 días / días con historia (mínimo 7).
-  /// Cuenta también lo consumido en casa. Sin contar: solo «Vendiste N esta semana».
+  /// Para «Alcanza para» cuenta también lo consumido en casa, que gasta stock; para «Vendiste», no.
   Future<List<CompraSugerida>> queComprar() async {
     final ahora = _reloj();
     final primero = await _primerMovimiento();
     final dias = ((ahora - primero) / _ms).ceil().clamp(7, 14);
-    final catorce = await _salidas(ahora - 14 * _ms, ahora + 1);
-    final siete = await _salidas(ahora - 7 * _ms, ahora + 1);
-    final productos = await libro.buscarProductos('', estados: {EstadoProducto.activo});
+    final desde = ahora - 14 * _ms;
+    final gastados = await _salidas(desde, ahora + 1, casa: true);
+    final vendidos = await _salidas(desde, ahora + 1);
+    final deLunes = await _salidas(_inicio(ahora, semana: true), ahora + 1);
+    final productos = await libro.buscarProductos('', estados: _seVenden);
     final contados = <CompraSugerida>[];
     final sinContar = <CompraSugerida>[];
     for (final p in productos) {
       final stock = await libro.stock(p.id);
-      final semana = siete[p.id] ?? 0;
-      final promedio = (catorce[p.id] ?? 0) / dias;
+      final semana = deLunes[p.id] ?? 0;
+      final vendidos14 = vendidos[p.id] ?? 0;
+      final gastado = gastados[p.id] ?? 0;
       if (stock == null) {
-        if (semana > 0) {
-          sinContar.add(CompraSugerida(producto: p, stock: null, diasAlcanza: null, vendidosSemana: semana, revisar: false));
+        if (vendidos14 > 0) {
+          sinContar.add(CompraSugerida(producto: p, stock: null, diasAlcanza: null, vendidosSemana: semana, vendidos14: vendidos14, revisar: false));
         }
         continue;
       }
       if (stock < 0) {
-        contados.add(CompraSugerida(producto: p, stock: stock, diasAlcanza: null, vendidosSemana: semana, revisar: true));
+        contados.add(CompraSugerida(producto: p, stock: stock, diasAlcanza: null, vendidosSemana: semana, vendidos14: vendidos14, revisar: true));
         continue;
       }
-      if (promedio <= 0) continue; // no se vende: no hay nada que aconsejar
+      if (gastado == 0) continue; // no se vende: no hay nada que aconsejar
       contados.add(CompraSugerida(
         producto: p,
         stock: stock,
-        diasAlcanza: (stock / promedio).floor(),
+        // stock / (gastado / dias) con enteros: con decimales, 9 a 9 por semana daba 6 días y no 7.
+        diasAlcanza: stock * dias ~/ gastado,
         vendidosSemana: semana,
+        vendidos14: vendidos14,
         revisar: false,
       ));
     }
@@ -315,7 +364,10 @@ class Estadisticas {
       if (a.revisar != b.revisar) return a.revisar ? -1 : 1;
       return (a.diasAlcanza ?? 0).compareTo(b.diasAlcanza ?? 0);
     });
-    sinContar.sort((a, b) => b.vendidosSemana.compareTo(a.vendidosSemana));
+    sinContar.sort((a, b) {
+      final c = b.vendidosSemana.compareTo(a.vendidosSemana);
+      return c != 0 ? c : b.vendidos14.compareTo(a.vendidos14);
+    });
     return [...contados, ...sinContar];
   }
 
@@ -363,7 +415,8 @@ class Estadisticas {
 
   /// Los 5 más vendidos (últimos 30 días) que no se contaron en 7 días. Vacío si la abuela dijo
   /// «Ahora no» esta semana. Sin notificaciones y sin frenar una venta.
-  Future<List<ProductoVista>> contarCinco() async {
+  /// [aunqueOculto]: la pantalla Contar abierta por ella desde «Qué comprar», que no es ofrecer.
+  Future<List<ProductoVista>> contarCinco({bool aunqueOculto = false}) async {
     final ahora = _reloj();
     final oculto = await db
         .customSelect(
@@ -372,7 +425,7 @@ class Estadisticas {
           readsFrom: {db.ajustes},
         )
         .getSingleOrNull();
-    if (oculto != null && oculto.read<int>('valor') > ahora) return [];
+    if (!aunqueOculto && oculto != null && oculto.read<int>('valor') > ahora) return [];
     final vendidos = await _salidas(ahora - 30 * _ms, ahora + 1);
     final contados = await db
         .customSelect(
@@ -383,7 +436,7 @@ class Estadisticas {
         .get();
     final recientes = {for (final r in contados) r.read<String>('id')};
     final productos = {
-      for (final p in await libro.buscarProductos('', estados: {EstadoProducto.activo})) p.id: p,
+      for (final p in await libro.buscarProductos('', estados: _seVenden)) p.id: p,
     };
     final orden = vendidos.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     return [
@@ -394,7 +447,8 @@ class Estadisticas {
 
   /// «Ahora no»: esconde Contar 5 hasta el lunes que viene.
   Future<void> ahoraNoContarCinco() async {
-    final lunes = inicioDeSemana(_reloj()) + 7 * _ms;
+    final l = _lunes(_reloj());
+    final lunes = DateTime(l.year, l.month, l.day + 7).millisecondsSinceEpoch;
     await db.customInsert(
       'INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?, ?)',
       variables: [Variable.withString(_clave), Variable.withInt(lunes)],

@@ -1,5 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Botón grande de las pantallas: relleno, letra fuerte, de 64 de alto o más.
+ButtonStyle botonGrande(Color fondo, Color tinta, {double letra = 24}) =>
+    FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(64),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      backgroundColor: fondo,
+      foregroundColor: tinta,
+      textStyle: TextStyle(fontSize: letra, fontWeight: FontWeight.w800),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    );
+
 /// Colores y medidas de la beta 2 (Plan de la beta 2). Texto mínimo 18, botones de 60 o más,
 /// contraste 4,5:1 o más, y nada se entiende solo por el color.
 class Estilo {

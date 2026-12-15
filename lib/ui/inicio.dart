@@ -6,10 +6,12 @@ import 'package:share_plus/share_plus.dart';
 import '../datos/respaldo.dart';
 import '../dinero/dinero.dart';
 import 'caja_hoy.dart';
+import 'contar.dart';
 import 'fiado.dart';
 import 'gasto.dart';
 import 'piezas/estilo.dart';
 import 'mercaderia.dart';
+import 'numeros.dart';
 import 'productos.dart';
 import 'proveedores.dart';
 import 'repaso.dart';
@@ -40,6 +42,9 @@ class _Avisos {
 class _PantallaInicioState extends ConsumerState<PantallaInicio> {
   late Future<_Avisos> _avisos;
 
+  /// Cuántos productos se ofrece contar esta semana. 0 = no se ofrece.
+  var _porContar = 0;
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +57,26 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
     setState(() {
       _avisos = _leer();
     });
+    _leerPorContar();
+  }
+
+  /// Aparte de los avisos: si falla o tarda, el resto de Inicio no lo espera.
+  Future<void> _leerPorContar() async {
+    var n = 0;
+    try {
+      final est = ref.read(estadisticasProvider);
+      n = (await est.contarCinco()).length;
+      // Los primeros días espera a tener 5: contar uno solo porque fue la primera venta cansa.
+      if (n > 0 && n < 5 && (await est.comoVa(semana: true)).pocosDias) n = 0;
+    } catch (_) {
+      // Es solo un ofrecimiento: sin él, Inicio sirve igual.
+    }
+    if (mounted && n != _porContar) setState(() => _porContar = n);
+  }
+
+  Future<void> _ahoraNo() async {
+    setState(() => _porContar = 0);
+    await ref.read(estadisticasProvider).ahoraNoContarCinco();
   }
 
   Future<_Avisos> _leer() async {
@@ -245,25 +270,63 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       key: const Key('ir_repaso'),
                     ),
                   ),
+                  // Abajo de los botones de siempre: cuando aparece no corre ninguno de lugar.
+                  if (_porContar > 0) ...[
+                    const SizedBox(height: 12),
+                    _ofrecerContar(),
+                  ],
                   const SizedBox(height: 16),
-                  OutlinedButton(
-                    key: const Key('ir_guardar'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Estilo.azul,
-                      minimumSize: const Size.fromHeight(Estilo.botonAlto),
-                      side: const BorderSide(color: Estilo.azul, width: 2),
-                      textStyle: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: _respaldar,
-                    child: const Text(
-                      'Guardar copia',
-                      textAlign: TextAlign.center,
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            key: const Key('ir_numeros'),
+                            style: botonGrande(
+                              Colors.white,
+                              Estilo.azul,
+                              letra: 20,
+                            ),
+                            onPressed: () => _ir(const PantallaNumeros()),
+                            icon: const Icon(Icons.bar_chart, size: 28),
+                            label: const Text(
+                              'Cómo va',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton(
+                            key: const Key('ir_guardar'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Estilo.azul,
+                              minimumSize: const Size.fromHeight(64),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 12,
+                              ),
+                              side: const BorderSide(
+                                color: Estilo.azul,
+                                width: 2,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: _respaldar,
+                            child: const Text(
+                              'Guardar copia',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -295,6 +358,57 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
       ),
     );
   }
+
+  Widget _ofrecerContar() => Container(
+    key: const Key('ofrecer_contar'),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          _porContar == 1
+              ? '¿Contamos 1 producto?'
+              : '¿Contamos $_porContar productos?',
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: Estilo.azul,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Los que más vendés. Una vez por semana.',
+          style: TextStyle(fontSize: 18, height: 1.2),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                key: const Key('inicio_contar'),
+                style: botonGrande(Estilo.azul, Colors.white, letra: 20),
+                onPressed: () => _ir(const PantallaContar()),
+                child: const Text('Contar', textAlign: TextAlign.center),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                key: const Key('inicio_ahora_no'),
+                style: botonGrande(Estilo.fondo, Estilo.azul, letra: 20),
+                onPressed: _ahoraNo,
+                child: const Text('Ahora no', textAlign: TextAlign.center),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   Widget _par(Widget a, Widget b) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
