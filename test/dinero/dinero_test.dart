@@ -1,4 +1,4 @@
-// Tests de dinero (regla 5, D-02). Destino final: test/dinero/ (protegido), con OK del dueño.
+// Tests de dinero (regla 5, D-02). Protegidos por el hook: no se editan para que pasen.
 // No se editan para que pasen: si fallan, se arregla lib/dinero/dinero.dart.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tienda/dinero/dinero.dart';

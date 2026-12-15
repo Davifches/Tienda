@@ -10,13 +10,100 @@ enum Usuario { abuela, importacion }
 /// Estados de producto (regla 7).
 enum EstadoProducto { activo, inactivo, pendienteVerificar, descontinuado }
 
-extension on EstadoProducto {
+extension EstadoSql on EstadoProducto {
   String get sql => switch (this) {
     EstadoProducto.activo => 'activo',
     EstadoProducto.inactivo => 'inactivo',
     EstadoProducto.pendienteVerificar => 'pendiente_verificar',
     EstadoProducto.descontinuado => 'descontinuado',
   };
+
+  static EstadoProducto desdeSql(String s) => EstadoProducto.values.firstWhere(
+    (e) => e.sql == s,
+    orElse: () =>
+        throw ArgumentError.value(s, 'estado', 'no es un estado válido'),
+  );
+}
+
+/// Un producto tal como lo ve la pantalla. [stock] NULL = desconocido (regla 4).
+class ProductoVista {
+  ProductoVista({
+    required this.id,
+    required this.nombre,
+    required this.unidad,
+    required this.estado,
+    required this.favorito,
+    this.codigoOrigen,
+    this.fotoRuta,
+    this.precioVenta,
+  });
+  final String id;
+  final String nombre;
+  final String unidad;
+  final EstadoProducto estado;
+  final bool favorito;
+  final String? codigoOrigen;
+  final String? fotoRuta;
+  final int? precioVenta; // NULL = sin precio todavía
+}
+
+/// Minúsculas y sin tildes, para buscar «limón» con «LIMON».
+String normalizar(String s) {
+  const de = 'áàäâéèëêíìïîóòöôúùüûñ';
+  const a = 'aaaaeeeeiiiioooouuuun';
+  final b = StringBuffer();
+  for (final c in s.trim().toLowerCase().split('')) {
+    final i = de.indexOf(c);
+    b.write(i >= 0 ? a[i] : c);
+  }
+  return b.toString();
+}
+
+/// Un movimiento como lo muestra la pantalla «Caja de hoy».
+class MovimientoVista {
+  MovimientoVista({
+    required this.id,
+    required this.tipo,
+    required this.fecha,
+    required this.montoCentavos,
+    required this.anulado,
+    this.producto,
+    this.cuenta,
+    this.cantidad,
+    this.nota,
+  });
+  final String id;
+  final String tipo; // venta, fiado, consumo_propio, cobro, compra, gasto
+  final int? fecha;
+  final int montoCentavos;
+  final bool anulado;
+  final String? producto;
+  final String? cuenta;
+  final int? cantidad;
+  final String? nota;
+}
+
+/// Resumen de un período (todo calculado, nada guardado: regla 6).
+class Resumen {
+  Resumen({
+    required this.ventas,
+    required this.fiado,
+    required this.consumoPropio,
+    required this.cobros,
+    required this.compras,
+    required this.gastos,
+  });
+  final int ventas, fiado, consumoPropio, cobros, compras, gastos;
+
+  /// Efectivo que entró menos el que salió.
+  int get caja => ventas + cobros - compras - gastos;
+}
+
+class CuentaVista {
+  CuentaVista(this.id, this.nombre, this.propia);
+  final String id;
+  final String nombre;
+  final bool propia;
 }
 
 /// Tipos de venta de un producto: contado, fiado a un cliente o consumo de la abuela.
@@ -135,6 +222,15 @@ class Libro {
     if (tipo != TipoSalida.venta && cuentaId == null) {
       throw ReglaRota('Falta elegir de quién es la cuenta.');
     }
+    if (cuentaId != null && tipo != TipoSalida.venta) {
+      final t = await _tipoCuenta(cuentaId);
+      if (tipo == TipoSalida.consumoPropio && t != 'propia') {
+        throw ReglaRota('El consumo propio va a la cuenta de la abuela.');
+      }
+      if (tipo == TipoSalida.fiado && t != 'cliente') {
+        throw ReglaRota('El fiado va a la cuenta de un cliente.');
+      }
+    }
     final costo = await precioActual(productoId, esVenta: false);
     return _insertar(
       tipo: switch (tipo) {
@@ -195,8 +291,22 @@ class Libro {
     );
   }
 
-  Future<int> saldoCuenta(String cuentaId) =>
-      db.saldoCuenta(cuentaId).getSingle();
+  Future<int> saldoCuenta(String cuentaId) async {
+    await _tipoCuenta(cuentaId);
+    return db.saldoCuenta(cuentaId).getSingle();
+  }
+
+  /// Tipo de una cuenta ('cliente' o 'propia'); avisa si no existe.
+  Future<String> _tipoCuenta(String cuentaId) async {
+    final f = await db
+        .customSelect(
+          'SELECT tipo FROM cuentas WHERE id = ?',
+          variables: [Variable.withString(cuentaId)],
+        )
+        .getSingleOrNull();
+    if (f == null) throw ReglaRota('Esa cuenta no existe.');
+    return f.read<String>('tipo');
+  }
 
   /// Caja entre [desde] (incluido) y [hasta] (excluido), en milisegundos.
   Future<int> cajaEntre(int desde, int hasta) =>
@@ -204,6 +314,251 @@ class Libro {
 
   /// Cuántos movimientos tienen fecha dudosa y no entran en la caja hasta revisarlos.
   Future<int> porRevisarFecha() => db.porRevisarFecha().getSingle();
+
+  // ===== Catálogo (etapa 2: F02, F04, F05, F06) =====
+
+  /// Busca productos por nombre (sin importar mayúsculas). Favoritos primero, después por nombre.
+  /// Por defecto no muestra los descontinuados.
+  Future<List<ProductoVista>> buscarProductos(
+    String texto, {
+    Set<EstadoProducto>? estados,
+  }) async {
+    final permitidos =
+        (estados ??
+                {
+                  EstadoProducto.activo,
+                  EstadoProducto.pendienteVerificar,
+                  EstadoProducto.inactivo,
+                })
+            .map((e) => e.sql)
+            .toList();
+    final marcas = List.filled(permitidos.length, '?').join(', ');
+    final buscado = normalizar(texto.replaceAll('%', '').replaceAll('_', ''));
+    final filas = await db
+        .customSelect(
+          'SELECT p.id, p.nombre, p.unidad, p.estado, p.favorito, p.codigo_origen, p.foto_ruta, '
+          '(SELECT pr.centavos FROM precios pr WHERE pr.producto_id = p.id AND pr.tipo = \'venta\' '
+          ' AND pr.vigente_desde <= ? ORDER BY pr.vigente_desde DESC, pr.creado_en DESC LIMIT 1) AS precio '
+          'FROM productos p WHERE p.estado IN ($marcas) '
+          'ORDER BY p.favorito DESC, lower(p.nombre)',
+          variables: [
+            Variable.withInt(_reloj()),
+            ...permitidos.map(Variable.withString),
+          ],
+          readsFrom: {db.productos, db.precios},
+        )
+        .get();
+    // El filtro por texto va en Dart: lower() de SQLite no entiende tildes ni la ñ.
+    // (Unos cientos de productos: no hace falta índice.)
+    return filas
+        .where((r) => normalizar(r.read<String>('nombre')).contains(buscado))
+        .map(
+          (r) => ProductoVista(
+            id: r.read<String>('id'),
+            nombre: r.read<String>('nombre'),
+            unidad: r.read<String>('unidad'),
+            estado: EstadoSql.desdeSql(r.read<String>('estado')),
+            favorito: r.read<int>('favorito') == 1,
+            codigoOrigen: r.read<String?>('codigo_origen'),
+            fotoRuta: r.read<String?>('foto_ruta'),
+            precioVenta: r.read<int?>('precio'),
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> cambiarEstado(String productoId, EstadoProducto estado) =>
+      _actualizarProducto(
+        productoId,
+        'estado',
+        Variable.withString(estado.sql),
+      );
+
+  Future<void> renombrar(String productoId, String nombre) async {
+    if (nombre.trim().isEmpty) {
+      throw ReglaRota('El nombre no puede quedar vacío.');
+    }
+    await _actualizarProducto(
+      productoId,
+      'nombre',
+      Variable.withString(nombre.trim()),
+    );
+  }
+
+  Future<void> marcarFavorito(String productoId, bool favorito) =>
+      _actualizarProducto(
+        productoId,
+        'favorito',
+        Variable.withInt(favorito ? 1 : 0),
+      );
+
+  Future<void> ponerFoto(String productoId, String? rutaFoto) =>
+      _actualizarProducto(productoId, 'foto_ruta', Variable<String>(rutaFoto));
+
+  Future<void> _actualizarProducto(
+    String id,
+    String columna,
+    Variable valor,
+  ) async {
+    final n = await db.customUpdate(
+      'UPDATE productos SET $columna = ? WHERE id = ?',
+      variables: [valor, Variable.withString(id)],
+      updates: {db.productos},
+      updateKind: UpdateKind.update,
+    );
+    if (n == 0) throw ReglaRota('Ese producto no existe.');
+  }
+
+  /// Historial de precios, del más nuevo al más viejo (nunca se pisa: regla 2).
+  Future<List<int>> historialPrecios(
+    String productoId, {
+    required bool esVenta,
+  }) async {
+    final filas = await db
+        .historialPrecios(productoId, esVenta ? 'venta' : 'compra')
+        .get();
+    return filas.map((f) => f.centavos).toList();
+  }
+
+  /// La abuela contó cuántos hay. A partir de acá el stock se conoce.
+  Future<String> registrarConteo(
+    String productoId,
+    int cantidad, {
+    String? nota,
+  }) async {
+    if (cantidad < 0) {
+      throw ReglaRota('La cantidad contada no puede ser negativa.');
+    }
+    final id = _nuevoId();
+    final ahora = _reloj();
+    await db.customInsert(
+      'INSERT INTO conteos (id, producto_id, cantidad, fecha, usuario, nota, creado_en) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      variables: [
+        Variable.withString(id),
+        Variable.withString(productoId),
+        Variable.withInt(cantidad),
+        Variable.withInt(ahora),
+        Variable.withString(Usuario.abuela.name),
+        Variable<String>(nota),
+        Variable.withInt(ahora),
+      ],
+      updates: {db.conteos},
+    );
+    return id;
+  }
+
+  /// Stock calculado. NULL = desconocido / pendiente de conteo (regla 4). Nunca 0 inventado.
+  Future<int?> stock(String productoId) =>
+      db.stockProducto(productoId).getSingle();
+
+  // ===== Lecturas para las pantallas (etapa 3) =====
+
+  /// Resumen entre [desde] (incluido) y [hasta] (excluido), sin anulados.
+  Future<Resumen> resumenEntre(int desde, int hasta) async {
+    final filas = await db
+        .customSelect(
+          'SELECT tipo, coalesce(sum(monto_centavos), 0) AS total FROM movimientos_vigentes '
+          'WHERE fecha >= ? AND fecha < ? GROUP BY tipo',
+          variables: [Variable.withInt(desde), Variable.withInt(hasta)],
+          readsFrom: {db.movimientos},
+        )
+        .get();
+    final t = {
+      for (final f in filas) f.read<String>('tipo'): f.read<int>('total'),
+    };
+    return Resumen(
+      ventas: t['venta'] ?? 0,
+      fiado: t['fiado'] ?? 0,
+      consumoPropio: t['consumo_propio'] ?? 0,
+      cobros: t['cobro'] ?? 0,
+      compras: t['compra'] ?? 0,
+      gastos: t['gasto'] ?? 0,
+    );
+  }
+
+  /// Movimientos del período (sin las filas de anulación), del más nuevo al más viejo.
+  /// [Movimiento.anulado] dice si ya se anuló.
+  Future<List<MovimientoVista>> movimientosEntre(int desde, int hasta) async {
+    final filas = await db
+        .customSelect(
+          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.nota, '
+          'p.nombre AS producto, c.nombre AS cuenta, '
+          'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado '
+          'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
+          'LEFT JOIN cuentas c ON c.id = m.cuenta_id '
+          "WHERE m.tipo <> 'anulacion' AND m.fecha >= ? AND m.fecha < ? "
+          'ORDER BY m.fecha DESC, m.creado_en DESC, m.rowid DESC',
+          variables: [Variable.withInt(desde), Variable.withInt(hasta)],
+          readsFrom: {db.movimientos, db.productos, db.cuentas},
+        )
+        .get();
+    return filas
+        .map(
+          (r) => MovimientoVista(
+            id: r.read<String>('id'),
+            tipo: r.read<String>('tipo'),
+            fecha: r.read<int?>('fecha'),
+            montoCentavos: r.read<int>('monto_centavos'),
+            anulado: r.read<int>('anulado') == 1,
+            producto: r.read<String?>('producto'),
+            cuenta: r.read<String?>('cuenta'),
+            cantidad: r.read<int?>('cantidad'),
+            nota: r.read<String?>('nota'),
+          ),
+        )
+        .toList();
+  }
+
+  /// Cuentas de clientes (sin la propia), por nombre.
+  Future<List<CuentaVista>> cuentasClientes() async {
+    final filas = await db
+        .customSelect(
+          "SELECT id, nombre FROM cuentas WHERE tipo = 'cliente' ORDER BY lower(nombre)",
+          readsFrom: {db.cuentas},
+        )
+        .get();
+    return filas
+        .map(
+          (r) => CuentaVista(
+            r.read<String>('id'),
+            r.read<String>('nombre'),
+            false,
+          ),
+        )
+        .toList();
+  }
+
+  /// La cuenta de consumo propio de la abuela; la crea la primera vez.
+  Future<String> cuentaPropia() => db.transaction(() async {
+    final r = await db
+        .customSelect("SELECT id FROM cuentas WHERE tipo = 'propia'")
+        .getSingleOrNull();
+    if (r != null) return r.read<String>('id');
+    return crearCuenta('Para mí', propia: true);
+  });
+
+  /// Vende varios productos juntos (un «ticket»): todos con el mismo grupo, todo o nada.
+  Future<String> registrarVentaVarios(
+    Map<String, int> cantidades, {
+    TipoSalida tipo = TipoSalida.venta,
+    String? cuentaId,
+  }) async {
+    if (cantidades.isEmpty) throw ReglaRota('No hay nada para cobrar.');
+    final grupo = _nuevoId();
+    return await db.transaction(() async {
+      for (final e in cantidades.entries) {
+        await registrarSalida(
+          e.key,
+          e.value,
+          tipo: tipo,
+          cuentaId: cuentaId,
+          grupoId: grupo,
+        );
+      }
+      return grupo;
+    });
+  }
 
   Future<String> _insertar({
     required String tipo,

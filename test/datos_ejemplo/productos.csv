@@ -1,0 +1,9 @@
+codigo_origen,nombre,unidad,estado
+P-0001,Gaseosa 500 ml,unidad,activo
+P-0002,"Arroz, bolsa 1 kg",paquete,
+T-001,Pan de batalla,unidad,pendiente_verificar
+P-0003|T-002,Aceite 900 ml,unidad,activo
+X-9,Código malo,unidad,activo
+P-0004,,unidad,activo
+P-0005,Estado malo,unidad,agotado
+P-0006,Fila con columnas de más,unidad,activo,extra

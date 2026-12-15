@@ -54,6 +54,11 @@ Detalle y nivel de evidencia en `PLAN_DIRECTOR.md`.
 - **D-24** Usuarios en la base: `abuela` e `importacion`. Solo ellos ponen precios (regla 3 impuesta en la base). El familiar no escribe.
 - **D-25** `INSERT OR REPLACE` bloqueado (trigger por id repetido + `PRAGMA recursive_triggers = ON`): era un hueco real del append-only, encontrado por el revisor y probado.
 
+## D-26 a D-28 — Etapa 2 (2026-12-15)
+- **D-26** Precios importados: provisionales, `vigente_desde = 0`. Cualquier precio que ponga la abuela manda (regla 3). Ids de importación = UUID v5 del contenido + número de repetición: reimportar o reordenar no duplica.
+- **D-27** Búsqueda de productos: el filtro de texto va en Dart (minúsculas y sin tildes); `lower()` de SQLite no entiende «Ó» ni «ñ».
+- **D-28** El esquema v1 nunca se instaló en un teléfono: su dump se regeneró (estaba viejo) y la migración v1→v2 no trata códigos de origen repetidos. Desde el primer APK que se instale en el Honor, **ningún dump viejo se toca** y toda versión nueva lleva migración con test.
+
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
 - La sesión de Grok corrió con un modelo de terceros dentro de Grok Build (no con un modelo Grok). Revisar `/usage` por posible gasto de crédito prepago.
