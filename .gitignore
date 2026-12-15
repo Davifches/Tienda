@@ -17,5 +17,5 @@ android/key.properties
 # Firebase: nunca la config real (PRIVACIDAD.md)
 google-services.json
 
-# Obsidian: estado de ventanas de cada computadora
-boveda-tienda/.obsidian/workspace*.json
+# Obsidian: ajustes de cada computadora
+boveda-tienda/.obsidian/
