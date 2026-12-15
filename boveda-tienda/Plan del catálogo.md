@@ -35,6 +35,7 @@ La cantidad es aparte y opcional: solo para lo que ella quiera contar.
 | Cantidad | «Sin contar» | Contada solo en lo que importa |
 
 ## Ajustes a la app
+- **Contar 5 por semana** (beta 2.1): los más vendidos, se puede saltar. Con eso se llena el anillo de cantidad y «Qué comprar». Detalle: `mensajes/022`.
 - **Repaso de 5 por día** (beta 3): Inicio ofrece «Repasar 5 precios», empezando por lo más vendido. Se puede ignorar, sin avisos que molesten.
 - **«Falta este producto»** (beta 3): después de un «Monto suelto» se puede poner nombre o foto, para agregarlo más tarde. No frena la venta.
 - **Aviso de costo** (beta 3): compara la compra nueva con la anterior y propone; ella decide.

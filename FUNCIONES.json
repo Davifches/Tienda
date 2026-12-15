@@ -209,6 +209,27 @@
       "dueño": "grok",
       "passes": false,
       "evidencia": ""
+    },
+    {
+      "id": "F30",
+      "que": "Cobrar con QR, confirmar que llegó y verlo en el historial sin sumarlo a los billetes",
+      "dueño": "claude",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F31",
+      "que": "Ver cuánto se vendió, lo que más se vende y qué conviene comprar",
+      "dueño": "grok",
+      "passes": false,
+      "evidencia": ""
+    },
+    {
+      "id": "F32",
+      "que": "Contar 5 productos por semana y ver cuánto queda con un anillo",
+      "dueño": "grok",
+      "passes": false,
+      "evidencia": ""
     }
   ]
 }

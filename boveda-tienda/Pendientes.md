@@ -16,7 +16,8 @@ En cada punto, ver qué puede hacer Grok en paralelo.
 - [ ] **Beta 2** (orden 1 del buzón, [[Plan de la beta 2]]): catálogo, fotos, precios de referencia, repaso de precios, pantallas nuevas
 - [ ] Arreglar lo que salga de la beta
 - [ ] Firma definitiva, con el sí del dueño, y fotos dentro de la copia: antes de dársela a la abuela
-- [ ] Beta 3: cierre del día, QR, deudas con proveedores, ganancias y los ajustes de [[Plan del catálogo]]
+- [ ] **Beta 2.1** (orden 4): fotos que faltan, cobrar con QR e historial, estadísticas, qué comprar y contar 5
+- [ ] Beta 3: cierre del día, QR de facturas, deudas con proveedores, ganancias y los ajustes de [[Plan del catálogo]]
 
 ## Lo que encontró el dueño en la beta
 -

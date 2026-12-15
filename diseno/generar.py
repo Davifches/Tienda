@@ -20,7 +20,7 @@ def dib(tipo, c, s=84):
 
 def ico(d, s=34, c='currentColor'):
     return f'<svg viewBox="0 0 24 24" width="{s}" height="{s}" fill="none" stroke="{c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="{d}"/></svg>'
-I = dict(atras='M15 5l-7 7 7 7', lupa='M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM20 20l-4.8-4.8', persona='M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 3.500-7 8-7s8 2 8 7',
+I = dict(barras='M5 20v-7M12 20V5M19 20v-11',atras='M15 5l-7 7 7 7', lupa='M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM20 20l-4.8-4.8', persona='M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-5 3.500-7 8-7s8 2 8 7',
   caja='M3 8h18v12H3zM7 8V4h10v4M9 14h6', prod='M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', camion='M2 6h12v11H2zM14 10h4l4 4v3h-8M6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4z',
   gasto='M12 4v14M6 12l6 6 6-6M4 21h16', tag='M3 12l9-9h8v8l-9 9zM16 8h.01', bolsa='M5 8h14l1 13H4zM8.500 8a3.500 3.500 0 017 0', camara='M3 8h4l2-3h6l2 3h4v11H3zM12 16.500a3.500 3.500 0 100-7 3.500 3.500 0 000 7z',
   copia='M12 3v11M7 10l5 5 5-5M4 20h16', borrar='M8 6h13v12H8l-5-6zM12 10l5 4M17 10l-5 4')
@@ -46,7 +46,7 @@ def inicio():
     return pant(f'<div style="padding:18px 16px 12px;display:flex;align-items:baseline;justify-content:space-between"><h1 style="margin:0;font-size:30px;font-weight:800;color:{TINTA}">Mi tienda</h1><span style="font-size:18px;color:{GRIS}">martes 15</span></div><div style="padding:0 16px;display:flex;flex-direction:column;gap:12px">'
       + a('Vender', f'{LLENO}background:{TINTA};color:#fff;height:136px;font-size:42px;gap:18px', ico(I['bolsa'],58,AMARILLO)+'<span>Vender</span>')
       + f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{g}</div>'
-      + b(f'{LLENO}background:transparent;border:2px solid {TINTA};color:{TINTA};height:64px;font-size:21px', ico(I['copia'],28)+'<span>Guardar copia</span>') + '</div>')
+      + f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{a("Numeros",f"{LLENO}background:#fff;color:{TINTA};height:64px;font-size:19px",ico(I["barras"],28)+"<span>Cómo va</span>")}' + b(f'{LLENO}background:transparent;border:2px solid {TINTA};color:{TINTA};height:64px;font-size:19px', ico(I['copia'],26)+'<span>Guardar copia</span>') + '</div></div>')
 
 def vender():
     P = [('Gaseosa cola retornable 2 L','botella','#A83232','13,00',1,2),('Arroz 1 kg','bolsa','#3F7D58','14,00',0,0),('Fideo 400 g','bolsa','#C77700','6,50',0,1),('Leche 1 L','caja','#3C78B4','7,00',1,0)]
@@ -93,6 +93,7 @@ def cobrar():
     def bil(n): return a('Vuelto', f'{LLENO}background:#fff;border:3px solid {TINTA};color:{TINTA};height:96px;font-size:34px', f'Bs {n}')
     return pant(cab('Cobrar','Vender')+f'<div style="background:#fff;padding:4px 16px 20px;text-align:center"><div style="font-size:21px;color:{GRIS}">Total</div><div style="font-size:60px;font-weight:800;line-height:1.1">Bs 32,50</div></div><div style="padding:20px 16px 18px;flex:1;display:flex;flex-direction:column;gap:12px"><h2 style="margin:0;font-size:25px;font-weight:800">¿Con cuánto te paga?</h2>'
       + f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">{bil(50)}{bil(100)}{bil(200)}{a("Monto",f"{LLENO}background:#fff;border:2px solid {TINTA};color:{TINTA};height:96px;font-size:23px","Otro monto")}</div>'
+      + a('CobroQR', f'{LLENO}background:{TINTA};color:#fff;height:80px;font-size:26px', 'Me paga con QR')
       + a('Vender', f'{LLENO}margin-top:auto;background:{VERDE};color:#fff;height:88px;font-size:28px','Me dio justo')+'</div>')
 
 def vuelto():
@@ -105,13 +106,51 @@ def caja():
     return pant(cab('Caja de hoy')+f'<div style="background:#fff;padding:4px 16px 22px"><div style="font-size:21px;color:{GRIS}">Debería haber</div><div style="font-size:58px;font-weight:800;line-height:1.1">Bs 236,50</div></div><div style="padding:20px 16px;display:flex;flex-direction:column;gap:14px">{f("Empecé el día con","Bs 100,00")}{f("Vendí","+ Bs 187,50",VERDE)}{f("Me pagaron fiado","+ Bs 20,00",VERDE)}{f("Compré mercadería","− Bs 61,00",ROJO)}{f("Gasté","− Bs 10,00",ROJO)}<div style="border-top:3px solid {TINTA};padding-top:14px">{f("Debería haber","Bs 236,50")}</div></div>'
       + f'<div style="margin-top:auto;padding:0 16px 18px;display:flex;flex-direction:column;gap:10px">{a("Monto",f"{LLENO}background:{TINTA};color:#fff;height:80px;font-size:26px","Contar la plata")}<div style="font-size:19px;color:{GRIS};text-align:center">Fiado de hoy: Bs 15,00. No está en la caja.</div></div>')
 
+def anillo(hay, de, s=76):
+    """Cuánto queda. Sin conteo: punteado y «?», nunca un número inventado."""
+    if hay is None:
+        return f'<svg viewBox="0 0 80 80" width="{s}" height="{s}" role="img" aria-label="Sin contar" style="flex:none"><circle cx="40" cy="40" r="33" fill="none" stroke="{GRIS}" stroke-width="5" stroke-dasharray="7 8"/><text x="40" y="51" text-anchor="middle" font-size="32" font-weight="800" fill="{GRIS}">?</text></svg>'
+    v = 207.3; c = ROJO if hay/de <= .25 else TINTA
+    return f'<svg viewBox="0 0 80 80" width="{s}" height="{s}" role="img" aria-label="Quedan {hay}" style="flex:none"><circle cx="40" cy="40" r="33" fill="none" stroke="#C9D0E4" stroke-width="10"/><circle cx="40" cy="40" r="33" fill="none" stroke="{c}" stroke-width="10" stroke-linecap="round" stroke-dasharray="{v*hay/de:.1f} {v}" transform="rotate(-90 40 40)"/><text x="40" y="51" text-anchor="middle" font-size="30" font-weight="800" fill="#14172B">{hay}</text></svg>'
+
+def numeros():
+    P = [('Gaseosa cola 2 L','botella','#A83232',42),('Leche 1 L','caja','#3C78B4',31),('Pan','bolsa','#C77700',28),('Arroz 1 kg','bolsa','#3F7D58',17),('Helado de crema','helado','#D0567A',12)]
+    f = ''.join(f'<div style="display:flex;align-items:center;gap:12px">{dib(d,c,50)}<div style="flex:1"><div style="display:flex;justify-content:space-between;font-size:20px;font-weight:700"><span>{n}</span><span>{q}</span></div><div style="height:10px;border-radius:5px;background:{FONDO};margin-top:6px"><div style="height:10px;border-radius:5px;background:{TINTA};width:{q/42*100:.0f}%"></div></div></div></div>' for n,d,c,q in P)
+    t = f'{LLENO}border-radius:10px;height:56px;font-size:20px;'
+    return pant(cab('Cómo va la tienda')+f'<div style="background:#fff;padding:2px 16px 18px"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px"><span style="{t}background:{TINTA};color:#fff">Esta semana</span>{b(t+f"background:{FONDO};color:{TINTA}","Este mes")}</div><div style="font-size:20px;color:{GRIS}">Vendiste</div><div style="font-size:50px;font-weight:800;line-height:1.1">Bs 1.240</div><div style="font-size:19px;color:{VERDE};font-weight:700">Bs 90 más que la semana pasada</div></div>'
+      + f'<div style="margin:14px 12px 0;background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px"><h2 style="margin:0;font-size:23px;font-weight:800">Lo que más se vende</h2>{f}</div>'
+      + f'<div style="margin-top:auto;padding:0 12px 16px">{a("Comprar",f"{LLENO}background:{TINTA};color:#fff;height:76px;font-size:25px","Qué conviene comprar")}</div>')
+
+def comprar():
+    P = [('Gaseosa cola 2 L',3,24,'Alcanza para 1 día'),('Leche 1 L',5,12,'Alcanza para 2 días'),('Pan',None,0,'Vendiste 28 esta semana'),('Helado de crema',None,0,'Vendiste 12 esta semana'),('Arroz 1 kg',18,20,'Alcanza para 1 semana')]
+    f = ''.join(f'<div style="background:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:14px">{anillo(h,d)}<div><div style="font-size:22px;font-weight:800;line-height:1.15">{n}</div><div style="font-size:18px;color:{GRIS};margin-top:3px;line-height:1.25">{t}{". Fijate si queda" if h is None else ""}</div></div></div>' for n,h,d,t in P)
+    return pant(cab('Qué comprar','Numeros')+f'<div style="padding:14px 12px;display:flex;flex-direction:column;gap:10px"><div style="font-size:19px;color:{GRIS};line-height:1.3">Según lo que vendés. Vos decidís qué pedir.</div>{f}</div><div style="margin-top:auto;padding:0 12px 16px">{a("Contar",f"{LLENO}background:{TINTA};color:#fff;height:76px;font-size:25px","Contar 5 productos")}</div>')
+
+def contar():
+    def k(t,e): return b(f'background:#fff;border:3px solid {TINTA};color:{TINTA};width:88px;height:88px;border-radius:14px;font-size:44px;font-weight:800',t,e)
+    g = f'{LLENO}height:80px;font-size:26px;'
+    return pant(cab('Contar','Comprar')+f'<div style="padding:12px 16px;font-size:20px;color:{GRIS}">Producto 2 de 5. Una vez por semana.</div><div style="margin:0 16px;background:#fff;border-radius:14px;padding:22px 16px 26px;display:flex;flex-direction:column;align-items:center;gap:14px">{dib("caja","#3C78B4",140)}<h2 style="margin:0;font-size:29px;font-weight:800">Leche 1 L</h2><div style="font-size:21px;color:{GRIS}">¿Cuántas te quedan?</div></div>'
+      + f'<div style="display:flex;align-items:center;justify-content:space-between;padding:26px 24px">{k("−","Una menos")}<span style="font-size:76px;font-weight:800;line-height:1">5</span>{k("+","Una más")}</div>'
+      + f'<div style="margin-top:auto;padding:0 16px 18px;display:flex;flex-direction:column;gap:10px">{a("Comprar",g+f"background:{VERDE};color:#fff","Quedan 5")}{a("Comprar",f"{LLENO}background:#fff;color:{TINTA};height:64px;font-size:21px","Ahora no")}</div>')
+
+def cobroqr():
+    import random
+    z = random.Random(7); n = 21
+    esq = lambda x,y: any(x0<=x<x0+8 and y0<=y<y0+8 for x0,y0 in ((0,0),(n-8,0),(0,n-8)))
+    m = ''.join(f'<rect x="{x}" y="{y}" width="1" height="1"/>' for y in range(n) for x in range(n) if not esq(x,y) and z.random()<.48)
+    o = ''.join(f'<path d="M{x} {y}h7v7h-7zM{x+1} {y+1}v5h5v-5z" fill-rule="evenodd"/><rect x="{x+2}" y="{y+2}" width="3" height="3"/>' for x,y in ((0,0),(n-7,0),(0,n-7)))
+    qr = f'<svg viewBox="-1 -1 {n+2} {n+2}" width="262" height="262" role="img" aria-label="QR de ejemplo" style="background:#fff" fill="#14172B">{m}{o}</svg>'
+    return pant(cab('Cobrar con QR','Cobrar')+f'<div style="background:#fff;padding:0 16px 14px;display:flex;flex-direction:column;align-items:center"><div style="font-size:52px;font-weight:800;line-height:1.15">Bs 32,50</div>{qr}<div style="font-size:19px;color:{GRIS};text-align:center">Que escanee y ponga Bs 32,50</div></div>'
+      + f'<div style="padding:18px 16px;flex:1;display:flex;flex-direction:column;gap:10px"><h2 style="margin:0;font-size:25px;font-weight:800">¿Te llegó el aviso del banco?</h2><div style="font-size:19px;line-height:1.3;color:{ROJO};font-weight:700">Mirá tu celular, no el del cliente.</div><div style="margin-top:auto;display:flex;flex-direction:column;gap:10px">{a("Vender",f"{LLENO}background:{VERDE};color:#fff;height:80px;font-size:28px","Sí, me llegó")}{a("Vender",f"{LLENO}background:#fff;border:2px solid {TINTA};color:{TINTA};height:64px;font-size:21px","Todavía no, anotar igual")}</div></div>')
+
 def factura():
     def op(ic,t,sub): return b(f'background:#fff;border-radius:14px;padding:16px;min-height:128px;color:{TINTA};display:flex;align-items:center;gap:16px;text-align:left;width:100%', ico(ic,46)+f'<span><span style="display:block;font-size:24px;font-weight:800;line-height:1.15">{t}</span><span style="display:block;font-size:18px;color:{GRIS};margin-top:4px;line-height:1.25">{sub}</span></span>')
     qr='M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2'
     return pant(cab('Llegó mercadería')+f'<div style="padding:16px;display:flex;flex-direction:column;gap:12px"><h2 style="margin:0;font-size:24px;font-weight:800">¿Qué papel te dieron?</h2>{op(qr,"Factura con código QR","Apuntá la cámara al cuadrito")}{op(I["camara"],"Nota de entrega o recibo","Sacale una foto y poné el total")}{op(I["gasto"],"Ninguno","Poné solo cuánto pagaste")}</div><div style="margin-top:auto;background:#fff;padding:18px 16px;font-size:19px;line-height:1.35;color:{GRIS}">Después elegís si ya lo pagaste o si lo debés.</div>')
 
 S = [('Main','Inicio',inicio()),('Vender','Vender',vender()),('Estantes','Estantes',estantes()),('Monto','Monto suelto',monto()),('Producto','Producto',producto()),('Repaso','Repasar precios',repaso()),
-     ('Cobrar','Cobrar',cobrar()),('Vuelto','Vuelto',vuelto()),('Caja','Caja de hoy',caja()),('Factura','Llegó mercadería (beta 3)',factura())]
+     ('Cobrar','Cobrar',cobrar()),('Vuelto','Vuelto',vuelto()),('Caja','Caja de hoy',caja()),('Factura','Llegó mercadería (beta 3)',factura()),
+     ('CobroQR','Cobrar con QR (beta 2.1)',cobroqr()),('Numeros','Cómo va la tienda (beta 2.1)',numeros()),('Comprar','Qué comprar (beta 2.1)',comprar()),('Contar','Contar 5 por semana (beta 2.1)',contar())]
 FONT = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap">'
 aqui = pathlib.Path(__file__).parent
 cuerpo = ''.join(f'<figure id="{i}" style="margin:0"><figcaption style="font:700 18px Verdana;margin:0 0 10px">{t}</figcaption>{h}</figure>' for i,t,h in S)

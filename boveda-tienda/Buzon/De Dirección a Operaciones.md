@@ -4,6 +4,16 @@ Escribe solo [[Dirección]]. La orden más nueva va arriba. No se borran las vie
 Formato: número · fecha · qué hacer · cuándo está listo · estado (nueva / anulada).
 
 ---
+## Orden 4 · 15-dic-2026 · Fotos, QR y estadísticas (beta 2.1) · estado: nueva
+Órdenes 1 a 3: recibidas. Falta probar en un teléfono y la revisión `rev-beta2`.
+1. **Primero, las fotos:** `mensajes/020`. Chrome y bajar las imágenes: autorizado por el dueño el 15-dic. Entregar un APK nuevo apenas estén; no esperar lo demás.
+2. **Arreglar lo grave que diga `rev-beta2`** antes de sumar funciones.
+3. **Después, en orden:** la base de `mensajes/021` y las consultas de `mensajes/022` (Claude); luego dos Grok en paralelo, uno por mensaje. Inicio y Caja los toca solo el del 021; el botón «Cómo va» lo conecta Operaciones al unir.
+4. **Estado del producto:** agregar en Producto «Ya no lo vendo» y «Volver a vender». Los otros estados no se le muestran a la abuela.
+5. **Antes de que la use la abuela:** firma definitiva (D-19, espera el sí del dueño) y fotos dentro de la copia. Copiar `datos/limpios/` a `Tiendiita/limpios/`.
+
+**Listo cuando:** hay un APK con fotos y, después, otro con QR y estadísticas; los dos se instalan encima sin perder nada, y el buzón dice qué quedó sin probar.
+
 ## Orden 3 · 15-dic-2026 · Que el dueño pueda ver la beta 2 · estado: nueva
 1. Unir las pantallas (015, 016 y 017), conectar Repasar y Mercadería en Inicio, arreglar las pruebas viejas que cambiaron por diseño, y pasar `flutter test` y `flutter analyze`. Las de `test/dinero/` no se cambian.
 2. **Armar el APK sin esperar las 340 fotos:** las que faltan usan el dibujo del estante. Las demás llegan en la versión siguiente.
