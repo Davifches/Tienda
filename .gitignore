@@ -1,0 +1,18 @@
+datos/originales/
+# Flutter / Dart
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.idea/
+*.iml
+android/local.properties
+android/.gradle/
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/key.properties
+*.jks
+*.keystore
+# Firebase: nunca la config real (PRIVACIDAD.md)
+google-services.json

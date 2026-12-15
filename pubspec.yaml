@@ -1,0 +1,25 @@
+name: tienda
+description: "Cuentas de una tienda de barrio (offline, en español)."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  uuid: ^4.7.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.1
+
+flutter:
+  uses-material-design: true

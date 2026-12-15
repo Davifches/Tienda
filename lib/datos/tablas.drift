@@ -1,0 +1,172 @@
+-- Esquema de la tienda. Reglas: AGENTS.md (1 a 9) y DECISIONES.md (D-02, D-03, D-18).
+-- Dinero: INTEGER en centavos de boliviano. Fechas: INTEGER, milisegundos desde 1970 (UTC).
+-- Tablas STRICT: SQLite rechaza un REAL (ej. 4.35) en una columna INTEGER.
+-- Cambiar este archivo = nueva versión de esquema + `dart run drift_dev make-migrations` + tests.
+
+CREATE TABLE productos (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  codigo_origen TEXT,                       -- P-xxxx / T-xxx de los datos viejos
+  nombre TEXT NOT NULL CHECK (length(trim(nombre)) > 0),
+  unidad TEXT NOT NULL DEFAULT 'unidad',
+  estado TEXT NOT NULL DEFAULT 'pendiente_verificar'
+    CHECK (estado IN ('activo', 'inactivo', 'pendiente_verificar', 'descontinuado')),
+  foto_ruta TEXT,                           -- archivo chico en el teléfono; NULL = sin foto
+  favorito INTEGER NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1)),
+  creado_en INTEGER NOT NULL
+) STRICT;
+-- No hay columna de stock: stock desconocido = NULL (regla 4). Se calculará desde conteos (etapa 2).
+
+CREATE TABLE cuentas (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  nombre TEXT NOT NULL CHECK (length(trim(nombre)) > 0),
+  tipo TEXT NOT NULL CHECK (tipo IN ('cliente', 'propia')),   -- 'propia' = consumo de la abuela
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX una_sola_cuenta_propia ON cuentas (tipo) WHERE tipo = 'propia';
+
+-- Historial de precios: un precio nuevo es una fila nueva (regla 2).
+CREATE TABLE precios (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  producto_id TEXT NOT NULL REFERENCES productos (id),
+  tipo TEXT NOT NULL CHECK (tipo IN ('venta', 'compra')),
+  centavos INTEGER NOT NULL CHECK (centavos >= 0),
+  vigente_desde INTEGER NOT NULL,
+  usuario TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')),
+  fuente TEXT,
+  confianza TEXT CHECK (confianza IN ('alta', 'media', 'baja')),
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX precios_por_producto ON precios (producto_id, tipo, vigente_desde);
+
+-- Libro de movimientos (append-only, regla 1). Cada fila lleva UUID hecho en el teléfono (regla 9).
+CREATE TABLE movimientos (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  tipo TEXT NOT NULL
+    CHECK (tipo IN ('venta', 'fiado', 'consumo_propio', 'cobro', 'compra', 'gasto', 'anulacion')),
+  fecha INTEGER,                            -- NULL solo si vino de importación con fecha dudosa (regla 8)
+  revisar_fecha INTEGER NOT NULL DEFAULT 0 CHECK (revisar_fecha IN (0, 1)),
+  usuario TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')),
+  grupo_id TEXT,                            -- varios productos de una misma venta
+  producto_id TEXT REFERENCES productos (id),
+  cuenta_id TEXT REFERENCES cuentas (id),
+  cantidad INTEGER CHECK (cantidad > 0),
+  precio_unitario_centavos INTEGER CHECK (precio_unitario_centavos >= 0),
+  costo_unitario_centavos INTEGER CHECK (costo_unitario_centavos >= 0),  -- NULL = costo desconocido
+  monto_centavos INTEGER NOT NULL CHECK (monto_centavos >= 0),
+  anula_id TEXT REFERENCES movimientos (id),
+  motivo TEXT,
+  nota TEXT,
+  creado_en INTEGER NOT NULL,
+  CHECK (fecha IS NOT NULL OR (usuario = 'importacion' AND revisar_fecha = 1)),
+  CHECK (tipo NOT IN ('cobro', 'compra', 'gasto') OR monto_centavos > 0),
+  CHECK ((tipo = 'anulacion') = (anula_id IS NOT NULL)),
+  CHECK (tipo <> 'anulacion' OR length(trim(coalesce(motivo, ''))) > 0),
+  CHECK (tipo NOT IN ('fiado', 'consumo_propio', 'cobro') OR cuenta_id IS NOT NULL),
+  CHECK (tipo NOT IN ('venta', 'fiado', 'consumo_propio')
+         OR (producto_id IS NOT NULL AND cantidad IS NOT NULL AND precio_unitario_centavos IS NOT NULL)),
+  CHECK (cantidad IS NULL OR precio_unitario_centavos IS NULL
+         OR monto_centavos = cantidad * precio_unitario_centavos)
+) STRICT;
+
+CREATE INDEX movimientos_por_fecha ON movimientos (fecha);
+CREATE INDEX movimientos_por_cuenta ON movimientos (cuenta_id);
+CREATE UNIQUE INDEX una_anulacion_por_movimiento ON movimientos (anula_id) WHERE anula_id IS NOT NULL;
+
+-- ===== Triggers: el historial no se pisa ni se borra (D-03) =====
+CREATE TRIGGER movimientos_sin_update BEFORE UPDATE ON movimientos
+BEGIN
+  SELECT RAISE(ABORT, 'movimientos es solo-agregar: para corregir, anular con motivo');
+END;
+
+CREATE TRIGGER movimientos_sin_delete BEFORE DELETE ON movimientos
+BEGIN
+  SELECT RAISE(ABORT, 'movimientos es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER precios_sin_update BEFORE UPDATE ON precios
+BEGIN
+  SELECT RAISE(ABORT, 'precios es solo-agregar: un precio nuevo es una fila nueva');
+END;
+
+CREATE TRIGGER precios_sin_delete BEFORE DELETE ON precios
+BEGIN
+  SELECT RAISE(ABORT, 'precios es solo-agregar: no se borra historial');
+END;
+
+-- INSERT OR REPLACE borra la fila vieja SIN disparar los triggers de DELETE
+-- (salvo recursive_triggers). Por eso se rechaza antes cualquier id repetido.
+CREATE TRIGGER movimientos_sin_reemplazo BEFORE INSERT ON movimientos
+WHEN EXISTS (SELECT 1 FROM movimientos WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'movimientos es solo-agregar: ese id ya existe');
+END;
+
+CREATE TRIGGER precios_sin_reemplazo BEFORE INSERT ON precios
+WHEN EXISTS (SELECT 1 FROM precios WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'precios es solo-agregar: ese id ya existe');
+END;
+
+CREATE TRIGGER productos_sin_delete BEFORE DELETE ON productos
+BEGIN
+  SELECT RAISE(ABORT, 'productos no se borran: se marcan inactivo o descontinuado');
+END;
+
+CREATE TRIGGER cuentas_sin_cambiar_tipo BEFORE UPDATE OF tipo ON cuentas
+WHEN NEW.tipo <> OLD.tipo
+BEGIN
+  SELECT RAISE(ABORT, 'cuentas: el tipo no se cambia (cambiaría el sentido del historial)');
+END;
+
+CREATE TRIGGER cuentas_sin_delete BEFORE DELETE ON cuentas
+BEGIN
+  SELECT RAISE(ABORT, 'cuentas no se borran: tienen historial');
+END;
+
+-- Una anulación apunta a un movimiento que existe, no a otra anulación, y por el mismo monto.
+CREATE TRIGGER anulacion_valida BEFORE INSERT ON movimientos
+WHEN NEW.tipo = 'anulacion'
+BEGIN
+  SELECT RAISE(ABORT, 'anulación inválida: el original no existe o es otra anulación')
+  WHERE NOT EXISTS (SELECT 1 FROM movimientos o WHERE o.id = NEW.anula_id AND o.tipo <> 'anulacion');
+  SELECT RAISE(ABORT, 'anulación inválida: el monto debe ser igual al del original')
+  WHERE NEW.monto_centavos <> (SELECT o.monto_centavos FROM movimientos o WHERE o.id = NEW.anula_id);
+END;
+
+-- Movimientos que cuentan: ni anulaciones ni anulados. Todo total sale de acá (regla 6).
+-- Columnas explícitas: si una migración agrega columnas, hay que recrear la vista.
+CREATE VIEW movimientos_vigentes AS
+  SELECT m.id, m.tipo, m.fecha, m.usuario, m.grupo_id, m.producto_id, m.cuenta_id, m.cantidad,
+         m.precio_unitario_centavos, m.costo_unitario_centavos, m.monto_centavos, m.creado_en
+  FROM movimientos m
+  WHERE m.tipo <> 'anulacion'
+    AND NOT EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id);
+
+-- ===== Consultas =====
+-- Saldo pendiente de una cuenta (fiado o consumo propio menos cobros).
+saldoCuenta: SELECT coalesce(sum(CASE
+    WHEN tipo IN ('fiado', 'consumo_propio') THEN monto_centavos
+    WHEN tipo = 'cobro' THEN -monto_centavos
+    ELSE 0 END), 0) AS saldo
+  FROM movimientos_vigentes WHERE cuenta_id = :cuenta;
+
+-- Precio vigente de un producto (el más reciente; si empatan, el último cargado).
+precioActual: SELECT centavos FROM precios
+  WHERE producto_id = :producto AND tipo = :tipo AND vigente_desde <= :ahora
+  ORDER BY vigente_desde DESC, creado_en DESC LIMIT 1;
+
+-- Efectivo que entró menos el que salió entre dos fechas.
+cajaEntre: SELECT coalesce(sum(CASE
+    WHEN tipo IN ('venta', 'cobro') THEN monto_centavos
+    WHEN tipo IN ('compra', 'gasto') THEN -monto_centavos
+    ELSE 0 END), 0) AS caja
+  FROM movimientos_vigentes WHERE fecha >= :desde AND fecha < :hasta;
+
+-- Movimientos con fecha dudosa (regla 8): no entran en la caja hasta que alguien los revise.
+porRevisarFecha: SELECT count(*) AS n FROM movimientos WHERE fecha IS NULL OR revisar_fecha = 1;
