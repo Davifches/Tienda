@@ -62,3 +62,11 @@ Se suma a la orden 1, no la reemplaza. Lo pidió el dueño: su abuela vende una 
 
 ## 2026-12-15 · Revisión de la orden 2 (commit 713449c): APROBADA con un agregado
 Leí la implementación de caja, vuelto y anular; las pruebas no las corrí yo. Falta un caso: se anula una venta de antes del último conteo y se devuelve la plata. La caja esperada queda alta. No se cambia la base: la pantalla pide contar de nuevo (D-40, ya está en `mensajes/017`). Agregar en `test/dinero/` una prueba que fije ese comportamiento: anular algo anterior al conteo deja `cajaEsperada` igual.
+
+---
+## 16-dic-2026 · aviso: beta 2.2 (la armó Dirección, no hay que rehacerla)
+- Solo cambian las fotos y la versión (0.2.2+4). `datos/limpios/fotos.csv` y `assets/catalogo/` ya están al día; la copia anterior es `datos/limpios/fotos_antes_2.2.csv`.
+- **237 de 340 con foto** (antes 199). Corregidas T-091, T-092 y T-144. Quitadas T-194, T-226 y T-264, que no mostraban el producto.
+- **No usar `fotos_web2.csv` tal cual:** unas 30 filas «generica» muestran otra marca. Ese pedido decía que la lista no traía marca, y sí la trae: está en `datos/limpios/entrada/auditoria.csv`, columna `Marca`. Mirarla siempre antes de elegir una foto.
+- Por confirmar con la abuela: T-239, T-240 y T-241 («Tu Soy» = ¿Trisoy?), T-296 («Cor» = ¿Arcor?).
+- Plan de la noche: `PLAN_NOCHE.md`, rama aparte `claude/noche-16dic`. No unirla hasta que Dirección la revise.
