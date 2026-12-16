@@ -79,3 +79,5 @@ Un chat de Sonnet que **solo lee** y entrega una lista, antes o en paralelo de A
 - **Facturas con NIT:** quiere traer el historial de compras de la abuela o leer el QR. La consulta web del SIN existe; qué datos devuelve y si la app puede leerlos: NO VERIFICADO. Hace falta una captura de lo que sale al escanear una factura real. La clave de Impuestos no va en la app. No frena la 2.3.
 
 Tandas: 1) Vender + Fiado · 2) Copia y Excel + otras pantallas · 3) Repasar fotos + arreglos finales.
+- **Excel del mes:** hojas Por día, Por semana, Productos (cuánto salió de cada uno), Fiado y Todas las anotaciones. Es una copia para leer: las cuentas salen siempre de la base del teléfono.
+- **Cuánto comprar:** no entra en la 2.3. Ver [[Plan pedidos]].
