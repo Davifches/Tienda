@@ -144,6 +144,9 @@ void main() {
       of: find.ancestor(of: find.text('Gasto · bolsas'), matching: find.byType(ListTile)),
       matching: find.text('Anular'),
     );
+    // La lista se arma a medida que se baja: hay que llegar hasta la fila.
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(anular);
     await tester.pumpAndSettle();
     await tester.tap(anular);
@@ -151,7 +154,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'era de la casa');
     await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, 2000)); // volver arriba
+    await tester.pumpAndSettle();
     expect(caja(), 'Bs 5,00');
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await tester.pumpAndSettle();
     // Beta 2.3: cada fila dice también el día y la hora.
     expect(find.textContaining('· anulado'), findsOneWidget);
     final motivo = await tester.runAsync(
