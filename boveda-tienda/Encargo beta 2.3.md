@@ -68,3 +68,14 @@ Un chat de Sonnet que **solo lee** y entrega una lista, antes o en paralelo de A
 - Firma definitiva: falta que el dueño corra el comando (todavía no existe `Documents\Tienda-firma`). Cambiarla obliga a desinstalar una vez. Las claves nunca van al repo.
 - Marcas para preguntarle a la abuela: «Tu Soy» ¿es Trisoy?, puré «Cor» ¿es Arcor?
 - Letra Atkinson: pregunta pendiente de Operaciones.
+
+## Cambios del dueño (16-dic, chat de Dirección; mandan sobre lo de arriba)
+- **Nombres:** «De siempre» → «Más vendidos» («Lo que más vendo» le pareció largo). «Monto suelto» → «Otra cosa».
+- **Buscador:** siempre en toda la tienda, por nombre. No mostrar el estante en los resultados.
+- **Actualización automática: NO.** No quiere versiones en GitHub. El APK se le pasa por el chat. No volver a proponerlo.
+- **Repasar fotos (Chat C):** confirmado, igual que «Repasar precios», para lo que no tiene foto y para la foto que no corresponde. Además, en cualquier producto tiene que poder decir «La foto está mal» sin esperar al repaso. Es para los primeros meses: cuando no queda nada por repasar, el botón deja de llamar la atención.
+- **Copia (Chat D, entra en la 2.3):** fotos adentro de la copia, restaurar desde un archivo de afuera (WhatsApp, Drive, Descargas) y copia automática en el teléfono. Además, **un Excel por mes** que se arma solo y se comparte con un toque. Que se mande solo, sin tocar nada, pediría conectar una cuenta de Google: no se hace ahora.
+- **Otras mejoras:** pidió que busquemos y hagamos mejoras que no nombró, y contarle cuáles.
+- **Facturas con NIT:** quiere traer el historial de compras de la abuela o leer el QR. La consulta web del SIN existe; qué datos devuelve y si la app puede leerlos: NO VERIFICADO. Hace falta una captura de lo que sale al escanear una factura real. La clave de Impuestos no va en la app. No frena la 2.3.
+
+Tandas: 1) Vender + Fiado · 2) Copia y Excel + otras pantallas · 3) Repasar fotos + arreglos finales.
