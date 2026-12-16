@@ -323,6 +323,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
           cuentaId: cuentaId,
           montosSueltos: List<int>.of(v.montosSueltos),
           medio: medio,
+          grupoId: v.grupo,
         );
     _ultima = foto;
     ref.read(ventaProvider.notifier).vaciar();

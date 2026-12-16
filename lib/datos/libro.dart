@@ -930,6 +930,18 @@ class Libro {
     return cobro;
   });
 
+  /// ¿Ya se anotó algo con este grupo? Evita anotar dos veces la misma venta.
+  Future<bool> existeGrupo(String grupoId) async {
+    final r = await db
+        .customSelect(
+          'SELECT 1 FROM movimientos WHERE grupo_id = ? LIMIT 1',
+          variables: [Variable.withString(grupoId)],
+          readsFrom: {db.movimientos},
+        )
+        .get();
+    return r.isNotEmpty;
+  }
+
   Future<void> ponerEstante(String productoId, String? estante) =>
       _actualizarProducto(productoId, 'estante', Variable<String>(estante));
 
@@ -1215,6 +1227,7 @@ class Libro {
     String? cuentaId,
     List<int> montosSueltos = const [],
     MedioPago medio = MedioPago.billetes,
+    String? grupoId,
   }) async {
     if (cantidades.isEmpty && montosSueltos.isEmpty) {
       throw ReglaRota('No hay nada para cobrar.');
@@ -1222,8 +1235,11 @@ class Libro {
     if (medio == MedioPago.qr && tipo != TipoSalida.venta) {
       throw ReglaRota('El QR es solo para ventas al contado.');
     }
-    final grupo = _nuevoId();
+    final grupo = grupoId ?? _nuevoId();
     return await db.transaction(() async {
+      if (grupoId != null && await existeGrupo(grupoId)) {
+        throw ReglaRota('Esa venta ya está anotada.');
+      }
       for (final m in montosSueltos) {
         await registrarMontoSuelto(
           m,

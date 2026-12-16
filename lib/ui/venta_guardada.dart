@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
@@ -11,7 +12,10 @@ import 'proveedores.dart';
 /// Lo que se está vendiendo. Vive fuera de la pantalla (ver [ventaProvider]):
 /// salir a Inicio y volver no lo vacía.
 class VentaEnCurso {
-  VentaEnCurso();
+  VentaEnCurso({String? grupo}) : grupo = grupo ?? const Uuid().v4();
+
+  /// Con este id se anota la venta. Si ya está en la base, esta venta ya se cobró.
+  final String grupo;
 
   final Map<String, int> cantidades = {};
   final List<int> montosSueltos = [];
@@ -36,7 +40,7 @@ class VentaEnCurso {
   }
 
   /// Copia nueva: Riverpod avisa solo cuando el estado es otro objeto.
-  VentaEnCurso copia() => VentaEnCurso()
+  VentaEnCurso copia() => VentaEnCurso(grupo: grupo)
     ..cantidades.addAll(cantidades)
     ..montosSueltos.addAll(montosSueltos)
     ..vistos.addAll(vistos);
@@ -144,9 +148,16 @@ class VentaNotifier extends Notifier<VentaEnCurso> {
         }
       }
       if (cant.isEmpty && sueltos.isEmpty) return;
+      final g = crudo['grupo'];
+      final grupo = g is String && g.length == 36 ? g : null;
+      if (grupo != null && await ref.read(libroProvider).existeGrupo(grupo)) {
+        // Se cobró y la app se cerró antes de borrar el archivo.
+        if (state.vacia) _guardar();
+        return;
+      }
       final vivos = await _productosVendibles();
       if (!state.vacia) return; // ya empezó otra venta mientras leía
-      final nueva = VentaEnCurso();
+      final nueva = VentaEnCurso(grupo: grupo);
       for (final e in cant.entries) {
         final prod = vivos[e.key];
         if (prod == null || prod.precioVenta == null) continue;
@@ -244,10 +255,10 @@ class VentaNotifier extends Notifier<VentaEnCurso> {
   });
 
   /// Vacía la venta y el archivo. Se llama al cobrar, fiar, anotar para la casa o con «Vaciar».
-  void vaciar() => _cambiar((v) {
-    v.cantidades.clear();
-    v.montosSueltos.clear();
-  });
+  void vaciar() {
+    state = VentaEnCurso(); // id nuevo: la próxima es otra venta
+    _guardar();
+  }
 
   /// Devuelve lo de una venta anulada, si no empezó otra.
   bool restaurar(
@@ -272,6 +283,7 @@ class VentaNotifier extends Notifier<VentaEnCurso> {
         ? null
         : jsonEncode({
             'version': 1,
+            'grupo': v.grupo,
             'cantidades': v.cantidades,
             'sueltos': v.montosSueltos,
           });

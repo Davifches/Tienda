@@ -194,7 +194,7 @@ class Estadisticas {
     final filas = await db
         .customSelect(
           'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.grupo_id, '
-          'p.nombre AS producto, c.nombre AS cuenta, mp.medio AS medio, m.nota AS nota, '
+          'p.nombre AS producto, c.nombre AS cuenta, mp.medio AS medio, m.nota AS nota, m.revisar_fecha AS dudosa, '
           'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado, '
           '(SELECT a.motivo FROM movimientos a WHERE a.anula_id = m.id) AS motivo '
           'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
@@ -232,7 +232,11 @@ class Estadisticas {
             esCobro: tipo == 'cobro',
             cuenta: primera.read<String?>('cuenta'),
             motivoAnulacion: todasAnuladas ? primera.read<String?>('motivo') : null,
-            deudaDeAntes: e.value.every((f) => f.read<String?>('nota') == notaDeudaDeAntes),
+            deudaDeAntes: e.value.every(
+              (f) =>
+                  f.read<String?>('nota') == notaDeudaDeAntes ||
+                  f.read<int>('dudosa') == 1, // «No me acuerdo»: no es una venta de ese día
+            ),
             lineas: [
               for (final f in e.value.reversed)
                 LineaHistorial(
