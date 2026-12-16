@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'historial.dart';
+import 'fiado_piezas.dart' show avisoNoPudeLeer, dos;
 import 'monto.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -41,6 +42,18 @@ class _CajaVista {
 
   bool esQr(MovimientoVista m) => enQr.contains(m.grupoId ?? m.id);
 
+  /// Lo que mueve billetes del cajón: ventas y pagos en billetes, compras y gastos.
+  List<MovimientoVista> get conBilletes => [
+    for (final m in movimientos)
+      if (mueveBilletes(m, qr: esQr(m))) m,
+  ];
+
+  /// Lo que no toca el cajón: QR, fiado y lo de la casa.
+  List<MovimientoVista> get sinBilletes => [
+    for (final m in movimientos)
+      if (!mueveBilletes(m, qr: esQr(m))) m,
+  ];
+
   /// Las líneas de la cuenta son solo billetes, para que sumadas den «Debería haber».
   int get ventasBilletes => mov.ventas - (mov.porQr - cobrosQr);
   int get cobrosBilletes => mov.cobros - cobrosQr;
@@ -52,6 +65,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
   String? _resultado;
   int _token = 0;
   bool _anulando = false;
+  bool _contando = false;
 
   @override
   void initState() {
@@ -68,8 +82,9 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       final desde = conteo == null ? 0 : conteo.fecha + 1;
       final mov = await libro.resumenEntre(desde, ahora + 1);
       final esperada = await libro.cajaEsperada();
-      final movimientos = await libro.movimientosEntre(0, ahora + 1);
-      final qr = (await ref.read(estadisticasProvider).historialEntre(0, ahora + 1))
+      // «Lo anotado» es el MISMO tramo que el número de arriba: desde el último conteo.
+      final movimientos = await libro.movimientosEntre(desde, ahora + 1);
+      final qr = (await ref.read(estadisticasProvider).historialEntre(desde, ahora + 1))
           .where((v) => v.forma == 'qr')
           .toList();
       if (!mounted || token != _token) return;
@@ -86,13 +101,23 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
         );
         _error = null;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted || token != _token) return;
-      setState(() => _error = '$e');
+      setState(() => _error = avisoNoPudeLeer);
     }
   }
 
   Future<void> _contar() async {
+    if (_contando) return; // un segundo toque no abre otra pantalla de conteo
+    _contando = true;
+    try {
+      await _contarUna();
+    } finally {
+      _contando = false;
+    }
+  }
+
+  Future<void> _contarUna() async {
     final escrito = await Navigator.push<int>(
       context,
       MaterialPageRoute<int>(
@@ -324,16 +349,10 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                           child: const Text('Ver historial'),
                         ),
                       ),
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: Text(
-                          'Lo anotado',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: Estilo.azul,
-                          ),
-                        ),
+                      _tituloLista(
+                        v.conteo == null
+                            ? 'Lo anotado'
+                            : 'Lo anotado desde que contaste',
                       ),
                       if (v.movimientos.isEmpty)
                         const Padding(
@@ -343,7 +362,14 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             style: TextStyle(fontSize: 20),
                           ),
                         ),
-                      for (final m in v.movimientos) _fila(m),
+                      if (v.conBilletes.isNotEmpty) ...[
+                        _subtitulo('Entró o salió plata del cajón'),
+                        for (final m in v.conBilletes) _fila(m),
+                      ],
+                      if (v.sinBilletes.isNotEmpty) ...[
+                        _subtitulo('No tocó el cajón (QR, fiado, casa)'),
+                        for (final m in v.sinBilletes) _fila(m),
+                      ],
                     ],
                   ),
           ),
@@ -379,6 +405,12 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                     ),
                   ),
                 ),
+                if (v.conteo != null)
+                  Text(
+                    'Plata del cajón. ${_desdeCuando(v.conteo!.fecha)}',
+                    key: const Key('desde_conteo'),
+                    style: const TextStyle(fontSize: 19, color: Estilo.textoOscuro),
+                  ),
               ],
             )
           : const Text(
@@ -480,6 +512,79 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     );
   }
 
+  Widget _tituloLista(String texto) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Text(
+      texto,
+      style: const TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+        color: Estilo.azul,
+      ),
+    ),
+  );
+
+  Widget _subtitulo(String texto) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: Text(
+      texto,
+      style: const TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w700,
+        color: Estilo.textoOscuro,
+      ),
+    ),
+  );
+
+  static const _dias = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+  static const _diasLargos = [
+    'lunes',
+    'martes',
+    'miércoles',
+    'jueves',
+    'viernes',
+    'sábado',
+    'domingo',
+  ];
+
+  static String _hora(DateTime d) => '${dos(d.hour)}:${dos(d.minute)}';
+
+  /// «Desde que contaste el lunes 14» (o «hoy», «ayer»): el tramo que suma el número de arriba.
+  String _desdeCuando(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    final hoy = DateTime.fromMillisecondsSinceEpoch(ref.read(relojProvider)());
+    final ayer = DateTime(hoy.year, hoy.month, hoy.day - 1);
+    bool es(DateTime x) => x.year == d.year && x.month == d.month && x.day == d.day;
+    if (es(hoy)) return 'Desde que contaste hoy a las ${_hora(d)}';
+    if (es(ayer)) return 'Desde que contaste ayer a las ${_hora(d)}';
+    final mes = d.month == hoy.month && d.year == hoy.year
+        ? ''
+        : ' de ${_meses[d.month - 1]}${d.year == hoy.year ? '' : ' de ${d.year}'}';
+    return 'Desde que contaste el ${_diasLargos[d.weekday - 1]} ${d.day}$mes';
+  }
+
+  static const _meses = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
+
+  /// «lun 14 · 15:30»: cada fila dice cuándo se anotó.
+  static String _cuando(int? ms) {
+    if (ms == null) return 'sin día';
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    return '${_dias[d.weekday - 1]} ${d.day} · ${_hora(d)}';
+  }
+
   Widget _fila(MovimientoVista m) {
     return ListTile(
       title: Text(
@@ -491,7 +596,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
         ),
       ),
       subtitle: Text(
-        m.anulado ? 'anulado' : textoDesdeCentavos(m.montoCentavos),
+        '${_cuando(m.fecha)} · ${m.anulado ? 'anulado' : textoDesdeCentavos(m.montoCentavos)}',
         style: const TextStyle(fontSize: 18),
       ),
       trailing: m.anulado

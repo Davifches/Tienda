@@ -61,7 +61,7 @@ class PantallaFiado extends ConsumerWidget {
           const SizedBox(height: 16),
           propio.when(
             loading: () => const SizedBox.shrink(),
-            error: (e, _) => Text('Error: $e'),
+            error: (_, _) => const Text(avisoNoPudeLeer, style: TextStyle(fontSize: 20)),
             data: (p) => p == null
                 ? const SizedBox.shrink()
                 : Column(
@@ -78,7 +78,7 @@ class PantallaFiado extends ConsumerWidget {
           ),
           clientes.when(
             loading: () => const LinearProgressIndicator(),
-            error: (e, _) => Text('Error: $e'),
+            error: (_, _) => const Text(avisoNoPudeLeer, style: TextStyle(fontSize: 20)),
             data: (lista) {
               final deben = [for (final c in lista) if (c.saldoCentavos > 0) c];
               final alDia = [for (final c in lista) if (c.saldoCentavos <= 0) c];
@@ -122,6 +122,7 @@ class PantallaCuenta extends ConsumerStatefulWidget {
 
 class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
   late Future<(int, List<MovimientoVista>, Set<String>)> _datos = _leer();
+  bool _anulando = false;
 
   /// Saldo, movimientos y los ids de los pagos que fueron en QR.
   Future<(int, List<MovimientoVista>, Set<String>)> _leer() async {
@@ -171,7 +172,18 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
   }
 
   /// Anula un fiado o un pago con motivo y confirmación. Una venta de varios productos se anula entera.
+  /// Si el fiado ya tenía pagos, pregunta qué hacer con esa plata antes de anular.
   Future<void> _anular(MovimientoVista m, List<MovimientoVista> todos) async {
+    if (_anulando) return;
+    _anulando = true;
+    try {
+      await _anularUno(m, todos);
+    } finally {
+      _anulando = false;
+    }
+  }
+
+  Future<void> _anularUno(MovimientoVista m, List<MovimientoVista> todos) async {
     final grupo = m.grupoId == null
         ? <MovimientoVista>[m]
         : [for (final x in todos) if (x.grupoId == m.grupoId && !x.anulado) x];
@@ -182,27 +194,67 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
         : grupo.length > 1
         ? 'Esta venta tenía ${grupo.length} productos (${textoDesdeCentavos(suma)}). Se anulan todos juntos.'
         : 'Se anula este fiado de ${textoDesdeCentavos(m.montoCentavos)}.';
-    final motivo = await pedirMotivoAnular(
-      context,
-      titulo: esPago ? '¿Anular este pago?' : '¿Anular este fiado?',
-      aviso: aviso,
-    );
-    if (motivo == null || !mounted) return;
+    final libro = ref.read(libroProvider);
     try {
-      final libro = ref.read(libroProvider);
-      if (m.grupoId != null) {
-        await libro.anularGrupo(m.grupoId!, motivo);
+      String motivo;
+      var devolver = false;
+      final pagos = esPago
+          ? <PagoDeFiado>[]
+          : await libro.pagosDeFiado(grupoId: m.grupoId, movimientoId: m.grupoId == null ? m.id : null);
+      if (!mounted) return;
+      final pagado = pagos.fold<int>(0, (s, p) => s + p.aplicadoCentavos);
+      if (pagado > 0) {
+        final r = await pedirAnularFiadoPagado(
+          context,
+          nombre: widget.cuenta.nombre,
+          pagadoCentavos: pagado,
+          cubreOtros: pagos.any((p) => p.cubreOtros),
+          aviso: aviso,
+        );
+        if (r == null || !mounted) return;
+        motivo = r.motivo;
+        devolver = r.devolver;
       } else {
+        final r = await pedirMotivoAnular(
+          context,
+          titulo: esPago ? '¿Anular este pago?' : '¿Anular este fiado?',
+          aviso: aviso,
+        );
+        if (r == null || !mounted) return;
+        motivo = r;
+      }
+      if (esPago) {
         await libro.anular(m.id, motivo);
+      } else {
+        await libro.anularFiado(
+          grupoId: m.grupoId,
+          movimientoId: m.grupoId == null ? m.id : null,
+          motivo: motivo,
+          devolverPagos: devolver,
+        );
       }
       if (!mounted) return;
       refrescarTodo(ref);
       setState(() {
         _datos = _leer();
       });
-      _avisar('Anulado. Queda anotado con tu motivo.');
+      final saldo = await libro.saldoCuenta(widget.cuenta.id);
+      if (!mounted) return;
+      _avisar(
+        !esPago && !devolver && pagado > 0 && saldo < 0
+            ? 'Anulado. ${widget.cuenta.nombre} queda con ${textoDesdeCentavos(-saldo)} a favor.'
+            : 'Anulado. Queda anotado con tu motivo.',
+      );
     } on ReglaRota catch (e) {
-      _avisar(e.mensaje);
+      if (mounted) _avisar(e.mensaje);
+    } catch (_) {
+      // Un segundo Anular choca con el índice de la base: no se rompe la pantalla.
+      if (mounted) {
+        _avisar('Eso ya está anulado.');
+        setState(() {
+          _datos = _leer();
+        });
+      }
     }
   }
 
@@ -220,7 +272,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
   }
 
   static String _fecha(MovimientoVista m) {
-    if (m.fecha == null || m.fechaDudosa) return 'no se acuerda el día';
+    if (m.fecha == null || m.fechaDudosa) return 'sin día';
     return fechaCorta(m.fecha!);
   }
 
@@ -232,7 +284,14 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
       body: FutureBuilder(
         future: _datos,
         builder: (context, snap) {
-          if (snap.hasError) return Center(child: Text('Error: ${snap.error}'));
+          if (snap.hasError) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(avisoNoPudeLeer, style: TextStyle(fontSize: 22)),
+              ),
+            );
+          }
           if (!snap.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -245,9 +304,18 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     children: [
-                      Expanded(child: Text('Debe', style: estilo.titleLarge)),
+                      Expanded(
+                        child: Text(
+                          saldo < 0
+                              ? 'A favor'
+                              : (widget.cuenta.propia ? 'Sacaste' : 'Debe'),
+                          key: const Key('rotulo_saldo'),
+                          style: estilo.titleLarge,
+                        ),
+                      ),
                       Text(
-                        textoDesdeCentavos(saldo),
+                        // Con saldo a favor nunca «Debe -Bs X».
+                        textoDesdeCentavos(saldo < 0 ? -saldo : saldo),
                         key: const Key('saldo'),
                         style: estilo.titleLarge,
                       ),
@@ -255,26 +323,29 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 80,
-                child: FilledButton.icon(
-                  key: const Key('me_pago'),
-                  onPressed: saldo > 0 ? _mePago : null,
-                  icon: const Icon(Icons.payments, size: 36),
-                  label: const Text('Me pagó', style: TextStyle(fontSize: 26)),
+              // La casa no es un cliente: no paga ni se le anota un fiado nuevo desde acá.
+              if (!widget.cuenta.propia) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 80,
+                  child: FilledButton.icon(
+                    key: const Key('me_pago'),
+                    onPressed: saldo > 0 ? _mePago : null,
+                    icon: const Icon(Icons.payments, size: 36),
+                    label: const Text('Me pagó', style: TextStyle(fontSize: 26)),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                key: const Key('anotar_fiado_cuenta'),
-                onPressed: _anotarFiado,
-                icon: const Icon(Icons.edit_note, size: 32),
-                label: const Text(
-                  'Anotar un fiado',
-                  style: TextStyle(fontSize: 22),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('anotar_fiado_cuenta'),
+                  onPressed: _anotarFiado,
+                  icon: const Icon(Icons.edit_note, size: 32),
+                  label: const Text(
+                    'Anotar un fiado',
+                    style: TextStyle(fontSize: 22),
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
               Text('Movimientos', style: estilo.titleMedium),
               if (movs.isEmpty)

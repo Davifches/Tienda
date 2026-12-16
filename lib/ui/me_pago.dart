@@ -80,6 +80,8 @@ class _MePagoState extends ConsumerState<PantallaMePago> {
   }
 
   Future<void> _pagar(List<_Grupo> grupos, MedioPago medio) async {
+    // Un segundo toque (antes de que cierre el diálogo) no anota otro pago.
+    if (_guardando) return;
     final elegidos = [for (final g in grupos) if (_marcados.contains(g.clave)) g];
     final falta = elegidos.fold<int>(0, (s, g) => s + g.pendiente);
     final paga = _parte ? (_montoParte ?? 0) : falta;
@@ -92,12 +94,15 @@ class _MePagoState extends ConsumerState<PantallaMePago> {
       return;
     }
     final enQr = medio == MedioPago.qr ? ' por QR' : ' en billetes';
+    // La traba se prende ANTES de abrir el diálogo: los dos botones quedan muertos hasta que termine.
+    setState(() => _guardando = true);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('¿Anotar este pago?', style: TextStyle(fontSize: 24)),
         content: Text(
-          '${widget.cuenta.nombre} pagó ${textoDesdeCentavos(paga)}$enQr.',
+          '${widget.cuenta.nombre} pagó ${textoDesdeCentavos(paga)}$enQr.'
+          '${_parte && paga < falta ? '\nSe anota primero en el fiado más viejo: ${elegidos.first.queEra}.' : ''}',
           style: const TextStyle(fontSize: 22),
         ),
         actions: [
@@ -115,8 +120,10 @@ class _MePagoState extends ConsumerState<PantallaMePago> {
         ],
       ),
     );
-    if (ok != true || !mounted) return;
-    setState(() => _guardando = true);
+    if (ok != true || !mounted) {
+      if (mounted) setState(() => _guardando = false);
+      return;
+    }
     try {
       await ref.read(libroProvider).registrarPago(
         widget.cuenta.id,
@@ -129,6 +136,8 @@ class _MePagoState extends ConsumerState<PantallaMePago> {
       Navigator.of(context).pop('Pago anotado: ${textoDesdeCentavos(paga)}$enQr');
     } on ReglaRota catch (e) {
       _avisar(e.mensaje);
+    } catch (_) {
+      _avisar('No se anotó. Probá otra vez.');
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -149,7 +158,14 @@ class _MePagoState extends ConsumerState<PantallaMePago> {
         body: FutureBuilder(
           future: _datos,
           builder: (context, snap) {
-            if (snap.hasError) return Center(child: Text('Error: ${snap.error}'));
+            if (snap.hasError) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(avisoNoPudeLeer, style: TextStyle(fontSize: 22)),
+                ),
+              );
+            }
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
             final grupos = snap.data!;
             if (grupos.isEmpty) {
@@ -205,7 +221,7 @@ class _MePagoState extends ConsumerState<PantallaMePago> {
                       }),
                       controlAffinity: ListTileControlAffinity.leading,
                       title: Text(
-                        '${g.fecha == null || g.items.first.fechaDudosa ? 'Sin fecha' : fechaCorta(g.fecha!)} · ${g.queEra}',
+                        '${g.fecha == null || g.items.first.fechaDudosa ? 'Sin día' : fechaCorta(g.fecha!)} · ${g.queEra}',
                         style: const TextStyle(fontSize: 20),
                       ),
                       subtitle: Text(
@@ -223,7 +239,7 @@ class _MePagoState extends ConsumerState<PantallaMePago> {
                   onChanged: (v) => setState(() => _parte = v),
                   title: const Text('Pagó una parte', style: TextStyle(fontSize: 22)),
                   subtitle: const Text(
-                    'Si no pagó todo lo que marcaste, escribí cuánto.',
+                    'Si no pagó todo lo que marcaste, escribí cuánto. Se anota primero en el fiado más viejo.',
                     style: TextStyle(fontSize: 16),
                   ),
                 ),

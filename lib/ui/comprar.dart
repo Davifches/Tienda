@@ -24,8 +24,12 @@ class PantallaComprar extends ConsumerStatefulWidget {
 class _PantallaComprarState extends ConsumerState<PantallaComprar> {
   late Future<List<_Consejo>> _datos = _leer();
 
+  /// Cuántas anotaciones «No me acuerdo» hay: no bajan lo que queda hasta que se revisen.
+  int _sinDia = 0;
+
   Future<List<_Consejo>> _leer() async {
     final est = ref.read(estadisticasProvider);
+    _sinDia = await ref.read(libroProvider).porRevisarFecha();
     return [
       for (final c in await est.queComprar())
         // Sin contar no hay nada que leer: el anillo va punteado.
@@ -66,11 +70,13 @@ class _PantallaComprarState extends ConsumerState<PantallaComprar> {
                   padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
                   itemCount: lista.length + 1,
                   itemBuilder: (_, i) => i == 0
-                      ? const Padding(
-                          padding: EdgeInsets.only(bottom: 10),
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
                           child: Text(
-                            'Según lo que vendés. Vos decidís qué pedir.',
-                            style: TextStyle(
+                            'Según lo que vendés. Vos decidís qué pedir.'
+                            '${_sinDia > 0 ? '\nLo que anotaste con «No me acuerdo» no baja lo que queda hasta que lo revises.' : ''}',
+                            key: const Key('nota_comprar'),
+                            style: const TextStyle(
                               fontSize: 19,
                               height: 1.3,
                               color: _gris,
@@ -171,8 +177,13 @@ String textoConsejo(CompraSugerida c) {
   final dias = c.diasAlcanza;
   if (dias != null) {
     if (c.stock == 0) return 'Se acabó';
-    if (dias == 0) return 'Alcanza para menos de 1 día';
-    return dias == 1 ? 'Alcanza para 1 día' : 'Alcanza para $dias días';
+    final texto = dias == 0
+        ? 'Alcanza para menos de 1 día'
+        : dias == 1
+        ? 'Alcanza para 1 día'
+        : 'Alcanza para $dias días';
+    // Con poca historia el cálculo es una idea nomás.
+    return c.recienCargado ? '$texto (recién lo cargaste, es aproximado)' : texto;
   }
   // Un lunes temprano «0 esta semana» confunde: se dice lo de los 14 días.
   return c.vendidosSemana > 0

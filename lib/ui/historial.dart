@@ -379,7 +379,7 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
           Row(
             children: [
               // Lo vendido. Un pago de fiado no es una venta nueva: sumarlo contaría dos veces lo mismo.
-              filtro('Todo', 'todo', total: totales['todo']),
+              filtro('Vendido', 'todo', total: totales['todo']),
               const SizedBox(width: 8),
               filtro('Billetes', 'billetes'),
             ],
@@ -397,7 +397,7 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
               padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
               child: Text(
                 'Te pagaron de fiado ${textoDesdeCentavos(cobrado)}. '
-                'Está en Billetes o en QR, no en Todo.',
+                'Está en Billetes o en QR, no en Vendido.',
                 key: const Key('aclara_cobros'),
                 style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
               ),

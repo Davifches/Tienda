@@ -53,13 +53,13 @@ void main() {
   }
 
   Future<void> anular(WidgetTester tester, String titulo, String motivo) async {
-    await tester.ensureVisible(find.text(titulo));
-    await tester.tap(
-      find.descendant(
-        of: find.ancestor(of: find.text(titulo), matching: find.byType(ListTile)),
-        matching: find.text('Anular'),
-      ),
+    final boton = find.descendant(
+      of: find.ancestor(of: find.text(titulo), matching: find.byType(ListTile)),
+      matching: find.text('Anular'),
     );
+    await tester.ensureVisible(boton);
+    await tester.pumpAndSettle();
+    await tester.tap(boton);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), motivo);
     await tester.tap(find.text('Listo'));
@@ -136,20 +136,34 @@ void main() {
     expect(find.textContaining('error'), findsNothing);
   });
 
-  testWidgets('anular algo de antes del conteo no cambia la caja y pide contar de nuevo', (tester) async {
+  // Beta 2.3 (hallazgo 1): «Lo anotado» muestra solo lo de después del conteo. Lo de antes se anula
+  // desde el historial, y ahí sigue avisando que hay que contar de nuevo.
+  testWidgets('anular algo de antes del conteo (desde el historial) no cambia la caja y pide contar de nuevo', (tester) async {
     await tester.runAsync(() async {
-      ahora = 500;
-      await libro.registrarGasto(300, nota: 'Luz');
-      ahora = 1000;
+      final p = await libro.crearProducto('Coca', estado: EstadoProducto.activo);
+      await libro.nuevoPrecio(p, esVenta: true, centavos: 1300);
+      ahora = 1500;
+      await libro.registrarVentaVarios({p: 1});
+      ahora = 2000;
       await libro.registrarConteoCaja(10000);
+      ahora = 2500;
     });
     await abrir(tester);
     expect(caja(tester), 'Bs 100,00');
-    await anular(tester, 'Gasto · Luz', 'era de la casa');
+    expect(find.text('Venta · 1 Coca'), findsNothing); // es de antes del conteo: no está en el tramo
+    await tester.tap(find.byKey(const Key('ver_historial')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Coca').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('anular_venta')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'era de la casa');
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
     expect(find.text('Contá la plata de nuevo'), findsOneWidget);
-    expect(find.text('Ahora no'), findsOneWidget);
-    expect(find.text('Contar la plata'), findsWidgets);
     await tester.tap(find.byKey(const Key('ahora_no')));
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop(); // volver del historial a la caja
     await tester.pumpAndSettle();
     expect(caja(tester), 'Bs 100,00');
   });

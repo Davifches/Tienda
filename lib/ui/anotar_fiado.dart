@@ -428,6 +428,7 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
   }
 
   Future<void> _guardar() async {
+    if (_guardando) return; // un segundo toque no anota otro fiado
     setState(() => _guardando = true);
     final libro = ref.read(libroProvider);
     try {
@@ -463,6 +464,8 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
       setState(() => _paso = 3);
     } on ReglaRota catch (e) {
       _avisar(e.mensaje);
+    } catch (_) {
+      _avisar('No se anotó. Probá otra vez.');
     } finally {
       if (mounted) setState(() => _guardando = false);
     }

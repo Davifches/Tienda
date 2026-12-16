@@ -275,9 +275,14 @@ void main() {
         await libro.registrarConteoCaja(5000);
       });
       await abrir(tester, const PantallaCajaHoy());
-      await tocar(tester, find.text('Anular'));
+      // Beta 2.3: «Lo anotado» es solo lo de después del conteo; lo de antes se anula desde el historial.
+      expect(find.text('Anular'), findsNothing);
+      await tocar(tester, llave('ver_historial'));
+      await tocar(tester, find.text('Coca'));
+      await tocar(tester, llave('anular_venta'));
       await escribirMotivo(tester, 'no pagó');
       expect(find.text('Contá la plata de nuevo'), findsNothing);
+      await tocar(tester, find.byIcon(Icons.arrow_back).first);
       expect(texto(tester, 'caja_esperada'), 'Bs 50,00');
     });
   });
@@ -396,7 +401,7 @@ void main() {
       expect(texto(tester, 'total_todo'), 'Bs 60,00');
       expect(
         texto(tester, 'aclara_cobros'),
-        'Te pagaron de fiado Bs 4,00. Está en Billetes o en QR, no en Todo.',
+        'Te pagaron de fiado Bs 4,00. Está en Billetes o en QR, no en Vendido.',
       );
       await tocar(tester, find.text('Me pagó Cliente 1'));
       expect(find.text('Pago de fiado'), findsOneWidget);
