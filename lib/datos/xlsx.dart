@@ -34,7 +34,8 @@ String _xml(String s) => s
 
 const _cabecera = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const _main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-const _rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const _rel =
+    'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const _paq = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const _tipo = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
 
@@ -46,7 +47,9 @@ String _hoja(Hoja h) {
     '</sheetView></sheetViews><cols>',
   );
   for (var i = 0; i < h.anchos.length; i++) {
-    b.write('<col min="${i + 1}" max="${i + 1}" width="${h.anchos[i]}" customWidth="1"/>');
+    b.write(
+      '<col min="${i + 1}" max="${i + 1}" width="${h.anchos[i]}" customWidth="1"/>',
+    );
   }
   b.write('</cols><sheetData>');
   for (var f = 0; f < h.filas.length; f++) {

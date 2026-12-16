@@ -60,7 +60,8 @@ class RespaldoInvalido implements Exception {
 }
 
 bool _sinEspacio(Object e) =>
-    (e is FileSystemException && (e.osError?.errorCode == 28 || e.osError?.errorCode == 112)) ||
+    (e is FileSystemException &&
+        (e.osError?.errorCode == 28 || e.osError?.errorCode == 112)) ||
     e.toString().contains('database or disk is full') ||
     e.toString().contains('No space left');
 
@@ -135,7 +136,9 @@ Future<File> exportarCopia(
       final nombre = _nombreDe(ruta);
       if (!_nombreSeguro(nombre)) continue;
       var archivo = File(ruta);
-      if (!await archivo.exists()) archivo = File('$carpetaFotos${Platform.pathSeparator}$nombre');
+      if (!await archivo.exists()) {
+        archivo = File('$carpetaFotos${Platform.pathSeparator}$nombre');
+      }
       if (!await archivo.exists()) continue;
       var enZip = '$_fotosEnZip$nombre';
       if (fotos[enZip] != null && fotos[enZip] != archivo.path) {
@@ -165,7 +168,9 @@ Future<void> _armarZip(
 ) => Isolate.run(() async {
   final zip = ZipFileEncoder()..create(destino);
   try {
-    zip.addArchiveFile(ArchiveFile.string(_fechaEnZip, jsonEncode({'creada': creada})));
+    zip.addArchiveFile(
+      ArchiveFile.string(_fechaEnZip, jsonEncode({'creada': creada})),
+    );
     await zip.addFile(File(base), _baseEnZip);
     for (final e in fotos.entries) {
       try {
@@ -221,8 +226,13 @@ Future<File?> copiaAutomatica(
       if (_nombreDe(f.path).startsWith('tienda-auto-')) f,
   ];
   final hoy = 'tienda-auto-${_sello(t).substring(0, 10)}';
-  if ((await autos()).any((f) => _nombreDe(f.path).startsWith(hoy))) return null;
-  final nueva = await _copiarBase(db, _en(carpeta, 'tienda-auto-${_sello(t)}.sqlite'));
+  if ((await autos()).any((f) => _nombreDe(f.path).startsWith(hoy))) {
+    return null;
+  }
+  final nueva = await _copiarBase(
+    db,
+    _en(carpeta, 'tienda-auto-${_sello(t)}.sqlite'),
+  );
   for (final vieja in (await autos()).skip(automaticasQueSeGuardan)) {
     await _borrar(vieja);
   }
@@ -260,10 +270,9 @@ int diasDesde(int desde, int hasta) {
   return n < 0 ? 0 : n;
 }
 
-Future<int> contarAnotaciones(BaseDatos db) async => (await db
-        .customSelect('SELECT count(*) AS n FROM movimientos')
-        .getSingle())
-    .read<int>('n');
+Future<int> contarAnotaciones(BaseDatos db) async =>
+    (await db.customSelect('SELECT count(*) AS n FROM movimientos').getSingle())
+        .read<int>('n');
 
 /// Lo que se le muestra antes de reemplazar.
 class CopiaRevisada {
@@ -322,7 +331,10 @@ Future<_Abierta> _abrir(File copia, File trabajo, int version) async {
       await _borrar(File('${trabajo.path}$s'));
     }
     final largo = await copia.length();
-    final inicio = await copia.openRead(0, min(4, largo)).expand((b) => b).toList();
+    final inicio = await copia
+        .openRead(0, min(4, largo))
+        .expand((b) => b)
+        .toList();
     DateTime? fecha = fechaDeNombre(copia);
     if (inicio.length == 4 && inicio[0] == 0x50 && inicio[1] == 0x4b) {
       entrada = InputFileStream(copia.path);
@@ -359,7 +371,9 @@ Future<_Abierta> _abrir(File copia, File trabajo, int version) async {
           // Se mira antes de que Drift cree o migre nada: un archivo vacío no es una copia.
           final v = raw.userVersion;
           if (v < 1 || v > version) {
-            throw RespaldoInvalido('Este archivo no es una copia de la tienda.');
+            throw RespaldoInvalido(
+              'Este archivo no es una copia de la tienda.',
+            );
           }
         },
       ),
@@ -397,10 +411,21 @@ Future<_Abierta> _abrir(File copia, File trabajo, int version) async {
 }
 
 /// Comprueba una copia y dice qué trae. No cambia nada.
-Future<CopiaRevisada> revisarCopia(File copia, BaseDatos actual, File destino) async {
-  final a = await _abrir(copia, File('${destino.path}.revisando'), actual.schemaVersion);
+Future<CopiaRevisada> revisarCopia(
+  File copia,
+  BaseDatos actual,
+  File destino,
+) async {
+  final a = await _abrir(
+    copia,
+    File('${destino.path}.revisando'),
+    actual.schemaVersion,
+  );
   try {
-    return CopiaRevisada(fecha: a.fecha, anotaciones: await contarAnotaciones(a.db));
+    return CopiaRevisada(
+      fecha: a.fecha,
+      anotaciones: await contarAnotaciones(a.db),
+    );
   } finally {
     await a.descartar();
   }
@@ -423,7 +448,8 @@ Future<void> restaurarRespaldo(
   DateTime? ahora,
 }) async {
   final t = (ahora ?? DateTime.now()).toLocal();
-  final fotos = carpetaFotos ??
+  final fotos =
+      carpetaFotos ??
       Directory('${destino.parent.path}${Platform.pathSeparator}fotos');
   final trabajo = File('${destino.path}.restaurando');
   final a = await _abrir(respaldo, trabajo, actual.schemaVersion);
@@ -490,7 +516,9 @@ Future<void> _ponerFotos(
   List<File> nuevas,
 ) async {
   final filas = await a.db
-      .customSelect('SELECT id, foto_ruta FROM productos WHERE foto_ruta IS NOT NULL')
+      .customSelect(
+        'SELECT id, foto_ruta FROM productos WHERE foto_ruta IS NOT NULL',
+      )
       .get();
   for (final f in filas) {
     final id = f.read<String>('id');
@@ -509,7 +537,11 @@ Future<void> _ponerFotos(
       }
       await carpeta.create(recursive: true);
       // Nunca se pisa una foto distinta: la de ahora la usa la copia «de antes».
-      for (var i = 1; await destino.exists() && !_iguales(await destino.readAsBytes(), bytes); i++) {
+      for (
+        var i = 1;
+        await destino.exists() && !_iguales(await destino.readAsBytes(), bytes);
+        i++
+      ) {
         destino = _en(carpeta, 'r$sello-$i-$nombre');
       }
       if (!await destino.exists()) {

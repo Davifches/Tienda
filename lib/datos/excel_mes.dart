@@ -64,12 +64,23 @@ Hoja _porTramo(
     (sumas[tramo(_fecha(v.fecha))] ??= _Suma()).sumar(v);
     total.sumar(v);
   }
-  return Hoja(nombre, [20, 16, 18, 14, 14, 20], [
-    [titulo, 'Vendido (Bs)', 'En billetes (Bs)', 'Por QR (Bs)', 'Fiado (Bs)', 'Me pagaron fiado (Bs)'],
-    for (final e in sumas.entries)
-      if (!e.value.vacia) e.value.fila(e.key),
-    total.fila('Total'),
-  ]);
+  return Hoja(
+    nombre,
+    [20, 16, 18, 14, 14, 20],
+    [
+      [
+        titulo,
+        'Vendido (Bs)',
+        'En billetes (Bs)',
+        'Por QR (Bs)',
+        'Fiado (Bs)',
+        'Me pagaron fiado (Bs)',
+      ],
+      for (final e in sumas.entries)
+        if (!e.value.vacia) e.value.fila(e.key),
+      total.fila('Total'),
+    ],
+  );
 }
 
 Future<Hoja> _productos(Estadisticas est, int desde, int hasta) async {
@@ -94,7 +105,9 @@ Future<Hoja> _productos(Estadisticas est, int desde, int hasta) async {
   var unidades = 0, plata = 0, casa = 0;
   final lineas = <List<Object>>[];
   for (final f in filas) {
-    final u = f.read<int>('unidades'), p = f.read<int>('plata'), c = f.read<int>('casa');
+    final u = f.read<int>('unidades'),
+        p = f.read<int>('plata'),
+        c = f.read<int>('casa');
     unidades += u;
     plata += p;
     casa += c;
@@ -105,11 +118,15 @@ Future<Hoja> _productos(Estadisticas est, int desde, int hasta) async {
       c,
     ]);
   }
-  return Hoja('Productos', [34, 20, 14, 24], [
-    ['Producto', 'Unidades vendidas', 'Sumó (Bs)', 'Para la casa (unidades)'],
-    ...lineas,
-    ['Total', unidades, Plata(plata), casa],
-  ]);
+  return Hoja(
+    'Productos',
+    [34, 20, 14, 24],
+    [
+      ['Producto', 'Unidades vendidas', 'Sumó (Bs)', 'Para la casa (unidades)'],
+      ...lineas,
+      ['Total', unidades, Plata(plata), casa],
+    ],
+  );
 }
 
 Future<Hoja> _fiado(Estadisticas est, int hasta) async {
@@ -124,7 +141,9 @@ Future<Hoja> _fiado(Estadisticas est, int hasta) async {
         variables: [Variable.withInt(hasta)],
       )
       .get();
-  final alCierre = {for (final f in filas) f.read<String>('id'): f.read<int>('saldo')};
+  final alCierre = {
+    for (final f in filas) f.read<String>('id'): f.read<int>('saldo'),
+  };
   var cierre = 0, hoy = 0;
   final lineas = <List<Object>>[];
   for (final s in await est.libro.saldosClientes()) {
@@ -135,11 +154,15 @@ Future<Hoja> _fiado(Estadisticas est, int hasta) async {
     if (s.saldoCentavos > 0) hoy += s.saldoCentavos;
     lineas.add([s.cuenta.nombre, Plata(antes), Plata(s.saldoCentavos)]);
   }
-  return Hoja('Fiado', [30, 32, 18], [
-    ['Quién', 'Debía al cerrar el mes (Bs)', 'Debe hoy (Bs)'],
-    ...lineas,
-    ['Total', Plata(cierre), Plata(hoy)],
-  ]);
+  return Hoja(
+    'Fiado',
+    [30, 32, 18],
+    [
+      ['Quién', 'Debía al cerrar el mes (Bs)', 'Debe hoy (Bs)'],
+      ...lineas,
+      ['Total', Plata(cierre), Plata(hoy)],
+    ],
+  );
 }
 
 Future<Hoja> _anotaciones(Estadisticas est, int desde, int hasta) async {
@@ -184,7 +207,8 @@ Future<Hoja> _anotaciones(Estadisticas est, int desde, int hasta) async {
       f.read<int?>('cantidad') ?? '',
       Plata(f.read<int>('monto_centavos')),
       switch (tipo) {
-        'venta' || 'cobro' => f.read<String?>('medio') == 'qr' ? 'QR' : 'Billetes',
+        'venta' ||
+        'cobro' => f.read<String?>('medio') == 'qr' ? 'QR' : 'Billetes',
         _ => '',
       },
       f.read<String?>('cuenta') ?? '',
@@ -193,10 +217,25 @@ Future<Hoja> _anotaciones(Estadisticas est, int desde, int hasta) async {
       estado,
     ]);
   }
-  return Hoja('Anotaciones', [12, 14, 30, 10, 12, 10, 22, 8, 22, 36], [
-    ['Día', 'Qué', 'Producto', 'Cantidad', 'Monto (Bs)', 'Forma', 'Quién', 'Hora', 'Nota', 'Estado'],
-    ...lineas,
-  ]);
+  return Hoja(
+    'Anotaciones',
+    [12, 14, 30, 10, 12, 10, 22, 8, 22, 36],
+    [
+      [
+        'Día',
+        'Qué',
+        'Producto',
+        'Cantidad',
+        'Monto (Bs)',
+        'Forma',
+        'Quién',
+        'Hora',
+        'Nota',
+        'Estado',
+      ],
+      ...lineas,
+    ],
+  );
 }
 
 /// Los bytes del `.xlsx` de ese mes (hora del teléfono, igual que «Cómo va»).
@@ -247,10 +286,7 @@ Future<File> guardarExcelMes(
 }
 
 /// Meses que tienen algo anotado, más el de ahora, del más nuevo al más viejo.
-Future<List<DateTime>> mesesConAnotaciones(
-  Estadisticas est,
-  int ahora,
-) async {
+Future<List<DateTime>> mesesConAnotaciones(Estadisticas est, int ahora) async {
   final filas = await est.db
       .customSelect('SELECT fecha FROM movimientos WHERE fecha IS NOT NULL')
       .get();

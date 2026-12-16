@@ -1,4 +1,4 @@
-// Pantalla «Restaurar respaldo» y los botones nuevos de Inicio.
+// Pantalla «Restaurar una copia» y los botones nuevos de Inicio.
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -51,11 +51,16 @@ void main() {
 
   Future<void> esperar(WidgetTester tester) async {
     // La base y los archivos son de verdad: se alterna tiempo real y tiempo del test.
-    for (var i = 0; i < 8; i++) {
+    // Cada paso de archivo necesita una vuelta: se sigue mientras algo esté trabajando.
+    for (var i = 0; i < 600; i++) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 5));
+      final ocupado =
+          find.byType(CircularProgressIndicator).evaluate().isNotEmpty ||
+          find.textContaining('…').evaluate().isNotEmpty;
+      if (i >= 120 && !ocupado) break;
     }
     await tester.pumpAndSettle();
   }
@@ -110,17 +115,17 @@ void main() {
     expect(find.text('15/12/2026  20:30'), findsOneWidget);
 
     await tester.tap(find.text('15/12/2026  20:30'));
-    await tester.pumpAndSettle();
+    await esperar(tester);
     expect(
       find.text(
-        'Esto reemplaza las cuentas de este teléfono por las del respaldo.',
+        'Esto reemplaza las cuentas de este teléfono por las de la copia. '
+        'Lo de ahora queda guardado, para poder volver atrás.',
       ),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const Key('confirmar_restaurar')));
     await esperar(tester);
-    await esperar(tester);
-    expect(find.text('Listo: respaldo restaurado'), findsOneWidget);
+    expect(find.text('Listo: copia restaurada'), findsOneWidget);
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(MaterialApp)),
@@ -138,7 +143,7 @@ void main() {
     await tester.tap(find.byKey(const Key('ir_restaurar')));
     await esperar(tester);
     await tester.tap(find.text('15/12/2026  20:30'));
-    await tester.pumpAndSettle();
+    await esperar(tester);
     await tester.tap(find.text('No, cancelar'));
     await esperar(tester);
     final container = ProviderScope.containerOf(
@@ -150,7 +155,7 @@ void main() {
     expect(saldo, 500);
   });
 
-  testWidgets('sin respaldos avisa; y cumple la guía de accesibilidad', (
+  testWidgets('sin copias avisa; y cumple la guía de accesibilidad', (
     tester,
   ) async {
     await abrir(tester);
@@ -161,7 +166,7 @@ void main() {
     await tester.tap(find.byKey(const Key('ir_restaurar')));
     await esperar(tester);
     expect(
-      find.text('No hay respaldos guardados en este teléfono.'),
+      find.text('No hay copias guardadas en este teléfono.'),
       findsOneWidget,
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
