@@ -1,70 +1,41 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'cobrar.dart';
+import 'cuenta_venta.dart';
 import 'estantes.dart';
 import 'monto.dart';
 import 'piezas/cartelito_precio.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'proveedores.dart';
+import 'venta_guardada.dart';
 
-/// Lo que se está vendiendo. Cambiar de estante no lo vacía.
-class VentaEnCurso {
-  final Map<String, int> cantidades = {};
-  final List<int> montosSueltos = [];
-  final Map<String, ProductoVista> vistos = {};
+/// Lo que se anotó, para devolverlo a la venta si ella dice «Me equivoqué».
+class _Anotada {
+  _Anotada(VentaEnCurso v)
+    : cantidades = Map<String, int>.of(v.cantidades),
+      sueltos = List<int>.of(v.montosSueltos),
+      productos = [
+        for (final id in v.cantidades.keys)
+          if (v.vistos[id] != null) v.vistos[id]!,
+      ];
 
-  bool get vacia => cantidades.isEmpty && montosSueltos.isEmpty;
+  final Map<String, int> cantidades;
+  final List<int> sueltos;
+  final List<ProductoVista> productos;
 
-  int get piezas =>
-      cantidades.values.fold<int>(0, (s, n) => s + n) + montosSueltos.length;
-
-  int total() {
-    var t = 0;
-    for (final e in cantidades.entries) {
-      final precio = vistos[e.key]?.precioVenta;
-      if (precio == null || e.value <= 0) continue;
-      t += montoLinea(precio, e.value);
-    }
-    for (final m in montosSueltos) {
-      t += m;
-    }
-    return t;
-  }
-
-  void recordar(Iterable<ProductoVista> lista) {
-    for (final p in lista) {
-      vistos[p.id] = p;
-    }
-  }
-
-  void sumar(ProductoVista p) {
-    if (p.precioVenta == null) return;
-    vistos[p.id] = p;
-    cantidades.update(p.id, (n) => n + 1, ifAbsent: () => 1);
-  }
-
-  void restar(String id) {
-    final n = (cantidades[id] ?? 0) - 1;
-    if (n <= 0) {
-      cantidades.remove(id);
-    } else {
-      cantidades[id] = n;
-    }
-  }
-
-  void limpiar() {
-    cantidades.clear();
-    montosSueltos.clear();
-  }
+  /// `false` si ya empezó otra venta: no se le mezclan los productos de esta.
+  bool devolver(VentaNotifier nota) =>
+      nota.restaurar(cantidades, sueltos, productos);
 }
 
 enum _Vista { siempre, estante }
 
-/// Vender: abre en «De siempre». Tocar la foto suma 1. Total y Cobrar siempre a la vista.
+/// Vender: abre en «Más vendidos». Tocar la tarjeta suma 1. La venta vive en [ventaProvider]. Total y Cobrar siempre a la vista.
 class PantallaVender extends ConsumerStatefulWidget {
   const PantallaVender({super.key});
 
@@ -73,7 +44,6 @@ class PantallaVender extends ConsumerStatefulWidget {
 }
 
 class _PantallaVenderState extends ConsumerState<PantallaVender> {
-  final _venta = VentaEnCurso();
   final _buscar = TextEditingController();
   _Vista _vista = _Vista.siempre;
   String? _estante;
@@ -92,7 +62,11 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _cargar());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cargar();
+      // Los precios de lo que ya estaba en la venta se leen de nuevo.
+      ref.read(ventaProvider.notifier).refrescarPrecios();
+    });
   }
 
   @override
@@ -119,8 +93,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       if (texto.trim().isNotEmpty) {
         lista = await libro.buscarProductos(
           texto,
-          estante: _vista == _Vista.estante ? _estante : null,
-          estados: _estados,
+          estados: _estados, // siempre en todos los productos, esté donde esté
         );
       } else if (_vista == _Vista.estante && _estante != null) {
         lista = await libro.buscarProductos(
@@ -141,11 +114,11 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
         sinHabituales = lista.isEmpty;
       }
       if (!mounted || token != _token) return;
+      ref.read(ventaProvider.notifier).recordar(lista);
       setState(() {
         _lista = lista;
         _sinHabituales = sinHabituales;
         _error = null;
-        _venta.recordar(lista);
       });
     } catch (e) {
       if (!mounted || token != _token) return;
@@ -201,8 +174,12 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       MaterialPageRoute<int>(builder: (_) => const PantallaMonto()),
     );
     if (centavos == null || !mounted) return;
-    setState(() => _venta.montosSueltos.add(centavos));
+    ref.read(ventaProvider.notifier).agregarSuelto(centavos);
   }
+
+  VentaEnCurso get _venta => ref.read(ventaProvider);
+
+  _Anotada? _ultima;
 
   Future<void> _cobrar() async {
     if (_venta.vacia) {
@@ -211,6 +188,13 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     }
     if (_ocupado) return;
     setState(() => _ocupado = true);
+    await ref.read(ventaProvider.notifier).refrescarPrecios();
+    if (!mounted) return;
+    if (_venta.vacia) {
+      setState(() => _ocupado = false);
+      _avisar('No hay nada para cobrar.');
+      return;
+    }
     final total = _venta.total();
     String? grupoQr;
     final cierre = await Navigator.push<CierreCobro>(
@@ -231,31 +215,39 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     if (mounted) setState(() => _ocupado = false);
     if (!mounted || cierre == null) return;
     refrescarTodo(ref);
+    final anotada = _ultima;
     if (cierre == CierreCobro.anulada) {
-      setState(() {});
+      if (anotada != null) anotada.devolver(ref.read(ventaProvider.notifier));
       _avisar('Se anuló la venta. Los productos volvieron.');
       return;
     }
-    final cantidades = Map<String, int>.of(_venta.cantidades);
-    final sueltos = List<int>.of(_venta.montosSueltos);
-    setState(_venta.limpiar);
     if (cierre == CierreCobro.justo) _avisar('Venta anotada');
     final grupo = grupoQr;
-    if (cierre == CierreCobro.qr && grupo != null) {
-      _avisarQr(total, grupo, cantidades, sueltos);
+    if (cierre == CierreCobro.qr && grupo != null && anotada != null) {
+      _avisarAnotado(
+        'Anotado: ${textoDesdeCentavos(total)} en QR',
+        grupo,
+        anotada,
+        motivo: 'Me equivoqué al cobrar',
+        tecla: 'me_equivoque_qr',
+        sinDevolver: 'Se anuló la venta en QR.',
+      );
     }
   }
 
-  /// «Anotado: Bs 13,00 en QR», con «Me equivoqué» ahí mismo. Después se anula desde el historial.
-  void _avisarQr(
-    int total,
+  /// «Anotado…» con «Me equivoqué» ahí mismo: anula con motivo (nunca borra) y devuelve los productos.
+  void _avisarAnotado(
+    String mensaje,
     String grupo,
-    Map<String, int> cantidades,
-    List<int> sueltos,
-  ) {
+    _Anotada anotada, {
+    required String motivo,
+    required String tecla,
+    required String sinDevolver,
+  }) {
     // El aviso sigue a la vista aunque ella salga de Vender: no puede depender de esta pantalla.
     final avisos = ScaffoldMessenger.of(context);
     final libro = ref.read(libroProvider);
+    final nota = ref.read(ventaProvider.notifier);
     void decir(String texto) => avisos
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -267,25 +259,17 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       if (tocado) return;
       tocado = true;
       try {
-        await libro.anularGrupo(grupo, 'Me equivoqué al cobrar');
+        await libro.anularGrupo(grupo, motivo);
       } on ReglaRota catch (e) {
         decir(e.mensaje);
         return;
       }
-      if (!mounted) {
-        decir('Se anuló la venta en QR.');
-        return;
-      }
-      refrescarTodo(ref);
+      if (mounted) refrescarTodo(ref);
       // Si ya empezó otra venta, no se le mezclan los productos de esta.
-      if (!_venta.vacia) {
-        decir('Se anuló la venta en QR.');
+      if (!anotada.devolver(nota)) {
+        decir(sinDevolver);
         return;
       }
-      setState(() {
-        _venta.cantidades.addAll(cantidades);
-        _venta.montosSueltos.addAll(sueltos);
-      });
       decir('Se anuló la venta. Los productos volvieron.');
     }
 
@@ -300,13 +284,10 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Anotado: ${textoDesdeCentavos(total)} en QR',
-                style: const TextStyle(fontSize: 20),
-              ),
+              Text(mensaje, style: const TextStyle(fontSize: 20)),
               const SizedBox(height: 10),
               FilledButton(
-                key: const Key('me_equivoque_qr'),
+                key: Key(tecla),
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: Estilo.deuda,
@@ -325,14 +306,27 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       );
   }
 
-  Future<String> _anotarVenta({MedioPago medio = MedioPago.billetes}) {
-    return ref
+  /// Anota la venta y la saca de la pantalla y del archivo enseguida: si la app se cierra
+  /// justo después, no puede reaparecer para anotarla dos veces.
+  Future<String> _anotarVenta({
+    MedioPago medio = MedioPago.billetes,
+    TipoSalida tipo = TipoSalida.venta,
+    String? cuentaId,
+  }) async {
+    final v = _venta;
+    final foto = _Anotada(v);
+    final grupo = await ref
         .read(libroProvider)
         .registrarVentaVarios(
-          Map<String, int>.of(_venta.cantidades),
-          montosSueltos: List<int>.of(_venta.montosSueltos),
+          Map<String, int>.of(v.cantidades),
+          tipo: tipo,
+          cuentaId: cuentaId,
+          montosSueltos: List<int>.of(v.montosSueltos),
           medio: medio,
         );
+    _ultima = foto;
+    ref.read(ventaProvider.notifier).vaciar();
+    return grupo;
   }
 
   Future<void> _fiado() async {
@@ -347,7 +341,13 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       if (mounted) setState(() => _ocupado = false);
       return;
     }
-    await _anotar(TipoSalida.fiado, cuenta, 'Fiado anotado');
+    await _anotar(
+      TipoSalida.fiado,
+      cuenta,
+      'Fiado anotado',
+      tecla: 'me_equivoque_fiado',
+      sinDevolver: 'Se anuló el fiado.',
+    );
   }
 
   Future<void> _casa() async {
@@ -357,25 +357,68 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     }
     if (_ocupado) return;
     setState(() => _ocupado = true);
+    final seguro = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Anotar para la casa?', style: TextStyle(fontSize: 24)),
+        content: Text(
+          '${textoDesdeCentavos(_venta.total())}: no se cobra, se anota que lo usó la casa.',
+          style: const TextStyle(fontSize: 20),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('casa_no'),
+            style: TextButton.styleFrom(minimumSize: const Size(80, 60)),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('No', style: TextStyle(fontSize: 22)),
+          ),
+          FilledButton(
+            key: const Key('casa_si'),
+            style: FilledButton.styleFrom(minimumSize: const Size(80, 60)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sí, anotar', style: TextStyle(fontSize: 22)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (seguro != true) {
+      setState(() => _ocupado = false);
+      return;
+    }
     final cuenta = await ref.read(libroProvider).cuentaPropia();
     if (!mounted) return;
-    await _anotar(TipoSalida.consumoPropio, cuenta, 'Anotado para la casa');
+    await _anotar(
+      TipoSalida.consumoPropio,
+      cuenta,
+      'Anotado para la casa',
+      tecla: 'me_equivoque_casa',
+      sinDevolver: 'Se anuló lo anotado para la casa.',
+    );
   }
 
-  Future<void> _anotar(TipoSalida tipo, String cuenta, String aviso) async {
+  Future<void> _anotar(
+    TipoSalida tipo,
+    String cuenta,
+    String aviso, {
+    required String tecla,
+    required String sinDevolver,
+  }) async {
     setState(() => _ocupado = true);
     try {
-      await ref
-          .read(libroProvider)
-          .registrarVentaVarios(
-            Map<String, int>.of(_venta.cantidades),
-            tipo: tipo,
-            cuentaId: cuenta,
-            montosSueltos: List<int>.of(_venta.montosSueltos),
-          );
+      final grupo = await _anotarVenta(tipo: tipo, cuentaId: cuenta);
       refrescarTodo(ref);
-      setState(_venta.limpiar);
-      _avisar(aviso);
+      final foto = _ultima;
+      if (foto != null) {
+        _avisarAnotado(
+          aviso,
+          grupo,
+          foto,
+          motivo: 'Me equivoqué al anotar',
+          tecla: tecla,
+          sinDevolver: sinDevolver,
+        );
+      }
       await _cargar();
     } on ReglaRota catch (e) {
       _avisar(e.mensaje);
@@ -418,6 +461,14 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     );
   }
 
+  Future<void> _verCuenta() async {
+    final cobrar = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(builder: (_) => const PantallaCuenta()),
+    );
+    if (cobrar == true && mounted) await _cobrar();
+  }
+
   void _deSiempre() {
     setState(() {
       _vista = _Vista.siempre;
@@ -429,6 +480,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
   @override
   Widget build(BuildContext context) {
     final buscando = _buscando;
+    final venta = ref.watch(ventaProvider);
     final mostrarEstantes =
         _sinHabituales &&
         _buscar.text.trim().isEmpty &&
@@ -465,7 +517,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _chip(
-                  'De siempre',
+                  'Más vendidos',
                   key: const Key('de_siempre'),
                   activo: _vista == _Vista.siempre,
                   onTap: _deSiempre,
@@ -477,7 +529,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
                   onTap: _abrirEstantes,
                 ),
                 _chip(
-                  'Monto suelto',
+                  'Otra cosa',
                   key: const Key('ir_monto'),
                   activo: false,
                   onTap: _abrirMonto,
@@ -514,16 +566,18 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
                 onChanged: (_) => _cargar(),
               ),
             ),
-          Expanded(child: _cuerpo(mostrarEstantes)),
+          Expanded(child: _cuerpo(mostrarEstantes, venta)),
         ],
       ),
       // En bottomNavigationBar para que los avisos queden encima y no tapen Cobrar.
       bottomNavigationBar: _BarraVenta(
-        venta: _venta,
+        venta: venta,
+        onVerCuenta: _verCuenta,
         onCobrar: _cobrar,
         onFiado: _fiado,
         onCasa: _casa,
-        onQuitarSuelto: (i) => setState(() => _venta.montosSueltos.removeAt(i)),
+        onQuitarSuelto: (i) =>
+            ref.read(ventaProvider.notifier).quitarSuelto(i),
       ),
     );
   }
@@ -560,7 +614,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     );
   }
 
-  Widget _cuerpo(bool mostrarEstantes) {
+  Widget _cuerpo(bool mostrarEstantes, VentaEnCurso venta) {
     if (_error != null) {
       return Center(
         child: Padding(
@@ -612,12 +666,15 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       itemCount: lista.length,
       itemBuilder: (_, i) {
         final p = lista[i];
-        final n = _venta.cantidades[p.id] ?? 0;
+        final n = venta.cantidades[p.id] ?? 0;
         return _Ficha(
           producto: p,
           cantidad: n,
-          onSumar: () => setState(() => _venta.sumar(p)),
-          onRestar: () => setState(() => _venta.restar(p.id)),
+          onSumar: () {
+            HapticFeedback.selectionClick();
+            ref.read(ventaProvider.notifier).sumar(p);
+          },
+          onRestar: () => ref.read(ventaProvider.notifier).restar(p.id),
           onPrecio: () => _ponerPrecio(p),
         );
       },
@@ -643,79 +700,101 @@ class _Ficha extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sinPrecio = producto.precioVenta == null;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
+        side: BorderSide(
           color: cantidad > 0 ? Estilo.azul : Colors.white,
           width: 3,
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              key: Key('producto_${producto.id}'),
-              onTap: sinPrecio ? onPrecio : onSumar,
-              child: Column(
-                children: [
-                  FotoProducto(
-                    fotoRuta: producto.fotoRuta,
-                    codigoOrigen: producto.codigoOrigen,
-                    estante: producto.estante,
-                    lado: 76,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    producto.nombre,
-                    maxLines: 4,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      height: 1.1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: sinPrecio
-                  ? InkWell(
-                      onTap: onPrecio,
-                      child: CartelitoPrecio(
-                        centavos: producto.precioVenta,
-                        confirmado: producto.precioConfirmado,
-                        tamano: 18,
-                      ),
-                    )
-                  : CartelitoPrecio(
-                      centavos: producto.precioVenta,
-                      confirmado: producto.precioConfirmado,
-                      tamano: 18,
-                    ),
-            ),
-            const Spacer(),
-            if (cantidad > 0)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Estilo.azul,
-                  borderRadius: BorderRadius.circular(8),
+      // Toda la tarjeta suma 1 (foto, nombre, precio y el espacio vacío).
+      child: InkWell(
+        key: Key('producto_${producto.id}'),
+        onTap: sinPrecio ? onPrecio : onSumar,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, caja) {
+                    final lado = caja.maxWidth.clamp(60.0, 140.0);
+                    return Column(
+                      children: [
+                        Stack(
+                          alignment: Alignment.topRight,
+                          children: [
+                            Center(
+                              child: FotoProducto(
+                                fotoRuta: producto.fotoRuta,
+                                codigoOrigen: producto.codigoOrigen,
+                                estante: producto.estante,
+                                lado: lado,
+                              ),
+                            ),
+                            if (cantidad > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Estilo.azul,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '$cantidad',
+                                  style: const TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Expanded(
+                          child: Text(
+                            producto.nombre,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
-                child: Row(
-                  children: [
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: CartelitoPrecio(
+                  centavos: producto.precioVenta,
+                  confirmado: producto.precioConfirmado,
+                  tamano: 18,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  if (cantidad > 0)
                     IconButton(
                       tooltip: 'Quitar ${producto.nombre}',
                       onPressed: onRestar,
                       style: IconButton.styleFrom(
+                        backgroundColor: Estilo.azul,
                         minimumSize: const Size(60, 60),
                       ),
-                      color: Colors.white,
                       icon: const Text(
                         '−',
                         style: TextStyle(
@@ -725,37 +804,33 @@ class _Ficha extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Expanded(
-                      child: Text(
-                        '$cantidad',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 26,
+                  if (cantidad > 0) const SizedBox(width: 6),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Estilo.azul,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 60),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        textStyle: const TextStyle(
+                          fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Agregar ${producto.nombre}',
-                      onPressed: onSumar,
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(60, 60),
-                      ),
-                      color: Colors.white,
-                      icon: const Text(
-                        '+',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
+                      onPressed: sinPrecio ? onPrecio : onSumar,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: const Text('Agregar'),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -765,6 +840,7 @@ class _Ficha extends StatelessWidget {
 class _BarraVenta extends StatelessWidget {
   const _BarraVenta({
     required this.venta,
+    required this.onVerCuenta,
     required this.onCobrar,
     required this.onFiado,
     required this.onCasa,
@@ -772,6 +848,7 @@ class _BarraVenta extends StatelessWidget {
   });
 
   final VentaEnCurso venta;
+  final VoidCallback onVerCuenta;
   final VoidCallback onCobrar;
   final VoidCallback onFiado;
   final VoidCallback onCasa;
@@ -800,12 +877,12 @@ class _BarraVenta extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            'Suelto ${textoDesdeCentavos(sueltos[i])}',
+                            'Otra cosa ${textoDesdeCentavos(sueltos[i])}',
                             style: const TextStyle(fontSize: 18),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Quitar monto suelto',
+                          tooltip: 'Quitar otra cosa',
                           style: IconButton.styleFrom(
                             minimumSize: const Size(60, 60),
                           ),
@@ -819,31 +896,40 @@ class _BarraVenta extends StatelessWidget {
                     ),
                   ),
                 ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      n == 1 ? '1 producto' : '$n productos',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        color: Estilo.textoOscuro,
-                      ),
-                    ),
-                  ),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        textoDesdeCentavos(venta.total()),
-                        key: const Key('total'),
-                        style: const TextStyle(
-                          fontSize: 36,
-                          fontWeight: FontWeight.w800,
+              InkWell(
+                key: const Key('ver_cuenta'),
+                onTap: onVerCuenta,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 60),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          n == 1 ? '1 producto · Ver la cuenta' : '$n productos · Ver la cuenta',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            color: Estilo.azul,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            textoDesdeCentavos(venta.total()),
+                            key: const Key('total'),
+                            style: const TextStyle(
+                              fontSize: 36,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, color: Estilo.azul, size: 32),
+                    ],
                   ),
-                ],
+                ),
               ),
               const SizedBox(height: 8),
               FilledButton(

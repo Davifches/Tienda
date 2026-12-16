@@ -98,6 +98,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('para_la_casa')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('casa_si')));
+      await tester.pumpAndSettle();
       expect(find.text('Anotado para la casa'), findsOneWidget);
       final saldo = await tester.runAsync(
         () async => libro.saldoCuenta(await libro.cuentaPropia()),

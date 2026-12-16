@@ -216,6 +216,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('para_la_casa')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('casa_si')));
+    await tester.pumpAndSettle();
     expect(find.text('¿Con cuánto te paga?'), findsNothing);
     expect(find.text('Anotado para la casa'), findsOneWidget);
     final propia = await tester.runAsync(() => libro.cuentaPropia());

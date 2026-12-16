@@ -236,7 +236,7 @@ void main() {
       await tocar(tester, find.byTooltip('Volver'));
       await tocar(tester, find.text('Me equivoqué'));
       expect(tester.takeException(), isNull);
-      expect(find.text('Se anuló la venta en QR.'), findsOneWidget);
+      expect(find.text('Se anuló la venta. Los productos volvieron.'), findsOneWidget);
       expect(await contar(tester, 'movimientos_vigentes'), 0);
     });
   });
@@ -312,7 +312,7 @@ void main() {
       expect(find.byType(PantallaHistorial), findsOneWidget);
       expect(texto(tester, 'dia_historial'), 'Hoy, martes 15');
       expect(find.text('17:42'), findsOneWidget);
-      expect(find.text('Monto suelto y 2 más'), findsOneWidget);
+      expect(find.text('Otra cosa y 2 más'), findsOneWidget);
       expect(find.text('16:10 · Cliente 1'), findsOneWidget);
       expect(texto(tester, 'total_todo'), 'Bs 60,00');
       expect(texto(tester, 'total_billetes'), 'Bs 37,00');
@@ -351,25 +351,25 @@ void main() {
     testWidgets('tocar una venta muestra sus productos; anularla la deja tachada', (tester) async {
       await tester.runAsync(dosDias);
       await abrir(tester, const PantallaHistorial());
-      await tocar(tester, find.text('Monto suelto y 2 más'));
+      await tocar(tester, find.text('Otra cosa y 2 más'));
       expect(texto(tester, 'total_venta'), 'Bs 33,50');
       expect(texto(tester, 'como_pago'), '17:30 · Billetes');
       expect(find.text('2 Arroz 1 kg'), findsOneWidget);
       expect(find.text('1 Coca'), findsOneWidget);
-      expect(find.text('Monto suelto'), findsOneWidget);
+      expect(find.text('Otra cosa'), findsOneWidget);
       expect(find.text('Bs 20,00'), findsOneWidget);
 
       await tocar(tester, llave('anular_venta'));
       await escribirMotivo(tester, 'me equivoqué');
       expect(find.byType(PantallaVentaHecha), findsNothing);
       expect(find.text('17:30 · Anulada'), findsOneWidget);
-      final titulo = tester.widget<Text>(find.text('Monto suelto y 2 más'));
+      final titulo = tester.widget<Text>(find.text('Otra cosa y 2 más'));
       expect(titulo.style!.decoration, TextDecoration.lineThrough);
       expect(texto(tester, 'total_billetes'), 'Bs 3,50');
       expect(texto(tester, 'total_qr'), 'Bs 13,00');
 
       // Una anulada se puede mirar, pero no se vuelve a anular.
-      await tocar(tester, find.text('Monto suelto y 2 más'));
+      await tocar(tester, find.text('Otra cosa y 2 más'));
       expect(find.text('Anulada: me equivoqué'), findsOneWidget);
       expect(llave('anular_venta'), findsNothing);
     });
@@ -423,7 +423,7 @@ void main() {
       expect(find.byType(PantallaHistorial), findsOneWidget);
 
       await tocar(tester, llave('filtro_billetes'));
-      await tocar(tester, find.text('Monto suelto y 2 más'));
+      await tocar(tester, find.text('Otra cosa y 2 más'));
       await tocar(tester, llave('anular_venta'));
       await escribirMotivo(tester, 'x');
       expect(find.text('Contá la plata de nuevo'), findsOneWidget);
