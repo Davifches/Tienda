@@ -157,6 +157,44 @@ class FiadoPendiente {
   final int pendienteCentavos;
 }
 
+/// Un pago que ya se aplicó a un fiado (o a varios) que se quiere anular.
+class PagoDeFiado {
+  PagoDeFiado({
+    required this.cobroId,
+    required this.aplicadoCentavos,
+    required this.cobroCentavos,
+    required this.cubreOtros,
+  });
+  final String cobroId;
+
+  /// Lo que este pago puso en el fiado que se quiere anular.
+  final int aplicadoCentavos;
+
+  /// El pago entero.
+  final int cobroCentavos;
+
+  /// El pago también cubría otros fiados: no se puede anular entero sin tocar esos.
+  final bool cubreOtros;
+}
+
+/// Efecto en el cajón de billetes de un movimiento (lo anulado no cuenta): + entra, − sale, 0 no lo toca.
+/// Es la misma regla de `cajaEntre`: QR, fiado y «para la casa» no mueven billetes.
+int efectoEnBilletes(MovimientoVista m, {required bool qr}) {
+  if (m.anulado) return 0;
+  return switch (m.tipo) {
+    'venta' || 'cobro' => qr ? 0 : m.montoCentavos,
+    'compra' || 'gasto' => -m.montoCentavos,
+    _ => 0,
+  };
+}
+
+/// ¿Este movimiento mueve billetes del cajón (aunque esté anulado)?
+bool mueveBilletes(MovimientoVista m, {required bool qr}) => switch (m.tipo) {
+  'venta' || 'cobro' => !qr,
+  'compra' || 'gasto' => true,
+  _ => false,
+};
+
 /// Resumen de un período (todo calculado, nada guardado: regla 6).
 class Resumen {
   Resumen({
@@ -588,6 +626,90 @@ class Libro {
     });
   }
 
+  /// Los ids vigentes de un fiado: todos los de su venta ([grupoId]) o solo [movimientoId].
+  Future<List<String>> _idsDeFiado(String? grupoId, String? movimientoId) async {
+    if (grupoId != null) {
+      final f = await db
+          .customSelect(
+            'SELECT id FROM movimientos_vigentes WHERE grupo_id = ? ORDER BY creado_en',
+            variables: [Variable.withString(grupoId)],
+            readsFrom: {db.movimientos},
+          )
+          .get();
+      return [for (final r in f) r.read<String>('id')];
+    }
+    final f = await db
+        .customSelect(
+          'SELECT id FROM movimientos_vigentes WHERE id = ?',
+          variables: [Variable.withString(movimientoId!)],
+          readsFrom: {db.movimientos},
+        )
+        .get();
+    return [for (final r in f) r.read<String>('id')];
+  }
+
+  /// Pagos vigentes que ya se aplicaron a este fiado (o a esta venta fiada). Vacío si nadie pagó nada
+  /// con detalle. Los pagos viejos sin detalle no se pueden atribuir a un fiado: no salen acá.
+  Future<List<PagoDeFiado>> pagosDeFiado({String? grupoId, String? movimientoId}) async {
+    final ids = await _idsDeFiado(grupoId, movimientoId);
+    if (ids.isEmpty) return [];
+    final marcas = List.filled(ids.length, '?').join(',');
+    final filas = await db
+        .customSelect(
+          'SELECT l.cobro_id AS cobro, c.monto_centavos AS total, '
+          'sum(CASE WHEN l.fiado_id IN ($marcas) THEN l.monto_centavos ELSE 0 END) AS aqui, '
+          'sum(CASE WHEN l.fiado_id IN ($marcas) THEN 0 ELSE 1 END) AS otros '
+          'FROM cobro_fiados l JOIN movimientos_vigentes c ON c.id = l.cobro_id '
+          'WHERE l.cobro_id IN (SELECT cobro_id FROM cobro_fiados WHERE fiado_id IN ($marcas)) '
+          'GROUP BY l.cobro_id ORDER BY c.creado_en',
+          variables: [
+            for (var i = 0; i < 3; i++)
+              for (final id in ids) Variable.withString(id),
+          ],
+          readsFrom: {db.movimientos, db.cobroFiados},
+        )
+        .get();
+    return [
+      for (final f in filas)
+        PagoDeFiado(
+          cobroId: f.read<String>('cobro'),
+          aplicadoCentavos: f.read<int>('aqui'),
+          cobroCentavos: f.read<int>('total'),
+          cubreOtros: f.read<int>('otros') > 0,
+        ),
+    ];
+  }
+
+  /// Anula un fiado (o su venta entera) y, si [devolverPagos], también los pagos que ya tenía,
+  /// todo en una misma transacción. Con [devolverPagos] avisa si algún pago cubría también otros fiados:
+  /// ese no se anula entero. Sin [devolverPagos] los pagos quedan: la plata queda a favor de la persona.
+  Future<List<String>> anularFiado({
+    String? grupoId,
+    String? movimientoId,
+    required String motivo,
+    bool devolverPagos = false,
+  }) async {
+    if (motivo.trim().isEmpty) throw ReglaRota('Escribí por qué se anula.');
+    return db.transaction(() async {
+      final ids = await _idsDeFiado(grupoId, movimientoId);
+      if (ids.isEmpty) throw ReglaRota('Esa venta no existe o ya está anulada.');
+      final hechos = <String>[];
+      if (devolverPagos) {
+        final pagos = await pagosDeFiado(grupoId: grupoId, movimientoId: movimientoId);
+        if (pagos.any((p) => p.cubreOtros)) {
+          throw ReglaRota('Ese pago también cubría otros fiados: no se puede anular entero.');
+        }
+        for (final p in pagos) {
+          hechos.add(await _anular(p.cobroId, motivo.trim()));
+        }
+      }
+      for (final id in ids) {
+        hechos.add(await _anular(id, motivo.trim()));
+      }
+      return hechos;
+    });
+  }
+
   // ===== Beta 2: precio confirmado, repaso, más vendidos, monto suelto =====
 
   /// La abuela dice «este precio está bien»: se agrega una fila nueva con el mismo
@@ -835,7 +957,8 @@ class Libro {
           'FROM movimientos_vigentes v JOIN movimientos m ON m.id = v.id '
           'LEFT JOIN productos p ON p.id = m.producto_id '
           "WHERE m.cuenta_id = ? AND m.tipo IN ('fiado', 'consumo_propio') "
-          'ORDER BY m.fecha, m.creado_en, m.rowid',
+          // «No me acuerdo» (fecha dudosa) va primero: es lo más viejo que se sabe, no lo de hoy.
+          'ORDER BY m.revisar_fecha DESC, m.fecha, m.creado_en, m.rowid',
           variables: [Variable.withString(cuentaId)],
           readsFrom: {db.movimientos, db.productos, db.cobroFiados},
         )

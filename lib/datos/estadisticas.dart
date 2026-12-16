@@ -148,8 +148,12 @@ class CompraSugerida {
     required this.vendidosSemana,
     required this.revisar,
     this.vendidos14 = 0,
+    this.recienCargado = false,
   });
   final ProductoVista producto;
+
+  /// Este producto tiene menos de 7 días de historia: «Alcanza para» es aproximado.
+  final bool recienCargado;
 
   /// NULL = sin contar (regla 4).
   final int? stock;
@@ -200,7 +204,8 @@ class Estadisticas {
           'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
           'LEFT JOIN cuentas c ON c.id = m.cuenta_id '
           'LEFT JOIN medios_pago mp ON mp.movimiento_id = m.id '
-          "WHERE m.tipo IN ('venta', 'fiado', 'cobro') AND m.fecha >= ? AND m.fecha < ? "
+          // «No me acuerdo» (fecha dudosa) no tiene día: no sale en el historial por día (regla 8).
+          "WHERE m.tipo IN ('venta', 'fiado', 'cobro') AND m.revisar_fecha = 0 AND m.fecha >= ? AND m.fecha < ? "
           'ORDER BY m.fecha DESC, m.creado_en DESC, m.rowid DESC',
           variables: [Variable.withInt(desde), Variable.withInt(hasta)],
           readsFrom: {db.movimientos, db.productos, db.cuentas, db.mediosPago},
@@ -357,13 +362,41 @@ class Estadisticas {
     return {for (final r in f) r.read<String>('id'): r.read<int>('n')};
   }
 
+  /// Primer día que se sabe algo de cada producto: su primera venta, llegada o conteo.
+  Future<Map<String, int>> _primeraVezPorProducto() async {
+    final f = await db
+        .customSelect(
+          'SELECT id, min(f) AS f FROM ('
+          'SELECT producto_id AS id, fecha AS f FROM $_ciertos '
+          "WHERE tipo IN ('venta', 'fiado', 'consumo_propio', 'compra') AND producto_id IS NOT NULL "
+          'UNION ALL SELECT producto_id AS id, fecha AS f FROM conteos) GROUP BY id',
+          readsFrom: {db.movimientos, db.conteos},
+        )
+        .get();
+    return {for (final r in f) r.read<String>('id'): r.read<int>('f')};
+  }
+
+  /// Productos que alguna vez se vendieron (en cualquier fecha).
+  Future<Set<String>> _vendidosAlgunaVez() async {
+    final f = await db
+        .customSelect(
+          'SELECT DISTINCT producto_id AS id FROM $_ciertos '
+          "WHERE tipo IN ('venta', 'fiado') AND producto_id IS NOT NULL",
+          readsFrom: {db.movimientos},
+        )
+        .get();
+    return {for (final r in f) r.read<String>('id')};
+  }
+
   /// Productos para comprar, ordenados por lo que se acaba antes. Solo aconseja.
-  /// Promedio diario = unidades de los últimos 14 días / días con historia (mínimo 7).
+  /// Promedio diario = unidades de los últimos 14 días / días con historia DE ESE PRODUCTO
+  /// (desde su primera venta, llegada o conteo; mínimo 1, máximo 14). Con menos de 7 días, se avisa.
   /// Para «Alcanza para» cuenta también lo consumido en casa, que gasta stock; para «Vendiste», no.
+  /// El que está en 0 y alguna vez se vendió sale como «Se acabó» aunque estos 14 días estén en blanco.
   Future<List<CompraSugerida>> queComprar() async {
     final ahora = _reloj();
-    final primero = await _primerMovimiento();
-    final dias = ((ahora - primero) / _ms).ceil().clamp(7, 14);
+    final primeras = await _primeraVezPorProducto();
+    final vendidoAlgunaVez = await _vendidosAlgunaVez();
     final desde = ahora - 14 * _ms;
     final gastados = await _salidas(desde, ahora + 1, casa: true);
     final vendidos = await _salidas(desde, ahora + 1);
@@ -376,6 +409,9 @@ class Estadisticas {
       final semana = deLunes[p.id] ?? 0;
       final vendidos14 = vendidos[p.id] ?? 0;
       final gastado = gastados[p.id] ?? 0;
+      final primera = primeras[p.id];
+      final diasDeHistoria = primera == null ? 1 : ((ahora - primera) / _ms).ceil().clamp(1, 14);
+      final reciente = diasDeHistoria < 7;
       if (stock == null) {
         if (vendidos14 > 0) {
           sinContar.add(CompraSugerida(producto: p, stock: null, diasAlcanza: null, vendidosSemana: semana, vendidos14: vendidos14, revisar: false));
@@ -386,15 +422,22 @@ class Estadisticas {
         contados.add(CompraSugerida(producto: p, stock: stock, diasAlcanza: null, vendidosSemana: semana, vendidos14: vendidos14, revisar: true));
         continue;
       }
-      if (gastado == 0) continue; // no se vende: no hay nada que aconsejar
+      if (gastado == 0) {
+        // Está en 0 y alguna vez se vendió: se acabó, aunque estos 14 días no haya salido nada.
+        if (stock == 0 && vendidoAlgunaVez.contains(p.id)) {
+          contados.add(CompraSugerida(producto: p, stock: 0, diasAlcanza: 0, vendidosSemana: semana, vendidos14: vendidos14, revisar: false));
+        }
+        continue; // no se vende: no hay nada que aconsejar
+      }
       contados.add(CompraSugerida(
         producto: p,
         stock: stock,
         // stock / (gastado / dias) con enteros: con decimales, 9 a 9 por semana daba 6 días y no 7.
-        diasAlcanza: stock * dias ~/ gastado,
+        diasAlcanza: stock * diasDeHistoria ~/ gastado,
         vendidosSemana: semana,
         vendidos14: vendidos14,
         revisar: false,
+        recienCargado: reciente,
       ));
     }
     contados.sort((a, b) {
@@ -425,7 +468,10 @@ class Estadisticas {
     final ev = await db
         .customSelect(
           'SELECT tipo, cantidad FROM movimientos_vigentes WHERE producto_id = ? AND cantidad IS NOT NULL '
-          "AND tipo IN ('compra', 'venta', 'fiado', 'consumo_propio') AND fecha > ? ORDER BY fecha, creado_en, id",
+          "AND tipo IN ('compra', 'venta', 'fiado', 'consumo_propio') AND fecha > ? "
+          // La misma regla que `stockProducto`: una salida con fecha dudosa no baja nada hasta revisarla.
+          "AND NOT (tipo <> 'compra' AND EXISTS (SELECT 1 FROM movimientos o WHERE o.id = movimientos_vigentes.id AND o.revisar_fecha = 1)) "
+          'ORDER BY fecha, creado_en, id',
           variables: [Variable.withString(productoId), Variable.withInt(c.read<int>('fecha'))],
           readsFrom: {db.movimientos},
         )
