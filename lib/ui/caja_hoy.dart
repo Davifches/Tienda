@@ -549,14 +549,12 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
 
   static String _hora(DateTime d) => '${dos(d.hour)}:${dos(d.minute)}';
 
-  /// «Desde que contaste el lunes 14» (o «hoy», «ayer»): el tramo que suma el número de arriba.
+  /// «Desde que contaste el lunes 14» (o «hoy a las 15:30»): el tramo que suma el número de arriba.
   String _desdeCuando(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
     final hoy = DateTime.fromMillisecondsSinceEpoch(ref.read(relojProvider)());
-    final ayer = DateTime(hoy.year, hoy.month, hoy.day - 1);
     bool es(DateTime x) => x.year == d.year && x.month == d.month && x.day == d.day;
     if (es(hoy)) return 'Desde que contaste hoy a las ${_hora(d)}';
-    if (es(ayer)) return 'Desde que contaste ayer a las ${_hora(d)}';
     final mes = d.month == hoy.month && d.year == hoy.year
         ? ''
         : ' de ${_meses[d.month - 1]}${d.year == hoy.year ? '' : ' de ${d.year}'}';
