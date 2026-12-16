@@ -59,7 +59,7 @@ Color _color(String forma) => switch (forma) {
 /// El monto suelto se guarda con el producto reservado «Varios»: a ella se le dice como en Vender.
 bool _esSuelto(LineaHistorial l) => l.producto == 'Varios';
 
-String _nombre(LineaHistorial l) => _esSuelto(l) ? 'Monto suelto' : l.producto;
+String _nombre(LineaHistorial l) => _esSuelto(l) ? 'Otra cosa' : l.producto;
 
 String _titulo(VentaHistorial v) {
   if (v.esCobro) return 'Me pagó ${v.cuenta ?? 'fiado'}';

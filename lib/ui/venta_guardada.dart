@@ -1,0 +1,285 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../datos/libro.dart';
+import '../dinero/dinero.dart';
+import 'proveedores.dart';
+
+/// Lo que se está vendiendo. Vive fuera de la pantalla (ver [ventaProvider]):
+/// salir a Inicio y volver no lo vacía.
+class VentaEnCurso {
+  VentaEnCurso();
+
+  final Map<String, int> cantidades = {};
+  final List<int> montosSueltos = [];
+  final Map<String, ProductoVista> vistos = {};
+
+  bool get vacia => cantidades.isEmpty && montosSueltos.isEmpty;
+
+  int get piezas =>
+      cantidades.values.fold<int>(0, (s, n) => s + n) + montosSueltos.length;
+
+  int total() {
+    var t = 0;
+    for (final e in cantidades.entries) {
+      final precio = vistos[e.key]?.precioVenta;
+      if (precio == null || e.value <= 0) continue;
+      t += montoLinea(precio, e.value);
+    }
+    for (final m in montosSueltos) {
+      t += m;
+    }
+    return t;
+  }
+
+  /// Copia nueva: Riverpod avisa solo cuando el estado es otro objeto.
+  VentaEnCurso copia() => VentaEnCurso()
+    ..cantidades.addAll(cantidades)
+    ..montosSueltos.addAll(montosSueltos)
+    ..vistos.addAll(vistos);
+}
+
+/// Dónde se guarda la venta sin cobrar. No es un movimiento: no va al historial.
+abstract class AlmacenVenta {
+  Future<String?> leer();
+
+  /// `null` borra lo guardado.
+  Future<void> escribir(String? contenido);
+}
+
+/// Un archivo chico en la carpeta de la app. Si algo falla, no pasa nada: la venta sigue en memoria.
+class AlmacenVentaArchivo implements AlmacenVenta {
+  Future<File> _archivo() async {
+    final dir = await getApplicationSupportDirectory();
+    return File('${dir.path}${Platform.pathSeparator}venta_en_curso.json');
+  }
+
+  @override
+  Future<String?> leer() async {
+    try {
+      final f = await _archivo();
+      if (!await f.exists()) return null;
+      return await f.readAsString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> escribir(String? contenido) async {
+    try {
+      final f = await _archivo();
+      if (contenido == null) {
+        if (await f.exists()) await f.delete();
+        return;
+      }
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(contenido, flush: true);
+      await tmp.rename(f.path);
+    } catch (_) {}
+  }
+}
+
+/// Para pruebas: guarda en memoria lo mismo que el archivo.
+class AlmacenVentaMemoria implements AlmacenVenta {
+  AlmacenVentaMemoria([this.contenido]);
+  String? contenido;
+
+  @override
+  Future<String?> leer() async => contenido;
+
+  @override
+  Future<void> escribir(String? c) async => contenido = c;
+}
+
+final almacenVentaProvider = Provider<AlmacenVenta>(
+  (_) => AlmacenVentaArchivo(),
+);
+
+const _estadosVendibles = {
+  EstadoProducto.activo,
+  EstadoProducto.pendienteVerificar,
+};
+
+final ventaProvider = NotifierProvider<VentaNotifier, VentaEnCurso>(
+  VentaNotifier.new,
+);
+
+class VentaNotifier extends Notifier<VentaEnCurso> {
+  Future<void> _escritura = Future.value();
+  bool _cargada = false;
+
+  @override
+  VentaEnCurso build() {
+    Future.microtask(cargarGuardada);
+    return VentaEnCurso();
+  }
+
+  /// Lee el archivo una vez. Roto, vacío o con productos que ya no existen: se ignora lo malo.
+  /// Los precios se leen de la base (nunca se cobra uno viejo).
+  Future<void> cargarGuardada() async {
+    if (_cargada) return;
+    _cargada = true;
+    try {
+      final texto = await ref.read(almacenVentaProvider).leer();
+      if (texto == null || texto.trim().isEmpty) return;
+      final crudo = jsonDecode(texto);
+      if (crudo is! Map) return;
+      final cant = <String, int>{};
+      final c = crudo['cantidades'];
+      if (c is Map) {
+        for (final e in c.entries) {
+          final n = e.value;
+          if (e.key is String && n is int && n > 0) cant[e.key as String] = n;
+        }
+      }
+      final sueltos = <int>[];
+      final s = crudo['sueltos'];
+      if (s is List) {
+        for (final m in s) {
+          if (m is int && m > 0) sueltos.add(m);
+        }
+      }
+      if (cant.isEmpty && sueltos.isEmpty) return;
+      final vivos = await _productosVendibles();
+      if (!state.vacia) return; // ya empezó otra venta mientras leía
+      final nueva = VentaEnCurso();
+      for (final e in cant.entries) {
+        final prod = vivos[e.key];
+        if (prod == null || prod.precioVenta == null) continue;
+        nueva.vistos[e.key] = prod;
+        nueva.cantidades[e.key] = e.value;
+      }
+      nueva.montosSueltos.addAll(sueltos);
+      if (nueva.vacia) return;
+      state = nueva;
+    } catch (_) {
+      // Archivo roto: se ignora, no se rompe nada.
+    }
+  }
+
+  Future<Map<String, ProductoVista>> _productosVendibles() async {
+    final lista = await ref
+        .read(libroProvider)
+        .buscarProductos('', estados: _estadosVendibles);
+    return {for (final p in lista) p.id: p};
+  }
+
+  /// Vuelve a leer precios de la base y saca lo que ya no se puede vender.
+  Future<void> refrescarPrecios() async {
+    final actual = state;
+    if (actual.cantidades.isEmpty) return;
+    try {
+      final vivos = await _productosVendibles();
+      final nueva = state.copia();
+      var cambio = false;
+      for (final id in state.cantidades.keys.toList()) {
+        final prod = vivos[id];
+        if (prod == null || prod.precioVenta == null) {
+          nueva.cantidades.remove(id);
+          nueva.vistos.remove(id);
+          cambio = true;
+        } else {
+          if (nueva.vistos[id]?.precioVenta != prod.precioVenta) cambio = true;
+          nueva.vistos[id] = prod;
+        }
+      }
+      if (cambio) {
+        state = nueva;
+        _guardar();
+      }
+    } catch (_) {}
+  }
+
+  void _cambiar(void Function(VentaEnCurso v) f, {bool guardar = true}) {
+    final nueva = state.copia();
+    f(nueva);
+    state = nueva;
+    if (guardar) _guardar();
+  }
+
+  /// Pone al día los precios de lo que ya está en la venta con lo que ven las pantallas.
+  void recordar(Iterable<ProductoVista> lista) {
+    final enVenta = [
+      for (final p in lista)
+        if (state.cantidades.containsKey(p.id)) p,
+    ];
+    if (enVenta.isEmpty) return;
+    _cambiar((v) {
+      for (final p in enVenta) {
+        v.vistos[p.id] = p;
+      }
+    }, guardar: false);
+  }
+
+  void sumar(ProductoVista p) {
+    if (p.precioVenta == null) return;
+    _cambiar((v) {
+      v.vistos[p.id] = p;
+      v.cantidades.update(p.id, (n) => n + 1, ifAbsent: () => 1);
+    });
+  }
+
+  void restar(String id) {
+    _cambiar((v) {
+      final n = (v.cantidades[id] ?? 0) - 1;
+      if (n <= 0) {
+        v.cantidades.remove(id);
+      } else {
+        v.cantidades[id] = n;
+      }
+    });
+  }
+
+  void quitar(String id) => _cambiar((v) => v.cantidades.remove(id));
+
+  void agregarSuelto(int centavos) =>
+      _cambiar((v) => v.montosSueltos.add(centavos));
+
+  void quitarSuelto(int i) => _cambiar((v) {
+    if (i >= 0 && i < v.montosSueltos.length) v.montosSueltos.removeAt(i);
+  });
+
+  /// Vacía la venta y el archivo. Se llama al cobrar, fiar, anotar para la casa o con «Vaciar».
+  void vaciar() => _cambiar((v) {
+    v.cantidades.clear();
+    v.montosSueltos.clear();
+  });
+
+  /// Devuelve lo de una venta anulada, si no empezó otra.
+  bool restaurar(
+    Map<String, int> cantidades,
+    List<int> sueltos,
+    Iterable<ProductoVista> productos,
+  ) {
+    if (!state.vacia) return false;
+    _cambiar((v) {
+      for (final p in productos) {
+        v.vistos[p.id] = p;
+      }
+      v.cantidades.addAll(cantidades);
+      v.montosSueltos.addAll(sueltos);
+    });
+    return true;
+  }
+
+  void _guardar() {
+    final v = state;
+    final String? texto = v.vacia
+        ? null
+        : jsonEncode({
+            'version': 1,
+            'cantidades': v.cantidades,
+            'sueltos': v.montosSueltos,
+          });
+    final almacen = ref.read(almacenVentaProvider);
+    // Una escritura detrás de la otra: la última es la que queda.
+    _escritura = _escritura.then((_) => almacen.escribir(texto));
+  }
+
+  /// Para pruebas y para esperar que lo guardado ya esté en el archivo.
+  Future<void> guardado() => _escritura;
+}

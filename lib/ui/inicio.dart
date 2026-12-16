@@ -17,6 +17,7 @@ import 'proveedores.dart';
 import 'repaso.dart';
 import 'restaurar.dart';
 import 'vender.dart';
+import 'venta_guardada.dart';
 
 /// Inicio: Vender al doble, el resto a la vista. Restaurar queda junto a Guardar copia.
 class PantallaInicio extends ConsumerStatefulWidget {
@@ -143,6 +144,7 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
 
   @override
   Widget build(BuildContext context) {
+    final enCurso = ref.watch(ventaProvider);
     return Scaffold(
       backgroundColor: Estilo.fondo,
       body: SafeArea(
@@ -189,11 +191,16 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       ),
                     ),
                     onPressed: () => _ir(const PantallaVender()),
-                    child: const Text(
-                      'Vender',
-                      style: TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w800,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        enCurso.vacia
+                            ? 'Vender'
+                            : 'Seguir la venta · ${textoDesdeCentavos(enCurso.total())}',
+                        style: const TextStyle(
+                          fontSize: 36,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),

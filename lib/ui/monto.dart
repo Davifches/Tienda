@@ -45,7 +45,7 @@ class _PantallaMontoState extends State<PantallaMonto> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const _Encabezado('Monto suelto'),
+          const _Encabezado('Otra cosa'),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 12),
@@ -61,7 +61,7 @@ class _PantallaMontoState extends State<PantallaMonto> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
-                    'Para caramelos, pan o algo sin cargar',
+                    'Pan, caramelos o algo que no está en la lista',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 18, color: Estilo.textoOscuro),
                   ),
