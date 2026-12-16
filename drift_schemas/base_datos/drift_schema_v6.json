@@ -1,0 +1,2182 @@
+{
+  "_meta": {
+    "description": "This file contains a serialized version of schema entities for drift.",
+    "version": "1.3.0"
+  },
+  "options": {
+    "store_date_time_values_as_text": false
+  },
+  "entities": [
+    {
+      "id": 0,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "productos",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "codigo_origen",
+            "getter_name": "codigoOrigen",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "nombre",
+            "getter_name": "nombre",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(nombre)) > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "unidad",
+            "getter_name": "unidad",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 'unidad'",
+            "default_dart": "const CustomExpression('\\'unidad\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "estado",
+            "getter_name": "estado",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 'pendiente_verificar' CHECK (estado IN ('activo', 'inactivo', 'pendiente_verificar', 'descontinuado'))",
+            "default_dart": "const CustomExpression('\\'pendiente_verificar\\'')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "foto_ruta",
+            "getter_name": "fotoRuta",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "favorito",
+            "getter_name": "favorito",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1))",
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "estante",
+            "getter_name": "estante",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 1,
+      "references": [
+        0
+      ],
+      "type": "index",
+      "data": {
+        "on": 0,
+        "name": "productos_codigo_origen",
+        "sql": "CREATE UNIQUE INDEX productos_codigo_origen ON productos (codigo_origen) WHERE codigo_origen IS NOT NULL;",
+        "unique": true,
+        "columns": []
+      }
+    },
+    {
+      "id": 2,
+      "references": [
+        0
+      ],
+      "type": "index",
+      "data": {
+        "on": 0,
+        "name": "productos_por_nombre",
+        "sql": "CREATE INDEX productos_por_nombre ON productos (nombre);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 3,
+      "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "conteos",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "producto_id",
+            "getter_name": "productoId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL REFERENCES productos(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "productos",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "cantidad",
+            "getter_name": "cantidad",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (cantidad >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "fecha",
+            "getter_name": "fecha",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "usuario",
+            "getter_name": "usuario",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (usuario IN ('abuela', 'importacion'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "nota",
+            "getter_name": "nota",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 4,
+      "references": [
+        3
+      ],
+      "type": "index",
+      "data": {
+        "on": 3,
+        "name": "conteos_por_producto",
+        "sql": "CREATE INDEX conteos_por_producto ON conteos (producto_id, fecha);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 5,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "cuentas",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "nombre",
+            "getter_name": "nombre",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (length(trim(nombre)) > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "tipo",
+            "getter_name": "tipo",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (tipo IN ('cliente', 'propia'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 6,
+      "references": [
+        5
+      ],
+      "type": "index",
+      "data": {
+        "on": 5,
+        "name": "una_sola_cuenta_propia",
+        "sql": "CREATE UNIQUE INDEX una_sola_cuenta_propia ON cuentas (tipo) WHERE tipo = 'propia';",
+        "unique": true,
+        "columns": []
+      }
+    },
+    {
+      "id": 7,
+      "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "precios",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "producto_id",
+            "getter_name": "productoId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL REFERENCES productos(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "productos",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "tipo",
+            "getter_name": "tipo",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (tipo IN ('venta', 'compra'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "centavos",
+            "getter_name": "centavos",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (centavos >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "vigente_desde",
+            "getter_name": "vigenteDesde",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "usuario",
+            "getter_name": "usuario",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (usuario IN ('abuela', 'importacion'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "fuente",
+            "getter_name": "fuente",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "confianza",
+            "getter_name": "confianza",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "CHECK (confianza IN ('alta', 'media', 'baja'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 8,
+      "references": [
+        7
+      ],
+      "type": "index",
+      "data": {
+        "on": 7,
+        "name": "precios_por_producto",
+        "sql": "CREATE INDEX precios_por_producto ON precios (producto_id, tipo, vigente_desde);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 9,
+      "references": [
+        0,
+        5
+      ],
+      "type": "table",
+      "data": {
+        "name": "movimientos",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "tipo",
+            "getter_name": "tipo",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (tipo IN ('venta', 'fiado', 'consumo_propio', 'cobro', 'compra', 'gasto', 'anulacion'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "fecha",
+            "getter_name": "fecha",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "revisar_fecha",
+            "getter_name": "revisarFecha",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT 0 CHECK (revisar_fecha IN (0, 1))",
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "usuario",
+            "getter_name": "usuario",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (usuario IN ('abuela', 'importacion'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "grupo_id",
+            "getter_name": "grupoId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "producto_id",
+            "getter_name": "productoId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "REFERENCES productos(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "productos",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "cuenta_id",
+            "getter_name": "cuentaId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "REFERENCES cuentas(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "cuentas",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "cantidad",
+            "getter_name": "cantidad",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "CHECK (cantidad > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "precio_unitario_centavos",
+            "getter_name": "precioUnitarioCentavos",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "CHECK (precio_unitario_centavos >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "costo_unitario_centavos",
+            "getter_name": "costoUnitarioCentavos",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "CHECK (costo_unitario_centavos >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "monto_centavos",
+            "getter_name": "montoCentavos",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (monto_centavos >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "anula_id",
+            "getter_name": "anulaId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "REFERENCES movimientos(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "movimientos",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "motivo",
+            "getter_name": "motivo",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "nota",
+            "getter_name": "nota",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "CHECK (fecha IS NOT NULL OR (usuario = 'importacion' AND revisar_fecha = 1))",
+          "CHECK (tipo NOT IN ('cobro', 'compra', 'gasto') OR monto_centavos > 0)",
+          "CHECK ((tipo = 'anulacion') = (anula_id IS NOT NULL))",
+          "CHECK (tipo <> 'anulacion' OR length(trim(coalesce(motivo, ''))) > 0)",
+          "CHECK (tipo NOT IN ('fiado', 'consumo_propio', 'cobro') OR cuenta_id IS NOT NULL)",
+          "CHECK (tipo NOT IN ('venta', 'fiado', 'consumo_propio') OR (producto_id IS NOT NULL AND cantidad IS NOT NULL AND precio_unitario_centavos IS NOT NULL))",
+          "CHECK (cantidad IS NULL OR precio_unitario_centavos IS NULL OR monto_centavos = cantidad * precio_unitario_centavos)"
+        ],
+        "strict": true
+      }
+    },
+    {
+      "id": 10,
+      "references": [
+        9
+      ],
+      "type": "table",
+      "data": {
+        "name": "medios_pago",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "movimiento_id",
+            "getter_name": "movimientoId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL REFERENCES movimientos(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "movimientos",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "medio",
+            "getter_name": "medio",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (medio IN ('billetes', 'qr'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 11,
+      "references": [
+        10
+      ],
+      "type": "index",
+      "data": {
+        "on": 10,
+        "name": "un_medio_por_movimiento",
+        "sql": "CREATE UNIQUE INDEX un_medio_por_movimiento ON medios_pago (movimiento_id);",
+        "unique": true,
+        "columns": []
+      }
+    },
+    {
+      "id": 12,
+      "references": [
+        10
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 10,
+        "references_in_body": [
+          10
+        ],
+        "name": "medios_pago_sin_update",
+        "sql": "CREATE TRIGGER medios_pago_sin_update BEFORE UPDATE ON medios_pago\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'medios_pago es solo-agregar: no se cambia cómo se pagó');\r\nEND;"
+      }
+    },
+    {
+      "id": 13,
+      "references": [
+        10
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 10,
+        "references_in_body": [
+          10
+        ],
+        "name": "medios_pago_sin_delete",
+        "sql": "CREATE TRIGGER medios_pago_sin_delete BEFORE DELETE ON medios_pago\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'medios_pago es solo-agregar: no se borra historial');\r\nEND;"
+      }
+    },
+    {
+      "id": 14,
+      "references": [
+        10
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 10,
+        "references_in_body": [
+          10
+        ],
+        "name": "medios_pago_sin_reemplazo",
+        "sql": "CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago\r\nWHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id OR movimiento_id = NEW.movimiento_id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'medios_pago es solo-agregar: ese id o ese movimiento ya tiene medio de pago');\r\nEND;"
+      }
+    },
+    {
+      "id": 15,
+      "references": [
+        9
+      ],
+      "type": "table",
+      "data": {
+        "name": "cobro_fiados",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "cobro_id",
+            "getter_name": "cobroId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL REFERENCES movimientos(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "movimientos",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "fiado_id",
+            "getter_name": "fiadoId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL REFERENCES movimientos(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "movimientos",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "monto_centavos",
+            "getter_name": "montoCentavos",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (monto_centavos > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 16,
+      "references": [
+        15
+      ],
+      "type": "index",
+      "data": {
+        "on": 15,
+        "name": "cobro_fiados_por_cobro",
+        "sql": "CREATE INDEX cobro_fiados_por_cobro ON cobro_fiados (cobro_id);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 17,
+      "references": [
+        15
+      ],
+      "type": "index",
+      "data": {
+        "on": 15,
+        "name": "cobro_fiados_por_fiado",
+        "sql": "CREATE INDEX cobro_fiados_por_fiado ON cobro_fiados (fiado_id);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 18,
+      "references": [
+        15
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 15,
+        "references_in_body": [
+          15
+        ],
+        "name": "cobro_fiados_sin_update",
+        "sql": "CREATE TRIGGER cobro_fiados_sin_update BEFORE UPDATE ON cobro_fiados\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'cobro_fiados es solo-agregar: para corregir, anular el pago');\r\nEND;"
+      }
+    },
+    {
+      "id": 19,
+      "references": [
+        15
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 15,
+        "references_in_body": [
+          15
+        ],
+        "name": "cobro_fiados_sin_delete",
+        "sql": "CREATE TRIGGER cobro_fiados_sin_delete BEFORE DELETE ON cobro_fiados\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'cobro_fiados es solo-agregar: no se borra historial');\r\nEND;"
+      }
+    },
+    {
+      "id": 20,
+      "references": [
+        15
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 15,
+        "references_in_body": [
+          15
+        ],
+        "name": "cobro_fiados_sin_reemplazo",
+        "sql": "CREATE TRIGGER cobro_fiados_sin_reemplazo BEFORE INSERT ON cobro_fiados\r\nWHEN EXISTS (SELECT 1 FROM cobro_fiados WHERE id = NEW.id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'cobro_fiados es solo-agregar: ese id ya existe');\r\nEND;"
+      }
+    },
+    {
+      "id": 21,
+      "references": [
+        9
+      ],
+      "type": "view",
+      "data": {
+        "name": "movimientos_vigentes",
+        "sql": "CREATE VIEW movimientos_vigentes AS SELECT m.id, m.tipo, m.fecha, m.usuario, m.grupo_id, m.producto_id, m.cuenta_id, m.cantidad, m.precio_unitario_centavos, m.costo_unitario_centavos, m.monto_centavos, m.creado_en FROM movimientos AS m WHERE m.tipo <> 'anulacion' AND NOT EXISTS (SELECT 1 FROM movimientos AS a WHERE a.anula_id = m.id)",
+        "dart_info_name": "MovimientosVigentes",
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "tipo",
+            "getter_name": "tipo",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "fecha",
+            "getter_name": "fecha",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "usuario",
+            "getter_name": "usuario",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "grupo_id",
+            "getter_name": "grupoId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "producto_id",
+            "getter_name": "productoId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "cuenta_id",
+            "getter_name": "cuentaId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "cantidad",
+            "getter_name": "cantidad",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "precio_unitario_centavos",
+            "getter_name": "precioUnitarioCentavos",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "costo_unitario_centavos",
+            "getter_name": "costoUnitarioCentavos",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "monto_centavos",
+            "getter_name": "montoCentavos",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ]
+      }
+    },
+    {
+      "id": 22,
+      "references": [
+        15,
+        21,
+        9
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 15,
+        "references_in_body": [
+          15,
+          21,
+          9
+        ],
+        "name": "cobro_fiados_valido",
+        "sql": "CREATE TRIGGER cobro_fiados_valido BEFORE INSERT ON cobro_fiados\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'pago inválido: el cobro no existe, está anulado o no es un cobro')\r\n  WHERE NOT EXISTS (SELECT 1 FROM movimientos_vigentes c WHERE c.id = NEW.cobro_id AND c.tipo = 'cobro');\r\n  SELECT RAISE(ABORT, 'pago inválido: el fiado no existe, está anulado o no es un fiado')\r\n  WHERE NOT EXISTS (SELECT 1 FROM movimientos_vigentes f WHERE f.id = NEW.fiado_id AND f.tipo IN ('fiado', 'consumo_propio'));\r\n  SELECT RAISE(ABORT, 'pago inválido: el pago y el fiado son de cuentas distintas')\r\n  WHERE (SELECT cuenta_id FROM movimientos WHERE id = NEW.cobro_id) IS NOT (SELECT cuenta_id FROM movimientos WHERE id = NEW.fiado_id);\r\n  SELECT RAISE(ABORT, 'pago inválido: a ese fiado no le falta tanto')\r\n  WHERE NEW.monto_centavos + coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados l\r\n      JOIN movimientos_vigentes c ON c.id = l.cobro_id WHERE l.fiado_id = NEW.fiado_id), 0)\r\n    > (SELECT monto_centavos FROM movimientos WHERE id = NEW.fiado_id);\r\n  SELECT RAISE(ABORT, 'pago inválido: se aplica más de lo que se pagó')\r\n  WHERE NEW.monto_centavos + coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados l WHERE l.cobro_id = NEW.cobro_id), 0)\r\n    > (SELECT monto_centavos FROM movimientos WHERE id = NEW.cobro_id);\r\nEND;"
+      }
+    },
+    {
+      "id": 23,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "ajustes",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "clave",
+            "getter_name": "clave",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(trim(clave)) > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "valor",
+            "getter_name": "valor",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 24,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "conteos_caja",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "centavos",
+            "getter_name": "centavos",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (centavos >= 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "fecha",
+            "getter_name": "fecha",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "usuario",
+            "getter_name": "usuario",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (usuario IN ('abuela'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "nota",
+            "getter_name": "nota",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 25,
+      "references": [
+        24
+      ],
+      "type": "index",
+      "data": {
+        "on": 24,
+        "name": "conteos_caja_por_fecha",
+        "sql": "CREATE INDEX conteos_caja_por_fecha ON conteos_caja (fecha);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 26,
+      "references": [
+        24
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 24,
+        "references_in_body": [
+          24
+        ],
+        "name": "conteos_caja_sin_update",
+        "sql": "CREATE TRIGGER conteos_caja_sin_update BEFORE UPDATE ON conteos_caja\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'conteos_caja es solo-agregar: un conteo nuevo es una fila nueva');\r\nEND;"
+      }
+    },
+    {
+      "id": 27,
+      "references": [
+        24
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 24,
+        "references_in_body": [
+          24
+        ],
+        "name": "conteos_caja_sin_delete",
+        "sql": "CREATE TRIGGER conteos_caja_sin_delete BEFORE DELETE ON conteos_caja\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'conteos_caja es solo-agregar: no se borra historial');\r\nEND;"
+      }
+    },
+    {
+      "id": 28,
+      "references": [
+        24
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 24,
+        "references_in_body": [
+          24
+        ],
+        "name": "conteos_caja_sin_reemplazo",
+        "sql": "CREATE TRIGGER conteos_caja_sin_reemplazo BEFORE INSERT ON conteos_caja\r\nWHEN EXISTS (SELECT 1 FROM conteos_caja WHERE id = NEW.id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'conteos_caja es solo-agregar: ese id ya existe');\r\nEND;"
+      }
+    },
+    {
+      "id": 29,
+      "references": [
+        0
+      ],
+      "type": "table",
+      "data": {
+        "name": "precios_referencia",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "producto_id",
+            "getter_name": "productoId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL REFERENCES productos(id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "productos",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "centavos",
+            "getter_name": "centavos",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (centavos > 0)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "lugar_tipo",
+            "getter_name": "lugarTipo",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (lugar_tipo IN ('barrio', 'mercado', 'supermercado'))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "lugar",
+            "getter_name": "lugar",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "ciudad",
+            "getter_name": "ciudad",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "fecha",
+            "getter_name": "fecha",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "link",
+            "getter_name": "link",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "creado_en",
+            "getter_name": "creadoEn",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 30,
+      "references": [
+        29
+      ],
+      "type": "index",
+      "data": {
+        "on": 29,
+        "name": "precios_referencia_por_producto",
+        "sql": "CREATE INDEX precios_referencia_por_producto ON precios_referencia (producto_id);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 31,
+      "references": [
+        29
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 29,
+        "references_in_body": [
+          29
+        ],
+        "name": "precios_referencia_sin_update",
+        "sql": "CREATE TRIGGER precios_referencia_sin_update BEFORE UPDATE ON precios_referencia\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'precios_referencia es solo-agregar: un dato nuevo es una fila nueva');\r\nEND;"
+      }
+    },
+    {
+      "id": 32,
+      "references": [
+        29
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 29,
+        "references_in_body": [
+          29
+        ],
+        "name": "precios_referencia_sin_delete",
+        "sql": "CREATE TRIGGER precios_referencia_sin_delete BEFORE DELETE ON precios_referencia\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'precios_referencia es solo-agregar: no se borra historial');\r\nEND;"
+      }
+    },
+    {
+      "id": 33,
+      "references": [
+        29
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 29,
+        "references_in_body": [
+          29
+        ],
+        "name": "precios_referencia_sin_reemplazo",
+        "sql": "CREATE TRIGGER precios_referencia_sin_reemplazo BEFORE INSERT ON precios_referencia\r\nWHEN EXISTS (SELECT 1 FROM precios_referencia WHERE id = NEW.id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'precios_referencia es solo-agregar: ese id ya existe');\r\nEND;"
+      }
+    },
+    {
+      "id": 34,
+      "references": [
+        9
+      ],
+      "type": "index",
+      "data": {
+        "on": 9,
+        "name": "movimientos_por_fecha",
+        "sql": "CREATE INDEX movimientos_por_fecha ON movimientos (fecha);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 35,
+      "references": [
+        9
+      ],
+      "type": "index",
+      "data": {
+        "on": 9,
+        "name": "movimientos_por_cuenta",
+        "sql": "CREATE INDEX movimientos_por_cuenta ON movimientos (cuenta_id);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 36,
+      "references": [
+        9
+      ],
+      "type": "index",
+      "data": {
+        "on": 9,
+        "name": "una_anulacion_por_movimiento",
+        "sql": "CREATE UNIQUE INDEX una_anulacion_por_movimiento ON movimientos (anula_id) WHERE anula_id IS NOT NULL;",
+        "unique": true,
+        "columns": []
+      }
+    },
+    {
+      "id": 37,
+      "references": [
+        9
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 9,
+        "references_in_body": [
+          9
+        ],
+        "name": "movimientos_sin_update",
+        "sql": "CREATE TRIGGER movimientos_sin_update BEFORE UPDATE ON movimientos\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'movimientos es solo-agregar: para corregir, anular con motivo');\r\nEND;"
+      }
+    },
+    {
+      "id": 38,
+      "references": [
+        9
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 9,
+        "references_in_body": [
+          9
+        ],
+        "name": "movimientos_sin_delete",
+        "sql": "CREATE TRIGGER movimientos_sin_delete BEFORE DELETE ON movimientos\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'movimientos es solo-agregar: no se borra historial');\r\nEND;"
+      }
+    },
+    {
+      "id": 39,
+      "references": [
+        7
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 7,
+        "references_in_body": [
+          7
+        ],
+        "name": "precios_sin_update",
+        "sql": "CREATE TRIGGER precios_sin_update BEFORE UPDATE ON precios\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'precios es solo-agregar: un precio nuevo es una fila nueva');\r\nEND;"
+      }
+    },
+    {
+      "id": 40,
+      "references": [
+        7
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 7,
+        "references_in_body": [
+          7
+        ],
+        "name": "precios_sin_delete",
+        "sql": "CREATE TRIGGER precios_sin_delete BEFORE DELETE ON precios\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'precios es solo-agregar: no se borra historial');\r\nEND;"
+      }
+    },
+    {
+      "id": 41,
+      "references": [
+        9
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 9,
+        "references_in_body": [
+          9
+        ],
+        "name": "movimientos_sin_reemplazo",
+        "sql": "CREATE TRIGGER movimientos_sin_reemplazo BEFORE INSERT ON movimientos\r\nWHEN EXISTS (SELECT 1 FROM movimientos WHERE id = NEW.id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'movimientos es solo-agregar: ese id ya existe');\r\nEND;"
+      }
+    },
+    {
+      "id": 42,
+      "references": [
+        7
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 7,
+        "references_in_body": [
+          7
+        ],
+        "name": "precios_sin_reemplazo",
+        "sql": "CREATE TRIGGER precios_sin_reemplazo BEFORE INSERT ON precios\r\nWHEN EXISTS (SELECT 1 FROM precios WHERE id = NEW.id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'precios es solo-agregar: ese id ya existe');\r\nEND;"
+      }
+    },
+    {
+      "id": 43,
+      "references": [
+        3
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 3,
+        "references_in_body": [
+          3
+        ],
+        "name": "conteos_sin_update",
+        "sql": "CREATE TRIGGER conteos_sin_update BEFORE UPDATE ON conteos\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'conteos es solo-agregar: un conteo nuevo es una fila nueva');\r\nEND;"
+      }
+    },
+    {
+      "id": 44,
+      "references": [
+        3
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 3,
+        "references_in_body": [
+          3
+        ],
+        "name": "conteos_sin_delete",
+        "sql": "CREATE TRIGGER conteos_sin_delete BEFORE DELETE ON conteos\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'conteos es solo-agregar: no se borra historial');\r\nEND;"
+      }
+    },
+    {
+      "id": 45,
+      "references": [
+        3
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 3,
+        "references_in_body": [
+          3
+        ],
+        "name": "conteos_sin_reemplazo",
+        "sql": "CREATE TRIGGER conteos_sin_reemplazo BEFORE INSERT ON conteos\r\nWHEN EXISTS (SELECT 1 FROM conteos WHERE id = NEW.id)\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'conteos es solo-agregar: ese id ya existe');\r\nEND;"
+      }
+    },
+    {
+      "id": 46,
+      "references": [
+        0
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 0,
+        "references_in_body": [
+          0
+        ],
+        "name": "productos_sin_delete",
+        "sql": "CREATE TRIGGER productos_sin_delete BEFORE DELETE ON productos\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'productos no se borran: se marcan inactivo o descontinuado');\r\nEND;"
+      }
+    },
+    {
+      "id": 47,
+      "references": [
+        5
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 5,
+        "references_in_body": [
+          5
+        ],
+        "name": "cuentas_sin_cambiar_tipo",
+        "sql": "CREATE TRIGGER cuentas_sin_cambiar_tipo BEFORE UPDATE OF tipo ON cuentas\r\nWHEN NEW.tipo <> OLD.tipo\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'cuentas: el tipo no se cambia (cambiaría el sentido del historial)');\r\nEND;"
+      }
+    },
+    {
+      "id": 48,
+      "references": [
+        5
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 5,
+        "references_in_body": [
+          5
+        ],
+        "name": "cuentas_sin_delete",
+        "sql": "CREATE TRIGGER cuentas_sin_delete BEFORE DELETE ON cuentas\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'cuentas no se borran: tienen historial');\r\nEND;"
+      }
+    },
+    {
+      "id": 49,
+      "references": [
+        9
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 9,
+        "references_in_body": [
+          9
+        ],
+        "name": "anulacion_valida",
+        "sql": "CREATE TRIGGER anulacion_valida BEFORE INSERT ON movimientos\r\nWHEN NEW.tipo = 'anulacion'\r\nBEGIN\r\n  SELECT RAISE(ABORT, 'anulación inválida: el original no existe o es otra anulación')\r\n  WHERE NOT EXISTS (SELECT 1 FROM movimientos o WHERE o.id = NEW.anula_id AND o.tipo <> 'anulacion');\r\n  SELECT RAISE(ABORT, 'anulación inválida: el monto debe ser igual al del original')\r\n  WHERE NEW.monto_centavos <> (SELECT o.monto_centavos FROM movimientos o WHERE o.id = NEW.anula_id);\r\nEND;"
+      }
+    }
+  ],
+  "fixed_sql": [
+    {
+      "name": "productos",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"productos\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"codigo_origen\" TEXT, \"nombre\" TEXT NOT NULL CHECK (length(trim(nombre)) > 0), \"unidad\" TEXT NOT NULL DEFAULT 'unidad', \"estado\" TEXT NOT NULL DEFAULT 'pendiente_verificar' CHECK (estado IN ('activo', 'inactivo', 'pendiente_verificar', 'descontinuado')), \"foto_ruta\" TEXT, \"favorito\" INTEGER NOT NULL DEFAULT 0 CHECK (favorito IN (0, 1)), \"creado_en\" INTEGER NOT NULL, \"estante\" TEXT) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "productos_codigo_origen",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE UNIQUE INDEX productos_codigo_origen ON productos (codigo_origen) WHERE codigo_origen IS NOT NULL"
+        }
+      ]
+    },
+    {
+      "name": "productos_por_nombre",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX productos_por_nombre ON productos (nombre)"
+        }
+      ]
+    },
+    {
+      "name": "conteos",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"conteos\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"producto_id\" TEXT NOT NULL REFERENCES productos(id), \"cantidad\" INTEGER NOT NULL CHECK (cantidad >= 0), \"fecha\" INTEGER NOT NULL, \"usuario\" TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')), \"nota\" TEXT, \"creado_en\" INTEGER NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "conteos_por_producto",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX conteos_por_producto ON conteos (producto_id, fecha)"
+        }
+      ]
+    },
+    {
+      "name": "cuentas",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"cuentas\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"nombre\" TEXT NOT NULL CHECK (length(trim(nombre)) > 0), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('cliente', 'propia')), \"creado_en\" INTEGER NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "una_sola_cuenta_propia",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE UNIQUE INDEX una_sola_cuenta_propia ON cuentas (tipo) WHERE tipo = 'propia'"
+        }
+      ]
+    },
+    {
+      "name": "precios",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"precios\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"producto_id\" TEXT NOT NULL REFERENCES productos(id), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('venta', 'compra')), \"centavos\" INTEGER NOT NULL CHECK (centavos >= 0), \"vigente_desde\" INTEGER NOT NULL, \"usuario\" TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')), \"fuente\" TEXT, \"confianza\" TEXT CHECK (confianza IN ('alta', 'media', 'baja')), \"creado_en\" INTEGER NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "precios_por_producto",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX precios_por_producto ON precios (producto_id, tipo, vigente_desde)"
+        }
+      ]
+    },
+    {
+      "name": "movimientos",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"movimientos\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"tipo\" TEXT NOT NULL CHECK (tipo IN ('venta', 'fiado', 'consumo_propio', 'cobro', 'compra', 'gasto', 'anulacion')), \"fecha\" INTEGER, \"revisar_fecha\" INTEGER NOT NULL DEFAULT 0 CHECK (revisar_fecha IN (0, 1)), \"usuario\" TEXT NOT NULL CHECK (usuario IN ('abuela', 'importacion')), \"grupo_id\" TEXT, \"producto_id\" TEXT REFERENCES productos(id), \"cuenta_id\" TEXT REFERENCES cuentas(id), \"cantidad\" INTEGER CHECK (cantidad > 0), \"precio_unitario_centavos\" INTEGER CHECK (precio_unitario_centavos >= 0), \"costo_unitario_centavos\" INTEGER CHECK (costo_unitario_centavos >= 0), \"monto_centavos\" INTEGER NOT NULL CHECK (monto_centavos >= 0), \"anula_id\" TEXT REFERENCES movimientos(id), \"motivo\" TEXT, \"nota\" TEXT, \"creado_en\" INTEGER NOT NULL, CHECK (fecha IS NOT NULL OR (usuario = 'importacion' AND revisar_fecha = 1)), CHECK (tipo NOT IN ('cobro', 'compra', 'gasto') OR monto_centavos > 0), CHECK ((tipo = 'anulacion') = (anula_id IS NOT NULL)), CHECK (tipo <> 'anulacion' OR length(trim(coalesce(motivo, ''))) > 0), CHECK (tipo NOT IN ('fiado', 'consumo_propio', 'cobro') OR cuenta_id IS NOT NULL), CHECK (tipo NOT IN ('venta', 'fiado', 'consumo_propio') OR (producto_id IS NOT NULL AND cantidad IS NOT NULL AND precio_unitario_centavos IS NOT NULL)), CHECK (cantidad IS NULL OR precio_unitario_centavos IS NULL OR monto_centavos = cantidad * precio_unitario_centavos)) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "medios_pago",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"medios_pago\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"movimiento_id\" TEXT NOT NULL REFERENCES movimientos(id), \"medio\" TEXT NOT NULL CHECK (medio IN ('billetes', 'qr')), \"creado_en\" INTEGER NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "un_medio_por_movimiento",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE UNIQUE INDEX un_medio_por_movimiento ON medios_pago (movimiento_id)"
+        }
+      ]
+    },
+    {
+      "name": "medios_pago_sin_update",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER medios_pago_sin_update BEFORE UPDATE ON medios_pago BEGIN SELECT RAISE (ABORT, 'medios_pago es solo-agregar: no se cambia cómo se pagó'); END"
+        }
+      ]
+    },
+    {
+      "name": "medios_pago_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER medios_pago_sin_delete BEFORE DELETE ON medios_pago BEGIN SELECT RAISE (ABORT, 'medios_pago es solo-agregar: no se borra historial'); END"
+        }
+      ]
+    },
+    {
+      "name": "medios_pago_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago WHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id OR movimiento_id = NEW.movimiento_id) BEGIN SELECT RAISE (ABORT, 'medios_pago es solo-agregar: ese id o ese movimiento ya tiene medio de pago'); END"
+        }
+      ]
+    },
+    {
+      "name": "cobro_fiados",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"cobro_fiados\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"cobro_id\" TEXT NOT NULL REFERENCES movimientos(id), \"fiado_id\" TEXT NOT NULL REFERENCES movimientos(id), \"monto_centavos\" INTEGER NOT NULL CHECK (monto_centavos > 0), \"creado_en\" INTEGER NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "cobro_fiados_por_cobro",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX cobro_fiados_por_cobro ON cobro_fiados (cobro_id)"
+        }
+      ]
+    },
+    {
+      "name": "cobro_fiados_por_fiado",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX cobro_fiados_por_fiado ON cobro_fiados (fiado_id)"
+        }
+      ]
+    },
+    {
+      "name": "cobro_fiados_sin_update",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER cobro_fiados_sin_update BEFORE UPDATE ON cobro_fiados BEGIN SELECT RAISE (ABORT, 'cobro_fiados es solo-agregar: para corregir, anular el pago'); END"
+        }
+      ]
+    },
+    {
+      "name": "cobro_fiados_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER cobro_fiados_sin_delete BEFORE DELETE ON cobro_fiados BEGIN SELECT RAISE (ABORT, 'cobro_fiados es solo-agregar: no se borra historial'); END"
+        }
+      ]
+    },
+    {
+      "name": "cobro_fiados_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER cobro_fiados_sin_reemplazo BEFORE INSERT ON cobro_fiados WHEN EXISTS (SELECT 1 FROM cobro_fiados WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'cobro_fiados es solo-agregar: ese id ya existe'); END"
+        }
+      ]
+    },
+    {
+      "name": "movimientos_vigentes",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE VIEW movimientos_vigentes AS SELECT m.id, m.tipo, m.fecha, m.usuario, m.grupo_id, m.producto_id, m.cuenta_id, m.cantidad, m.precio_unitario_centavos, m.costo_unitario_centavos, m.monto_centavos, m.creado_en FROM movimientos AS m WHERE m.tipo <> 'anulacion' AND NOT EXISTS (SELECT 1 FROM movimientos AS a WHERE a.anula_id = m.id)"
+        }
+      ]
+    },
+    {
+      "name": "cobro_fiados_valido",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER cobro_fiados_valido BEFORE INSERT ON cobro_fiados BEGIN SELECT RAISE (ABORT, 'pago inválido: el cobro no existe, está anulado o no es un cobro') WHERE NOT EXISTS (SELECT 1 FROM movimientos_vigentes AS c WHERE c.id = NEW.cobro_id AND c.tipo = 'cobro'); SELECT RAISE (ABORT, 'pago inválido: el fiado no existe, está anulado o no es un fiado') WHERE NOT EXISTS (SELECT 1 FROM movimientos_vigentes AS f WHERE f.id = NEW.fiado_id AND f.tipo IN ('fiado', 'consumo_propio')); SELECT RAISE (ABORT, 'pago inválido: el pago y el fiado son de cuentas distintas') WHERE (SELECT cuenta_id FROM movimientos WHERE id = NEW.cobro_id) IS NOT (SELECT cuenta_id FROM movimientos WHERE id = NEW.fiado_id); SELECT RAISE (ABORT, 'pago inválido: a ese fiado no le falta tanto') WHERE NEW.monto_centavos + coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados AS l JOIN movimientos_vigentes AS c ON c.id = l.cobro_id WHERE l.fiado_id = NEW.fiado_id), 0) > (SELECT monto_centavos FROM movimientos WHERE id = NEW.fiado_id); SELECT RAISE (ABORT, 'pago inválido: se aplica más de lo que se pagó') WHERE NEW.monto_centavos + coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados AS l WHERE l.cobro_id = NEW.cobro_id), 0) > (SELECT monto_centavos FROM movimientos WHERE id = NEW.cobro_id); END"
+        }
+      ]
+    },
+    {
+      "name": "ajustes",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"ajustes\" (\"clave\" TEXT NOT NULL PRIMARY KEY CHECK (length(trim(clave)) > 0), \"valor\" INTEGER NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "conteos_caja",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"conteos_caja\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"centavos\" INTEGER NOT NULL CHECK (centavos >= 0), \"fecha\" INTEGER NOT NULL, \"usuario\" TEXT NOT NULL CHECK (usuario IN ('abuela')), \"nota\" TEXT, \"creado_en\" INTEGER NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "conteos_caja_por_fecha",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX conteos_caja_por_fecha ON conteos_caja (fecha)"
+        }
+      ]
+    },
+    {
+      "name": "conteos_caja_sin_update",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER conteos_caja_sin_update BEFORE UPDATE ON conteos_caja BEGIN SELECT RAISE (ABORT, 'conteos_caja es solo-agregar: un conteo nuevo es una fila nueva'); END"
+        }
+      ]
+    },
+    {
+      "name": "conteos_caja_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER conteos_caja_sin_delete BEFORE DELETE ON conteos_caja BEGIN SELECT RAISE (ABORT, 'conteos_caja es solo-agregar: no se borra historial'); END"
+        }
+      ]
+    },
+    {
+      "name": "conteos_caja_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER conteos_caja_sin_reemplazo BEFORE INSERT ON conteos_caja WHEN EXISTS (SELECT 1 FROM conteos_caja WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'conteos_caja es solo-agregar: ese id ya existe'); END"
+        }
+      ]
+    },
+    {
+      "name": "precios_referencia",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"precios_referencia\" (\"id\" TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'), \"producto_id\" TEXT NOT NULL REFERENCES productos(id), \"centavos\" INTEGER NOT NULL CHECK (centavos > 0), \"lugar_tipo\" TEXT NOT NULL CHECK (lugar_tipo IN ('barrio', 'mercado', 'supermercado')), \"lugar\" TEXT, \"ciudad\" TEXT, \"fecha\" INTEGER, \"link\" TEXT, \"creado_en\" INTEGER NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "precios_referencia_por_producto",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX precios_referencia_por_producto ON precios_referencia (producto_id)"
+        }
+      ]
+    },
+    {
+      "name": "precios_referencia_sin_update",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER precios_referencia_sin_update BEFORE UPDATE ON precios_referencia BEGIN SELECT RAISE (ABORT, 'precios_referencia es solo-agregar: un dato nuevo es una fila nueva'); END"
+        }
+      ]
+    },
+    {
+      "name": "precios_referencia_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER precios_referencia_sin_delete BEFORE DELETE ON precios_referencia BEGIN SELECT RAISE (ABORT, 'precios_referencia es solo-agregar: no se borra historial'); END"
+        }
+      ]
+    },
+    {
+      "name": "precios_referencia_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER precios_referencia_sin_reemplazo BEFORE INSERT ON precios_referencia WHEN EXISTS (SELECT 1 FROM precios_referencia WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'precios_referencia es solo-agregar: ese id ya existe'); END"
+        }
+      ]
+    },
+    {
+      "name": "movimientos_por_fecha",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX movimientos_por_fecha ON movimientos (fecha)"
+        }
+      ]
+    },
+    {
+      "name": "movimientos_por_cuenta",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX movimientos_por_cuenta ON movimientos (cuenta_id)"
+        }
+      ]
+    },
+    {
+      "name": "una_anulacion_por_movimiento",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE UNIQUE INDEX una_anulacion_por_movimiento ON movimientos (anula_id) WHERE anula_id IS NOT NULL"
+        }
+      ]
+    },
+    {
+      "name": "movimientos_sin_update",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER movimientos_sin_update BEFORE UPDATE ON movimientos BEGIN SELECT RAISE (ABORT, 'movimientos es solo-agregar: para corregir, anular con motivo'); END"
+        }
+      ]
+    },
+    {
+      "name": "movimientos_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER movimientos_sin_delete BEFORE DELETE ON movimientos BEGIN SELECT RAISE (ABORT, 'movimientos es solo-agregar: no se borra historial'); END"
+        }
+      ]
+    },
+    {
+      "name": "precios_sin_update",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER precios_sin_update BEFORE UPDATE ON precios BEGIN SELECT RAISE (ABORT, 'precios es solo-agregar: un precio nuevo es una fila nueva'); END"
+        }
+      ]
+    },
+    {
+      "name": "precios_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER precios_sin_delete BEFORE DELETE ON precios BEGIN SELECT RAISE (ABORT, 'precios es solo-agregar: no se borra historial'); END"
+        }
+      ]
+    },
+    {
+      "name": "movimientos_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER movimientos_sin_reemplazo BEFORE INSERT ON movimientos WHEN EXISTS (SELECT 1 FROM movimientos WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'movimientos es solo-agregar: ese id ya existe'); END"
+        }
+      ]
+    },
+    {
+      "name": "precios_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER precios_sin_reemplazo BEFORE INSERT ON precios WHEN EXISTS (SELECT 1 FROM precios WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'precios es solo-agregar: ese id ya existe'); END"
+        }
+      ]
+    },
+    {
+      "name": "conteos_sin_update",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER conteos_sin_update BEFORE UPDATE ON conteos BEGIN SELECT RAISE (ABORT, 'conteos es solo-agregar: un conteo nuevo es una fila nueva'); END"
+        }
+      ]
+    },
+    {
+      "name": "conteos_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER conteos_sin_delete BEFORE DELETE ON conteos BEGIN SELECT RAISE (ABORT, 'conteos es solo-agregar: no se borra historial'); END"
+        }
+      ]
+    },
+    {
+      "name": "conteos_sin_reemplazo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER conteos_sin_reemplazo BEFORE INSERT ON conteos WHEN EXISTS (SELECT 1 FROM conteos WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, 'conteos es solo-agregar: ese id ya existe'); END"
+        }
+      ]
+    },
+    {
+      "name": "productos_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER productos_sin_delete BEFORE DELETE ON productos BEGIN SELECT RAISE (ABORT, 'productos no se borran: se marcan inactivo o descontinuado'); END"
+        }
+      ]
+    },
+    {
+      "name": "cuentas_sin_cambiar_tipo",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER cuentas_sin_cambiar_tipo BEFORE UPDATE OF tipo ON cuentas WHEN NEW.tipo <> OLD.tipo BEGIN SELECT RAISE (ABORT, 'cuentas: el tipo no se cambia (cambiaría el sentido del historial)'); END"
+        }
+      ]
+    },
+    {
+      "name": "cuentas_sin_delete",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER cuentas_sin_delete BEFORE DELETE ON cuentas BEGIN SELECT RAISE (ABORT, 'cuentas no se borran: tienen historial'); END"
+        }
+      ]
+    },
+    {
+      "name": "anulacion_valida",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER anulacion_valida BEFORE INSERT ON movimientos WHEN NEW.tipo = 'anulacion' BEGIN SELECT RAISE (ABORT, 'anulación inválida: el original no existe o es otra anulación') WHERE NOT EXISTS (SELECT 1 FROM movimientos AS o WHERE o.id = NEW.anula_id AND o.tipo <> 'anulacion'); SELECT RAISE (ABORT, 'anulación inválida: el monto debe ser igual al del original') WHERE NEW.monto_centavos <> (SELECT o.monto_centavos FROM movimientos AS o WHERE o.id = NEW.anula_id); END"
+        }
+      ]
+    }
+  ]
+}

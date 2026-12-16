@@ -3,6 +3,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:tienda/datos/base_datos.dart';
+import 'package:tienda/datos/libro.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'generated/schema.dart';
@@ -171,6 +172,53 @@ void main() {
     expect(await db.cajaEntre(0, 10).getSingle(), 0); // ahora es QR: no es efectivo
     await expectLater(db.customStatement("UPDATE medios_pago SET medio = 'billetes'"), throwsA(anything));
     await expectLater(db.customStatement('DELETE FROM medios_pago'), throwsA(anything));
+    await db.close();
+  });
+
+  test('v5 → v6 conserva fiados y pagos viejos; cobro_fiados nace vacía, con sus reglas y protegida', () async {
+    final schema = await verifier.schemaAt(5);
+    const p = '11111111-1111-4111-8111-111111111111';
+    const c = '33333333-3333-4333-8333-333333333333';
+    const f1 = '44444444-4444-4444-8444-444444444441';
+    const f2 = '44444444-4444-4444-8444-444444444442';
+    const cobro = '44444444-4444-4444-8444-444444444443';
+    final raw = schema.rawDatabase;
+    raw.execute("INSERT INTO productos (id, codigo_origen, nombre, creado_en) VALUES ('$p', 'T-001', 'Pan', 1)");
+    raw.execute("INSERT INTO cuentas (id, nombre, tipo, creado_en) VALUES ('$c', 'Cliente 1', 'cliente', 1)");
+    for (final (id, monto, fecha) in [(f1, 1000, 2), (f2, 2000, 3)]) {
+      raw.execute(
+        "INSERT INTO movimientos (id, tipo, fecha, usuario, producto_id, cuenta_id, cantidad, precio_unitario_centavos, monto_centavos, creado_en) "
+        "VALUES ('$id', 'fiado', $fecha, 'abuela', '$p', '$c', 1, $monto, $monto, $fecha)",
+      );
+    }
+    raw.execute(
+      "INSERT INTO movimientos (id, tipo, fecha, usuario, cuenta_id, monto_centavos, creado_en) "
+      "VALUES ('$cobro', 'cobro', 4, 'abuela', '$c', 1500, 4)",
+    );
+    final db = BaseDatos(schema.newConnection());
+    await verifier.migrateAndValidate(db, 6);
+    // Nada se perdió y el saldo es el mismo de antes.
+    expect(await db.saldoCuenta(c).getSingle(), 1500);
+    final n = await db.customSelect('SELECT count(*) AS n FROM cobro_fiados').getSingle();
+    expect(n.read<int>('n'), 0);
+    // El pago viejo, sin detalle, se reparte al calcular (del fiado más viejo al más nuevo).
+    final libro = Libro(db, reloj: () => 10);
+    final pend = await libro.fiadosPendientes(c);
+    expect(pend.map((x) => x.id), [f2]);
+    expect(pend.single.pendienteCentavos, 1500);
+    // Las reglas nuevas funcionan en la base migrada.
+    String u(int i) => '99999999-9999-4999-8999-99999999999$i';
+    await expectLater(
+      db.customStatement("INSERT INTO cobro_fiados (id, cobro_id, fiado_id, monto_centavos, creado_en) VALUES ('${u(1)}', '$cobro', '$f1', 1001, 5)"),
+      throwsA(anything),
+    ); // más de lo que falta al fiado
+    await expectLater(
+      db.customStatement("INSERT INTO cobro_fiados (id, cobro_id, fiado_id, monto_centavos, creado_en) VALUES ('${u(2)}', '$cobro', '$f2', 1501, 5)"),
+      throwsA(anything),
+    ); // más de lo que se pagó
+    await db.customStatement("INSERT INTO cobro_fiados (id, cobro_id, fiado_id, monto_centavos, creado_en) VALUES ('${u(3)}', '$cobro', '$f1', 700, 5)");
+    await expectLater(db.customStatement('UPDATE cobro_fiados SET monto_centavos = 1'), throwsA(anything));
+    await expectLater(db.customStatement('DELETE FROM cobro_fiados'), throwsA(anything));
     await db.close();
   });
 }
