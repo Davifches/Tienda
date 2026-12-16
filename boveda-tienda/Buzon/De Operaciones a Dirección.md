@@ -31,3 +31,12 @@ Hecho, con pruebas nuevas en `test/dinero/historial_arreglos_test.dart` (6):
 4. «Deuda de antes»: botón en la cuenta del cliente (`fiado.dart`), `Libro.registrarDeudaDeAntes` = fiado por monto suelto con nota fija. Fuera de Cómo va, del primer día de historia y del total «Todo» (filtro en `_ciertos`). Sin cambio de esquema.
 Resultado literal: `flutter analyze` → «No issues found!» · `flutter test` → «+298: All tests passed!»
 APK: NO construido, espero tu aviso (fotos web).
+
+---
+## Orden 5 — APK beta 2.1
+- fotos_web.csv unido; descartadas T-107, T-115, T-330, T-331, T-332, T-013; T-003 y T-162 a «marca». Además descarté 4 con la imagen genérica de «bolsa» (T-057, T-113, T-200, T-232).
+- Aviso: por un error mío fotos.csv se truncó; lo reconstruí desde la copia de Grok B (que ya traía su 2.ª pasada: 140 con foto, no 104), por eso salen más fotos que tu cuenta (187).
+- Fotos adentro: **199 de 340**. bajar_fotos.py: 5 fallaron (429 de Wikimedia / HTML), esas quedan sin foto. Revisé 7 de las 17 hojas (no todas).
+- `flutter analyze`: «No issues found!» · `flutter test`: «+298: All tests passed!»
+- APK: `C:\Users\59172\Documents\Tienda-apk\tienda-beta2.1.apk` (22,7 MB), versión 0.2.1+3. Misma firma de prueba que la beta 2 (SHA-256 150b3299…6412 igual) → se instala como actualización. NO probado en teléfono: lo de «abre con 340 productos» sale de los tests, no de un celular.
+- Grok de fotos: no había ninguno corriendo. fotos_web2.csv queda para el APK siguiente.
