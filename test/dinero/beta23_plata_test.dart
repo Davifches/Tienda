@@ -206,13 +206,15 @@ void main() {
       t = DateTime(2026, 12, 15, 12).millisecondsSinceEpoch;
       final c = (await est.queComprar()).singleWhere((c) => c.producto.id == arroz);
       expect(c.stock, 7);
-      expect(c.diasAlcanza, 1); // al ritmo de hoy, se acaba en un día: no 14
+      expect(c.diasAlcanza, 7); // 7 en el mínimo de 7 días = 1 por día: no 14, como daba con los días de la tienda
       expect(c.recienCargado, isTrue);
     });
 
     test('con 7 días o más de historia no es aproximado; el tope es 14', () async {
       t = DateTime(2026, 12, 1, 8).millisecondsSinceEpoch;
-      await libro.registrarConteo(arroz, 100);
+      await libro.registrarConteo(arroz, 101);
+      t += 1000;
+      await libro.registrarVentaVarios({arroz: 1}); // hace más de 14 días
       t = DateTime(2026, 12, 14, 8).millisecondsSinceEpoch;
       await libro.registrarVentaVarios({arroz: 28}); // 28 en 14 días: 2 por día; quedan 72
       t = DateTime(2026, 12, 15, 12).millisecondsSinceEpoch;

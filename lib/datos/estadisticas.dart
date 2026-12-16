@@ -362,15 +362,15 @@ class Estadisticas {
     return {for (final r in f) r.read<String>('id'): r.read<int>('n')};
   }
 
-  /// Primer día que se sabe algo de cada producto: su primera venta, llegada o conteo.
+  /// Primer día que se sabe algo de cada producto: su primera venta o llegada. El conteo no cuenta:
+  /// contar un producto no dice que ya se estaba vendiendo.
   Future<Map<String, int>> _primeraVezPorProducto() async {
     final f = await db
         .customSelect(
-          'SELECT id, min(f) AS f FROM ('
-          'SELECT producto_id AS id, fecha AS f FROM $_ciertos '
+          'SELECT producto_id AS id, min(fecha) AS f FROM $_ciertos '
           "WHERE tipo IN ('venta', 'fiado', 'consumo_propio', 'compra') AND producto_id IS NOT NULL "
-          'UNION ALL SELECT producto_id AS id, fecha AS f FROM conteos) GROUP BY id',
-          readsFrom: {db.movimientos, db.conteos},
+          'GROUP BY producto_id',
+          readsFrom: {db.movimientos},
         )
         .get();
     return {for (final r in f) r.read<String>('id'): r.read<int>('f')};
@@ -390,7 +390,7 @@ class Estadisticas {
 
   /// Productos para comprar, ordenados por lo que se acaba antes. Solo aconseja.
   /// Promedio diario = unidades de los últimos 14 días / días con historia DE ESE PRODUCTO
-  /// (desde su primera venta, llegada o conteo; mínimo 1, máximo 14). Con menos de 7 días, se avisa.
+  /// (desde su primera venta o llegada; mínimo 7, máximo 14). Con menos de 7 días, se avisa que es aproximado.
   /// Para «Alcanza para» cuenta también lo consumido en casa, que gasta stock; para «Vendiste», no.
   /// El que está en 0 y alguna vez se vendió sale como «Se acabó» aunque estos 14 días estén en blanco.
   Future<List<CompraSugerida>> queComprar() async {
@@ -433,7 +433,7 @@ class Estadisticas {
         producto: p,
         stock: stock,
         // stock / (gastado / dias) con enteros: con decimales, 9 a 9 por semana daba 6 días y no 7.
-        diasAlcanza: stock * diasDeHistoria ~/ gastado,
+        diasAlcanza: stock * diasDeHistoria.clamp(7, 14) ~/ gastado,
         vendidosSemana: semana,
         vendidos14: vendidos14,
         revisar: false,

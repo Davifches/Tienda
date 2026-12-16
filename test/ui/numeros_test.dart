@@ -221,14 +221,14 @@ void main() {
       await en(ocho, () => libro.registrarConteo(leche, 12));
       await en(ocho, () => libro.registrarConteo(te, 1));
       final nueve = DateTime(2026, 12, 15, 9);
-      await vender(leche, 9, nueve); // quedan 3 de 12; 9 en 1 día (recién cargada) → menos de 1 día
+      await vender(leche, 9, nueve); // quedan 3 de 12; 9 en 7 días → 2 días
       await vender(pan, 28, nueve);
       await vender(te, 4, nueve); // −3
     });
     await abrir(tester, const PantallaComprar());
     // Beta 2.3 (hallazgo 11): los días se cuentan desde que se cargó ESE producto y se avisa.
     expect(
-      find.text('Alcanza para menos de 1 día (recién lo cargaste, es aproximado)'),
+      find.text('Alcanza para 2 días (recién lo cargaste, es aproximado)'),
       findsOneWidget,
     );
     expect(
