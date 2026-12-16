@@ -79,6 +79,10 @@ class AvanceRepaso {
 /// Código de origen reservado del producto «Varios» (monto suelto). No sale en listas.
 const codigoVarios = 'VARIOS';
 
+/// Nota fija de la deuda que la abuela trae del cuaderno. NO es una venta: no entra en
+/// «Cómo va», ni en el primer día de historia, ni en el total vendido del historial.
+const notaDeudaDeAntes = 'Deuda de antes';
+
 /// Minúsculas y sin tildes, para buscar «limón» con «LIMON».
 String normalizar(String s) {
   const de = 'áàäâéèëêíìïîóòöôúùüûñ';
@@ -263,6 +267,7 @@ class Libro {
     String? cuentaId,
     String? grupoId,
     int? precioPuesto,
+    String? nota,
   }) => db.transaction(() async {
     // [precioPuesto] solo vale para «Varios» (monto suelto): ahí el precio se pone en esa venta.
     if (precioPuesto != null && await _codigoDe(productoId) != codigoVarios) {
@@ -303,6 +308,7 @@ class Libro {
       precioUnitario: precio,
       costoUnitario: costo,
       grupoId: grupoId,
+      nota: nota,
     );
   });
 
@@ -656,6 +662,7 @@ class Libro {
         cuentaId: cuentaId,
         grupoId: grupoId,
         precioPuesto: montoCentavos,
+        nota: nota,
       );
       await _marcarMedio(id, medio);
       return id;
@@ -676,6 +683,16 @@ class Libro {
       estado: EstadoProducto.activo,
     );
   }
+
+  /// Suma al saldo de un cliente una deuda del cuaderno viejo: fiado por monto suelto con la nota
+  /// «Deuda de antes». Sigue la regla de siempre: nada se borra; si se anota mal, se anula con motivo.
+  Future<String> registrarDeudaDeAntes(String cuentaId, int montoCentavos) =>
+      registrarMontoSuelto(
+        montoCentavos,
+        tipo: TipoSalida.fiado,
+        cuentaId: cuentaId,
+        nota: notaDeudaDeAntes,
+      );
 
   Future<void> ponerEstante(String productoId, String? estante) =>
       _actualizarProducto(productoId, 'estante', Variable<String>(estante));

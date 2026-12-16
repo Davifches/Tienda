@@ -137,7 +137,38 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
     }
   }
 
+  Future<void> _deudaDeAntes() async {
+    final texto = await pedirTexto(
+      context,
+      '¿Cuánto debía de antes? (Bs)',
+      'Deuda de antes de ${widget.cuenta.nombre}',
+      teclado: const TextInputType.numberWithOptions(decimal: true),
+    );
+    if (texto == null || !mounted) return;
+    try {
+      final centavos = centavosDesdeTexto(texto);
+      if (centavos == 0) {
+        _avisar('La deuda tiene que ser más de cero.');
+        return;
+      }
+      await ref
+          .read(libroProvider)
+          .registrarDeudaDeAntes(widget.cuenta.id, centavos);
+      if (!mounted) return;
+      refrescarTodo(ref);
+      setState(() {
+        _datos = _leer();
+      });
+      _avisar('Deuda de antes anotada: ${textoDesdeCentavos(centavos)}');
+    } on MontoInvalido catch (e) {
+      _avisar('No entendí el monto: ${e.motivo}');
+    } on ReglaRota catch (e) {
+      _avisar(e.mensaje);
+    }
+  }
+
   static String _titulo(MovimientoVista m, bool enQr) {
+    if (m.tipo == 'fiado' && m.nota == notaDeudaDeAntes) return notaDeudaDeAntes;
     final detalle = m.producto != null
         ? ' · ${m.cantidad ?? ''} ${m.producto}'
         : '';
@@ -204,6 +235,16 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
                 icon: const Icon(Icons.phone_android, size: 32),
                 label: const Text(
                   'Me pagó en QR',
+                  style: TextStyle(fontSize: 22),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('deuda_de_antes'),
+                onPressed: _deudaDeAntes,
+                icon: const Icon(Icons.history_edu, size: 32),
+                label: const Text(
+                  'Deuda de antes',
                   style: TextStyle(fontSize: 22),
                 ),
               ),

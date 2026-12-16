@@ -370,7 +370,7 @@ void main() {
 
       // Una anulada se puede mirar, pero no se vuelve a anular.
       await tocar(tester, find.text('Monto suelto y 2 más'));
-      expect(find.text('Anulada'), findsOneWidget);
+      expect(find.text('Anulada: me equivoqué'), findsOneWidget);
       expect(llave('anular_venta'), findsNothing);
     });
 

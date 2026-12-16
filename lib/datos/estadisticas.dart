@@ -55,13 +55,23 @@ const _seVenden = {EstadoProducto.activo, EstadoProducto.pendienteVerificar};
 /// Movimientos que cuentan: ni anulados, ni con fecha dudosa (regla 8).
 const _ciertos =
     '(SELECT v.* FROM movimientos_vigentes v JOIN movimientos o ON o.id = v.id '
-    'WHERE o.revisar_fecha = 0)';
+    "WHERE o.revisar_fecha = 0 AND coalesce(o.nota, '') <> '$notaDeudaDeAntes')";
 
 class LineaHistorial {
-  LineaHistorial(this.producto, this.cantidad, this.montoCentavos);
+  LineaHistorial(
+    this.producto,
+    this.cantidad,
+    this.montoCentavos, {
+    this.anulada = false,
+    this.motivoAnulacion,
+  });
   final String producto;
   final int? cantidad;
   final int montoCentavos;
+
+  /// Este renglón se anuló (se muestra tachado). Una venta puede tener solo un renglón anulado.
+  final bool anulada;
+  final String? motivoAnulacion;
 }
 
 /// Una venta (o un cobro) del historial, con todos sus renglones juntos.
@@ -75,10 +85,21 @@ class VentaHistorial {
     required this.esCobro,
     required this.lineas,
     this.cuenta,
+    this.motivoAnulacion,
+    this.deudaDeAntes = false,
   });
   final String clave; // grupo_id, o el id si no tiene grupo
   final int fecha;
+
+  /// Suma solo lo vigente: un renglón anulado no cuenta. Si la venta se anuló entera, es la suma
+  /// de lo que era (se muestra tachada).
   final int totalCentavos;
+
+  /// Por qué se anuló (si está anulada entera). Cada renglón anulado trae el suyo.
+  final String? motivoAnulacion;
+
+  /// Deuda del cuaderno viejo: no es una venta y no entra en el total «Todo».
+  final bool deudaDeAntes;
 
   /// 'billetes', 'qr' o 'fiado'.
   final String forma;
@@ -173,8 +194,9 @@ class Estadisticas {
     final filas = await db
         .customSelect(
           'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.grupo_id, '
-          'p.nombre AS producto, c.nombre AS cuenta, mp.medio AS medio, '
-          'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado '
+          'p.nombre AS producto, c.nombre AS cuenta, mp.medio AS medio, m.nota AS nota, '
+          'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado, '
+          '(SELECT a.motivo FROM movimientos a WHERE a.anula_id = m.id) AS motivo '
           'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
           'LEFT JOIN cuentas c ON c.id = m.cuenta_id '
           'LEFT JOIN medios_pago mp ON mp.movimiento_id = m.id '
@@ -194,22 +216,31 @@ class Estadisticas {
         () {
           final primera = e.value.first;
           final tipo = primera.read<String>('tipo');
+          final todasAnuladas = e.value.every((f) => f.read<int>('anulado') == 1);
+          // Solo suma lo vigente; si se anuló entera, se muestra lo que era.
+          final suma = e.value
+              .where((f) => todasAnuladas || f.read<int>('anulado') == 0)
+              .fold<int>(0, (s, f) => s + f.read<int>('monto_centavos'));
           return VentaHistorial(
             clave: e.key,
             fecha: primera.read<int>('fecha'),
-            totalCentavos: e.value.fold<int>(0, (s, f) => s + f.read<int>('monto_centavos')),
+            totalCentavos: suma,
             forma: tipo == 'fiado'
                 ? 'fiado'
                 : (primera.read<String?>('medio') == 'qr' ? 'qr' : 'billetes'),
-            anulada: e.value.every((f) => f.read<int>('anulado') == 1),
+            anulada: todasAnuladas,
             esCobro: tipo == 'cobro',
             cuenta: primera.read<String?>('cuenta'),
+            motivoAnulacion: todasAnuladas ? primera.read<String?>('motivo') : null,
+            deudaDeAntes: e.value.every((f) => f.read<String?>('nota') == notaDeudaDeAntes),
             lineas: [
               for (final f in e.value.reversed)
                 LineaHistorial(
                   f.read<String?>('producto') ?? 'Cobro',
                   f.read<int?>('cantidad'),
                   f.read<int>('monto_centavos'),
+                  anulada: f.read<int>('anulado') == 1,
+                  motivoAnulacion: f.read<String?>('motivo'),
                 ),
             ],
           );
@@ -218,10 +249,12 @@ class Estadisticas {
   }
 
   /// Total de cada filtro del historial (sin las anuladas): todo, billetes, qr, fiado.
+  /// «Todo» es lo VENDIDO: no suma los cobros de fiado (esa plata ya se había contado al fiar) ni la
+  /// «Deuda de antes» (no es una venta). Los otros filtros muestran lo que entró de cada forma.
   static Map<String, int> totalesPorForma(List<VentaHistorial> ventas) {
     final t = {'todo': 0, 'billetes': 0, 'qr': 0, 'fiado': 0};
     for (final v in ventas.where((v) => !v.anulada)) {
-      t['todo'] = t['todo']! + v.totalCentavos;
+      if (!v.esCobro && !v.deudaDeAntes) t['todo'] = t['todo']! + v.totalCentavos;
       t[v.forma] = t[v.forma]! + v.totalCentavos;
     }
     return t;

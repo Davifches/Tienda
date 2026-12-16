@@ -21,3 +21,13 @@ Formato: número de la orden · fecha · hecho, trabado o pregunta · prueba · 
 - **Sin probar / pendiente:** nada probado en un teléfono real; la letra Atkinson **no está puesta** (falta su permiso para bajar el archivo), la app usa la letra del sistema; en Producto no hay control para cambiar el estado (Activo/Inactivo/Pendiente/Descontinuado), solo «Ya no lo vendo» en el repaso: decidir si se agrega; la revisión de la ola 3 (otro Grok, `rev-beta2.md`) está en curso; faltan fotos de 238 productos y referencias del resto del catálogo; los datos reales de `datos/limpios/` todavía no se guardaron en `Tiendiita/limpios/`.
 
 **15-dic-2026 · apertura.** Beta 1 armada, sin probar en ningún teléfono. 114 pruebas OK. El catálogo no está en GitHub ni en la laptop. Faltan fotos e importar. Detalle en `PROXIMO_CHAT.md`.
+
+---
+## Orden 4 — cierre de beta 2.1 (historial + Deuda de antes)
+Hecho, con pruebas nuevas en `test/dinero/historial_arreglos_test.dart` (6):
+1. Venta 1300 + 100 con el renglón de 100 anulado: el total da 1300 (solo lo vigente), el renglón sale tachado (`LineaHistorial.anulada`) y coincide con la caja.
+2. «Todo» ya no suma cobros de fiado (fiado 1000 + cobro 1000 = 1000). Quité la resta propia de `historial.dart`; la nota «Te pagaron de fiado» sigue.
+3. `VentaHistorial.motivoAnulacion` (y por renglón); la pantalla muestra «Anulada: <motivo>». Ajusté `test/ui/venta_qr_test.dart` a ese texto.
+4. «Deuda de antes»: botón en la cuenta del cliente (`fiado.dart`), `Libro.registrarDeudaDeAntes` = fiado por monto suelto con nota fija. Fuera de Cómo va, del primer día de historia y del total «Todo» (filtro en `_ciertos`). Sin cambio de esquema.
+Resultado literal: `flutter analyze` → «No issues found!» · `flutter test` → «+298: All tests passed!»
+APK: NO construido, espero tu aviso (fotos web).

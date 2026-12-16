@@ -379,7 +379,7 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
           Row(
             children: [
               // Lo vendido. Un pago de fiado no es una venta nueva: sumarlo contaría dos veces lo mismo.
-              filtro('Todo', 'todo', total: totales['todo']! - cobrado),
+              filtro('Todo', 'todo', total: totales['todo']),
               const SizedBox(width: 8),
               filtro('Billetes', 'billetes'),
             ],
@@ -581,7 +581,7 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
               children: [
                 _resumen(v, texto),
                 if (!v.esCobro)
-                  for (final l in v.lineas) _renglon(l, v.anulada, texto),
+                  for (final l in v.lineas) _renglon(l, v.anulada || l.anulada, texto),
               ],
             ),
           ),
@@ -622,9 +622,12 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
         ),
         if (v.cuenta != null) Text(v.cuenta!, style: texto),
         if (v.anulada)
-          const Text(
-            'Anulada',
-            style: TextStyle(
+          Text(
+            v.motivoAnulacion == null || v.motivoAnulacion!.isEmpty
+                ? 'Anulada'
+                : 'Anulada: ${v.motivoAnulacion}',
+            key: const Key('motivo_anulacion'),
+            style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
               color: Estilo.deuda,
