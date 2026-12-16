@@ -93,6 +93,56 @@ BEGIN
   SELECT RAISE(ABORT, 'medios_pago es solo-agregar: ese id o ese movimiento ya tiene medio de pago');
 END;
 
+-- v6: qué fiado paga cada cobro (solo agregar). Cada fila dice «de este pago, tantos centavos fueron a este fiado».
+-- El saldo NO sale de acá: sigue siendo la suma de movimientos. Esto solo dice a qué fiado se aplicó.
+-- Un pago anulado o un fiado anulado dejan de contar acá (se mira siempre contra movimientos_vigentes).
+CREATE TABLE cobro_fiados (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  cobro_id TEXT NOT NULL REFERENCES movimientos (id),
+  fiado_id TEXT NOT NULL REFERENCES movimientos (id),
+  monto_centavos INTEGER NOT NULL CHECK (monto_centavos > 0),
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX cobro_fiados_por_cobro ON cobro_fiados (cobro_id);
+CREATE INDEX cobro_fiados_por_fiado ON cobro_fiados (fiado_id);
+
+CREATE TRIGGER cobro_fiados_sin_update BEFORE UPDATE ON cobro_fiados
+BEGIN
+  SELECT RAISE(ABORT, 'cobro_fiados es solo-agregar: para corregir, anular el pago');
+END;
+
+CREATE TRIGGER cobro_fiados_sin_delete BEFORE DELETE ON cobro_fiados
+BEGIN
+  SELECT RAISE(ABORT, 'cobro_fiados es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER cobro_fiados_sin_reemplazo BEFORE INSERT ON cobro_fiados
+WHEN EXISTS (SELECT 1 FROM cobro_fiados WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'cobro_fiados es solo-agregar: ese id ya existe');
+END;
+
+-- Reglas de la unión: un pago vigente y un fiado vigente de la MISMA cuenta; al fiado no se le aplica más de lo que
+-- falta; del pago no se aplica más de lo que entró.
+CREATE TRIGGER cobro_fiados_valido BEFORE INSERT ON cobro_fiados
+BEGIN
+  SELECT RAISE(ABORT, 'pago inválido: el cobro no existe, está anulado o no es un cobro')
+  WHERE NOT EXISTS (SELECT 1 FROM movimientos_vigentes c WHERE c.id = NEW.cobro_id AND c.tipo = 'cobro');
+  SELECT RAISE(ABORT, 'pago inválido: el fiado no existe, está anulado o no es un fiado')
+  WHERE NOT EXISTS (SELECT 1 FROM movimientos_vigentes f WHERE f.id = NEW.fiado_id AND f.tipo IN ('fiado', 'consumo_propio'));
+  SELECT RAISE(ABORT, 'pago inválido: el pago y el fiado son de cuentas distintas')
+  WHERE (SELECT cuenta_id FROM movimientos WHERE id = NEW.cobro_id) IS NOT (SELECT cuenta_id FROM movimientos WHERE id = NEW.fiado_id);
+  SELECT RAISE(ABORT, 'pago inválido: a ese fiado no le falta tanto')
+  WHERE NEW.monto_centavos + coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados l
+      JOIN movimientos_vigentes c ON c.id = l.cobro_id WHERE l.fiado_id = NEW.fiado_id), 0)
+    > (SELECT monto_centavos FROM movimientos WHERE id = NEW.fiado_id);
+  SELECT RAISE(ABORT, 'pago inválido: se aplica más de lo que se pagó')
+  WHERE NEW.monto_centavos + coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados l WHERE l.cobro_id = NEW.cobro_id), 0)
+    > (SELECT monto_centavos FROM movimientos WHERE id = NEW.cobro_id);
+END;
+
 -- v5: ajustes chicos de la app (ej. «Ahora no» de contar 5). NO es historial de dinero: se puede cambiar.
 CREATE TABLE ajustes (
   clave TEXT NOT NULL PRIMARY KEY CHECK (length(trim(clave)) > 0),
@@ -312,6 +362,7 @@ porRevisarFecha: SELECT count(*) AS n FROM movimientos_vigentes v JOIN movimient
 -- v2: stock = último conteo + compras − salidas posteriores (vigentes). Sin conteo: NULL (regla 4).
 -- Un movimiento con la MISMA fecha (ms) que el conteo se considera ya incluido en el conteo.
 -- Las compras importadas con fecha dudosa (NULL) no suman: se revisan primero (regla 8).
+-- v6: una salida con fecha dudosa (la abuela no se acordaba) no baja el stock hasta revisarla.
 -- Puede dar negativo si el conteo estaba mal: la pantalla lo muestra como «revisar».
 stockProducto: SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad
     + coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes m
@@ -319,7 +370,8 @@ stockProducto: SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad
           AND m.fecha > c.fecha), 0)
     - coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes m
         WHERE m.producto_id = :producto AND m.tipo IN ('venta', 'fiado', 'consumo_propio')
-          AND m.fecha > c.fecha), 0)
+          AND m.fecha > c.fecha
+          AND NOT EXISTS (SELECT 1 FROM movimientos o WHERE o.id = m.id AND o.revisar_fecha = 1)), 0)
   END AS stock
   FROM (SELECT 1) uno
   LEFT JOIN (SELECT cantidad, fecha FROM conteos WHERE producto_id = :producto

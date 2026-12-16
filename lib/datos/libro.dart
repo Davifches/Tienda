@@ -108,6 +108,7 @@ class MovimientoVista {
     this.cantidad,
     this.nota,
     this.grupoId,
+    this.fechaDudosa = false,
   });
   final String id;
   final String tipo; // venta, fiado, consumo_propio, cobro, compra, gasto
@@ -121,6 +122,39 @@ class MovimientoVista {
 
   /// Venta a la que pertenece (varios renglones juntos). Para anularla entera con `anularGrupo`.
   final String? grupoId;
+
+  /// La abuela no se acordaba de la fecha: queda marcada para revisar (regla 8).
+  final bool fechaDudosa;
+}
+
+/// Un fiado (o un renglón de uno) que todavía no se pagó del todo.
+class FiadoPendiente {
+  FiadoPendiente({
+    required this.id,
+    required this.grupoId,
+    required this.fecha,
+    required this.fechaDudosa,
+    required this.producto,
+    required this.cantidad,
+    required this.nota,
+    required this.montoCentavos,
+    required this.pendienteCentavos,
+  });
+  final String id;
+
+  /// Renglones de una misma venta comparten grupo.
+  final String? grupoId;
+  final int? fecha;
+  final bool fechaDudosa;
+  final String? producto;
+  final int? cantidad;
+  final String? nota;
+
+  /// Lo que se fió en este renglón.
+  final int montoCentavos;
+
+  /// Lo que todavía falta pagar de este renglón.
+  final int pendienteCentavos;
 }
 
 /// Resumen de un período (todo calculado, nada guardado: regla 6).
@@ -268,6 +302,8 @@ class Libro {
     String? grupoId,
     int? precioPuesto,
     String? nota,
+    int? fecha,
+    bool fechaDudosa = false,
   }) => db.transaction(() async {
     // [precioPuesto] solo vale para «Varios» (monto suelto): ahí el precio se pone en esa venta.
     if (precioPuesto != null && await _codigoDe(productoId) != codigoVarios) {
@@ -309,6 +345,8 @@ class Libro {
       costoUnitario: costo,
       grupoId: grupoId,
       nota: nota,
+      fecha: fecha,
+      fechaDudosa: fechaDudosa,
     );
   });
 
@@ -648,6 +686,8 @@ class Libro {
     String? nota,
     String? grupoId,
     MedioPago medio = MedioPago.billetes,
+    int? fecha,
+    bool fechaDudosa = false,
   }) {
     if (montoCentavos <= 0) throw ReglaRota('Poné cuánto es.');
     if (medio == MedioPago.qr && tipo != TipoSalida.venta) {
@@ -663,6 +703,8 @@ class Libro {
         grupoId: grupoId,
         precioPuesto: montoCentavos,
         nota: nota,
+        fecha: fecha,
+        fechaDudosa: fechaDudosa,
       );
       await _marcarMedio(id, medio);
       return id;
@@ -693,6 +735,200 @@ class Libro {
         cuentaId: cuentaId,
         nota: notaDeudaDeAntes,
       );
+
+  // ===== Beta 2.3: anotar fiados del cuaderno y elegir qué fiado paga un pago =====
+
+  /// Clientes cuyo nombre es igual o parecido a [nombre]: sin tildes, mayúsculas ni espacios de más,
+  /// con una letra de diferencia, o uno dentro del otro (mínimo 4 letras).
+  Future<List<CuentaVista>> clientesParecidos(String nombre) async {
+    String limpio(String t) => normalizar(t).split(RegExp(r'\s+')).where((x) => x.isNotEmpty).join(' ');
+    final buscado = limpio(nombre);
+    if (buscado.isEmpty) return const [];
+    bool parecido(String a, String b) {
+      if (a == b) return true;
+      final corto = a.length < b.length ? a : b, largo = a.length < b.length ? b : a;
+      if (corto.length < 4) return false;
+      return largo.contains(corto) || _distancia(a, b) <= 1;
+    }
+
+    return [
+      for (final c in await cuentasClientes())
+        if (parecido(buscado, limpio(c.nombre))) c,
+    ];
+  }
+
+  static int _distancia(String a, String b) {
+    if ((a.length - b.length).abs() > 1) return 2;
+    var prev = List<int>.generate(b.length + 1, (i) => i);
+    for (var i = 1; i <= a.length; i++) {
+      final cur = <int>[i];
+      for (var j = 1; j <= b.length; j++) {
+        final costo = a[i - 1] == b[j - 1] ? 0 : 1;
+        cur.add([prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + costo].reduce((x, y) => x < y ? x : y));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  /// Anota un fiado de una persona: productos ([cantidades], al precio de hoy) y/o un monto suelto,
+  /// todo en una misma venta (mismo grupo). [fecha] = otro día (nunca del futuro); sin [fecha] es ahora.
+  /// [fechaDudosa] = «No me acuerdo»: queda marcado para revisar y no cuenta como venta ni baja el stock (regla 8).
+  /// Devuelve el grupo.
+  Future<String> registrarFiado(
+    String cuentaId, {
+    Map<String, int> cantidades = const {},
+    int? montoSuelto,
+    int? fecha,
+    bool fechaDudosa = false,
+    String? nota,
+  }) async {
+    if (cantidades.isEmpty && montoSuelto == null) {
+      throw ReglaRota('Poné cuánto es o elegí qué se llevó.');
+    }
+    if (fecha != null && fecha > _reloj()) {
+      throw ReglaRota('La fecha no puede ser de mañana.');
+    }
+    final limpia = (nota ?? '').trim();
+    final notaFinal = limpia.isNotEmpty
+        ? limpia
+        : (fechaDudosa ? notaDeudaDeAntes : null);
+    final grupo = _nuevoId();
+    return db.transaction(() async {
+      if (montoSuelto != null) {
+        await registrarMontoSuelto(
+          montoSuelto,
+          tipo: TipoSalida.fiado,
+          cuentaId: cuentaId,
+          grupoId: grupo,
+          nota: notaFinal,
+          fecha: fecha,
+          fechaDudosa: fechaDudosa,
+        );
+      }
+      for (final e in cantidades.entries) {
+        await registrarSalida(
+          e.key,
+          e.value,
+          tipo: TipoSalida.fiado,
+          cuentaId: cuentaId,
+          grupoId: grupo,
+          nota: notaFinal,
+          fecha: fecha,
+          fechaDudosa: fechaDudosa,
+        );
+      }
+      return grupo;
+    });
+  }
+
+  /// Fiados (y consumo de la casa) que todavía no se pagaron del todo, del más viejo al más nuevo.
+  /// Lo que ya se pagó con detalle (`cobro_fiados`) se descuenta de cada uno. Los pagos viejos
+  /// sin detalle (y la plata de un fiado que se anuló) se reparten acá, al calcular, del más viejo
+  /// al más nuevo: no se escribe nada. La suma de lo pendiente es el saldo (si no debe de más).
+  Future<List<FiadoPendiente>> fiadosPendientes(String cuentaId) async {
+    final filas = await db
+        .customSelect(
+          'SELECT m.id, m.grupo_id, m.fecha, m.revisar_fecha, m.cantidad, m.nota, m.monto_centavos, '
+          'p.nombre AS producto, coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados l '
+          'JOIN movimientos_vigentes c ON c.id = l.cobro_id WHERE l.fiado_id = m.id), 0) AS aplicado '
+          'FROM movimientos_vigentes v JOIN movimientos m ON m.id = v.id '
+          'LEFT JOIN productos p ON p.id = m.producto_id '
+          "WHERE m.cuenta_id = ? AND m.tipo IN ('fiado', 'consumo_propio') "
+          'ORDER BY m.fecha, m.creado_en, m.rowid',
+          variables: [Variable.withString(cuentaId)],
+          readsFrom: {db.movimientos, db.productos, db.cobroFiados},
+        )
+        .get();
+    final cobrado = await db
+        .customSelect(
+          "SELECT coalesce(sum(monto_centavos), 0) AS n FROM movimientos_vigentes WHERE cuenta_id = ? AND tipo = 'cobro'",
+          variables: [Variable.withString(cuentaId)],
+          readsFrom: {db.movimientos},
+        )
+        .getSingle();
+    final conDetalle = await db
+        .customSelect(
+          'SELECT coalesce(sum(l.monto_centavos), 0) AS n FROM cobro_fiados l '
+          'JOIN movimientos_vigentes c ON c.id = l.cobro_id '
+          'JOIN movimientos_vigentes f ON f.id = l.fiado_id WHERE c.cuenta_id = ?',
+          variables: [Variable.withString(cuentaId)],
+          readsFrom: {db.movimientos, db.cobroFiados},
+        )
+        .getSingle();
+    var libre = cobrado.read<int>('n') - conDetalle.read<int>('n');
+    final lista = <FiadoPendiente>[];
+    for (final f in filas) {
+      var falta = f.read<int>('monto_centavos') - f.read<int>('aplicado');
+      final toma = libre < falta ? (libre > 0 ? libre : 0) : falta;
+      falta -= toma;
+      libre -= toma;
+      if (falta <= 0) continue;
+      lista.add(
+        FiadoPendiente(
+          id: f.read<String>('id'),
+          grupoId: f.read<String?>('grupo_id'),
+          fecha: f.read<int?>('fecha'),
+          fechaDudosa: f.read<int>('revisar_fecha') == 1,
+          producto: f.read<String?>('producto'),
+          cantidad: f.read<int?>('cantidad'),
+          nota: f.read<String?>('nota'),
+          montoCentavos: f.read<int>('monto_centavos'),
+          pendienteCentavos: falta,
+        ),
+      );
+    }
+    return lista;
+  }
+
+  /// «Me pagó»: anota el pago y a qué fiados va, todo junto (o nada).
+  /// [fiadoIds] = los que paga (sin lista: todos los pendientes). [montoCentavos] = pagó una parte
+  /// (sin monto: paga todo lo que falta de esos fiados). La plata va del fiado más viejo al más nuevo.
+  /// Nunca se paga más de lo que falta.
+  Future<String> registrarPago(
+    String cuentaId, {
+    List<String>? fiadoIds,
+    int? montoCentavos,
+    MedioPago medio = MedioPago.billetes,
+  }) => db.transaction(() async {
+    final todos = await fiadosPendientes(cuentaId);
+    final elegidos = fiadoIds == null
+        ? todos
+        : [
+            for (final f in todos)
+              if (fiadoIds.contains(f.id)) f,
+          ];
+    if (fiadoIds != null && elegidos.length != fiadoIds.toSet().length) {
+      throw ReglaRota('Alguno de esos fiados ya está pagado o no existe.');
+    }
+    final falta = elegidos.fold<int>(0, (s, f) => s + f.pendienteCentavos);
+    if (falta <= 0) throw ReglaRota('No hay nada pendiente para pagar.');
+    final paga = montoCentavos ?? falta;
+    if (paga <= 0) throw ReglaRota('El pago tiene que ser más de cero.');
+    if (paga > falta) {
+      throw ReglaRota('Eso es más de lo que falta pagar de lo elegido.');
+    }
+    final cobro = await _insertar(tipo: 'cobro', monto: paga, cuentaId: cuentaId);
+    await _marcarMedio(cobro, medio);
+    var resto = paga;
+    for (final f in elegidos) {
+      if (resto <= 0) break;
+      final a = resto < f.pendienteCentavos ? resto : f.pendienteCentavos;
+      await db.customInsert(
+        'INSERT INTO cobro_fiados (id, cobro_id, fiado_id, monto_centavos, creado_en) VALUES (?, ?, ?, ?, ?)',
+        variables: [
+          Variable.withString(_nuevoId()),
+          Variable.withString(cobro),
+          Variable.withString(f.id),
+          Variable.withInt(a),
+          Variable.withInt(_reloj()),
+        ],
+        updates: {db.cobroFiados},
+      );
+      resto -= a;
+    }
+    return cobro;
+  });
 
   Future<void> ponerEstante(String productoId, String? estante) =>
       _actualizarProducto(productoId, 'estante', Variable<String>(estante));
@@ -811,8 +1047,9 @@ class Libro {
   Future<Resumen> resumenEntre(int desde, int hasta) async {
     final filas = await db
         .customSelect(
-          'SELECT tipo, coalesce(sum(monto_centavos), 0) AS total FROM movimientos_vigentes '
-          'WHERE fecha >= ? AND fecha < ? GROUP BY tipo',
+          'SELECT v.tipo, coalesce(sum(v.monto_centavos), 0) AS total FROM movimientos_vigentes v '
+          'JOIN movimientos m ON m.id = v.id '
+          'WHERE m.revisar_fecha = 0 AND v.fecha >= ? AND v.fecha < ? GROUP BY v.tipo',
           variables: [Variable.withInt(desde), Variable.withInt(hasta)],
           readsFrom: {db.movimientos},
         )
@@ -850,7 +1087,7 @@ class Libro {
           'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado '
           'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
           'LEFT JOIN cuentas c ON c.id = m.cuenta_id '
-          "WHERE m.tipo <> 'anulacion' AND m.fecha >= ? AND m.fecha < ? "
+          "WHERE m.tipo <> 'anulacion' AND m.revisar_fecha = 0 AND m.fecha >= ? AND m.fecha < ? "
           'ORDER BY m.fecha DESC, m.creado_en DESC, m.rowid DESC',
           variables: [Variable.withInt(desde), Variable.withInt(hasta)],
           readsFrom: {db.movimientos, db.productos, db.cuentas},
@@ -913,7 +1150,7 @@ class Libro {
   Future<List<MovimientoVista>> movimientosDeCuenta(String cuentaId) async {
     final filas = await db
         .customSelect(
-          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.nota, m.grupo_id, '
+          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.nota, m.grupo_id, m.revisar_fecha, '
           'p.nombre AS producto, c.nombre AS cuenta, '
           'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado '
           'FROM movimientos m LEFT JOIN productos p ON p.id = m.producto_id '
@@ -937,6 +1174,7 @@ class Libro {
             cantidad: r.read<int?>('cantidad'),
             nota: r.read<String?>('nota'),
             grupoId: r.read<String?>('grupo_id'),
+            fechaDudosa: r.read<int>('revisar_fecha') == 1,
           ),
         )
         .toList();
@@ -1021,6 +1259,8 @@ class Libro {
     String? anulaId,
     String? motivo,
     String? nota,
+    int? fecha,
+    bool fechaDudosa = false,
   }) async {
     if (monto < 0) throw ReglaRota('El monto no puede ser negativo.');
     final id = _nuevoId();
@@ -1028,11 +1268,11 @@ class Libro {
     await db.customInsert(
       'INSERT INTO movimientos (id, tipo, fecha, usuario, grupo_id, producto_id, cuenta_id, '
       'cantidad, precio_unitario_centavos, costo_unitario_centavos, monto_centavos, '
-      'anula_id, motivo, nota, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'anula_id, motivo, nota, creado_en, revisar_fecha) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       variables: [
         Variable.withString(id),
         Variable.withString(tipo),
-        Variable.withInt(ahora),
+        Variable.withInt(fecha ?? ahora),
         Variable.withString(Usuario.abuela.name),
         Variable<String>(grupoId),
         Variable<String>(productoId),
@@ -1045,6 +1285,7 @@ class Libro {
         Variable<String>(motivo),
         Variable<String>(nota),
         Variable.withInt(ahora),
+        Variable.withInt(fechaDudosa ? 1 : 0),
       ],
       updates: {db.movimientos},
     );

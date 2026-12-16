@@ -452,13 +452,16 @@ void main() {
       ahora += 1000;
     });
     await abrir(tester, PantallaCuenta(cuenta: CuentaVista(cliente, 'Cliente 1', false)));
-    await tocar(tester, llave('me_pago_qr'));
-    expect(find.text('Me pagó en QR Cliente 1'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '12,5');
-    await tocar(tester, find.text('Listo'));
+    await tocar(tester, llave('me_pago'));
+    await tocar(tester, llave('pago_todo'));
+    await tocar(tester, llave('pago_parte'));
+    await tester.enterText(llave('monto_parte'), '12,5');
+    await tester.pumpAndSettle();
+    await tocar(tester, llave('pago_qr'));
+    await tocar(tester, llave('confirmar_pago'));
     expect(texto(tester, 'saldo'), 'Bs 17,50');
-    expect(find.text('Pago anotado: Bs 12,50 en QR'), findsOneWidget);
-    expect(find.text('Me pagó en QR'), findsNWidgets(2)); // botón + movimiento
+    expect(find.text('Pago anotado: Bs 12,50 por QR'), findsOneWidget);
+    expect(find.text('Me pagó en QR'), findsOneWidget); // el movimiento
     expect(await tester.runAsync(() => libro.cajaEsperada()), 5000);
   });
 
