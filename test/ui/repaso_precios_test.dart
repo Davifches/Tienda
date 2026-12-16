@@ -132,7 +132,7 @@ void main() {
     await tester.tap(find.byKey(const Key('ya_no_vendo')));
     await esperar(tester);
 
-    expect(find.text('«Arroz» quedó inactivo.'), findsOneWidget);
+    expect(find.text('«Arroz» ya no lo vendés.'), findsOneWidget);
     expect(find.text('Fideo'), findsOneWidget);
     var vista = await tester.runAsync(() => ficha(arroz));
     expect(vista!.estado, EstadoProducto.inactivo);

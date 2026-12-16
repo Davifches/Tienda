@@ -131,6 +131,7 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
 
   @override
   Widget build(BuildContext context) {
+    oirAvisoVenta(ref, context);
     final enCurso = ref.watch(ventaProvider);
     return Scaffold(
       backgroundColor: Estilo.fondo,
@@ -146,6 +147,7 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Expanded(
                         child: Text(
@@ -157,11 +159,15 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                           ),
                         ),
                       ),
-                      Text(
-                        _fecha(),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          color: Estilo.textoOscuro,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _fecha(),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            color: Estilo.textoOscuro,
+                          ),
                         ),
                       ),
                     ],
@@ -178,16 +184,14 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       ),
                     ),
                     onPressed: () => _ir(const PantallaVender()),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        enCurso.vacia
-                            ? 'Vender'
-                            : 'Seguir la venta · ${textoDesdeCentavos(enCurso.total())}',
-                        style: const TextStyle(
-                          fontSize: 36,
-                          fontWeight: FontWeight.w800,
-                        ),
+                    child: Text(
+                      enCurso.vacia
+                          ? 'Vender'
+                          : 'Seguir la venta · ${textoDesdeCentavos(enCurso.total())}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 36,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -287,7 +291,7 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: FilledButton.icon(
+                          child: FilledButton(
                             key: const Key('ir_numeros'),
                             style: botonGrande(
                               Colors.white,
@@ -295,10 +299,16 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                               letra: 20,
                             ),
                             onPressed: () => _ir(const PantallaNumeros()),
-                            icon: const Icon(Icons.bar_chart, size: 28),
-                            label: const Text(
-                              'Cómo va',
-                              textAlign: TextAlign.center,
+                            child: const Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.bar_chart, size: 28),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Cómo va',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
                             ),
                           ),
                         ),

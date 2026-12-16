@@ -56,14 +56,11 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
     }
   }
 
-  /// Si ya se contó antes, arranca en lo que debería quedar.
+  /// Arranca sin número. El stock calculado no se guarda hasta que ella lo diga.
   void _preparar() {
     _escribiendo = false;
     _error = null;
     _cantidad = null;
-    if (_indice >= _lista!.length) return;
-    final n = _stock[_lista![_indice].id];
-    if (n != null && n >= 0) _cantidad = n;
   }
 
   void _mover(int delta) {
@@ -185,6 +182,9 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
 
   Widget _uno(ProductoVista p, int total) {
     final n = _cantidad;
+    final calculado = _stock[p.id];
+    final ofreceCalculo =
+        !_escribiendo && n == null && calculado != null && calculado >= 0;
     return SingleChildScrollView(
       // Cada producto empieza arriba, aunque el anterior haya quedado corrido.
       key: ValueKey(p.id),
@@ -287,6 +287,30 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
                 'Escribir cuántos',
                 textAlign: TextAlign.center,
               ),
+            ),
+          ],
+          if (ofreceCalculo) ...[
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('aceptar_calculo'),
+              style: botonGrande(Colors.white, Estilo.azul, letra: 22),
+              onPressed: _ocupado
+                  ? null
+                  : () => setState(() {
+                      _cantidad = calculado;
+                      _error = null;
+                    }),
+              child: Text(
+                'Sí, hay $calculado',
+                textAlign: TextAlign.center,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Es el cálculo de la app. No es un conteo hasta que lo guardás.',
+              key: Key('aviso_calculo'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, color: _gris, height: 1.25),
             ),
           ],
           const SizedBox(height: 16),

@@ -74,7 +74,7 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
       setState(() {
         _cargando = false;
         _ocupado = false;
-        _error = '$e';
+        _error = 'No pude leer esto. Cerrá la pantalla y abrila de nuevo.';
       });
     }
   }
@@ -201,7 +201,7 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
               children: [
                 if (_deshacer != null) ...[
                   Text(
-                    '«${_deshacer!.nombre}» quedó inactivo.',
+                    '«${_deshacer!.nombre}» ya no lo vendés.',
                     style: const TextStyle(fontSize: 20, height: 1.25),
                   ),
                   const SizedBox(height: 8),

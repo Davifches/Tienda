@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'fiado_piezas.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
 
@@ -196,6 +197,19 @@ class _PantallaPagoSueltoState extends ConsumerState<PantallaPagoSuelto> {
   String? _aviso;
   String? _error;
   bool _ocupado = false;
+  var _salir = false;
+
+  bool get _montoEscrito => _aviso == null && _monto != null;
+
+  Future<void> _alVolver() async {
+    if (_salir) return;
+    if (_montoEscrito && !await confirmarSalir(context)) return;
+    if (!mounted) return;
+    setState(() => _salir = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
 
   Future<void> _anotar() async {
     final monto = _monto;
@@ -227,7 +241,12 @@ class _PantallaPagoSueltoState extends ConsumerState<PantallaPagoSuelto> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: _salir || !_montoEscrito,
+      onPopInvokedWithResult: (salio, _) {
+        if (!salio) _alVolver();
+      },
+      child: Scaffold(
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
@@ -265,7 +284,9 @@ class _PantallaPagoSueltoState extends ConsumerState<PantallaPagoSuelto> {
                     style: TextStyle(fontSize: 18, height: 1.25),
                   ),
                   const SizedBox(height: 12),
-                  TecladoMonto(alCambiar: (c) => _monto = c),
+                  TecladoMonto(
+                    alCambiar: (c) => setState(() => _monto = c),
+                  ),
                   if (_error != null) ...[
                     const SizedBox(height: 8),
                     Text(
@@ -286,14 +307,15 @@ class _PantallaPagoSueltoState extends ConsumerState<PantallaPagoSuelto> {
           ),
         ],
       ),
+      ),
     );
   }
 }
 
 /// Cuántos llegaron y, si se sabe, cuánto se pagó.
 /// Con monto: una compra (sale de la caja).
-/// «No sé» y ya contado: conteo nuevo = lo que había + lo que llegó.
-/// «No sé» y sin contar: pregunta el total. Nunca se asume 0.
+/// «No sé» y ya contado (cero o más): conteo nuevo = lo que había + lo que llegó.
+/// «No sé» sin contar, o con stock negativo: pregunta el total. Nunca se asume 0.
 class PantallaLlegada extends ConsumerStatefulWidget {
   const PantallaLlegada({
     super.key,
@@ -322,6 +344,8 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
   String? _error;
   bool _ocupado = false;
   bool _cargo = false;
+  bool _stockNegativo = false;
+  var _preguntando = false;
 
   @override
   void initState() {
@@ -346,16 +370,25 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
     });
   }
 
-  void _atras() {
+  Future<void> _atras() async {
+    if (_preguntando) return;
     if (_paso == _Paso.pago) {
+      if (_monto != null) {
+        _preguntando = true;
+        final seguir = await confirmarSalir(context);
+        _preguntando = false;
+        if (!seguir || !mounted) return;
+      }
       setState(() {
         _paso = _Paso.cuantos;
-        _numero = null;
+        _numero = _llegaron;
+        _monto = null;
         _error = null;
       });
     } else if (_paso == _Paso.total) {
       setState(() {
         _paso = _Paso.pago;
+        _stockNegativo = false;
         _error = null;
       });
     } else {
@@ -459,11 +492,12 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
     final libro = ref.read(libroProvider);
     final habia = await libro.stock(widget.productoId);
     if (!mounted) return;
-    if (habia == null) {
+    if (habia == null || habia < 0) {
       setState(() {
         _ocupado = false;
         _paso = _Paso.total;
         _numero = null;
+        _stockNegativo = habia != null;
         _error = null;
       });
       return;
@@ -566,7 +600,9 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
                         style: TextStyle(fontSize: 18, height: 1.25),
                       ),
                       const SizedBox(height: 12),
-                      TecladoMonto(alCambiar: (c) => _monto = c),
+                      TecladoMonto(
+                        alCambiar: (c) => setState(() => _monto = c),
+                      ),
                       const SizedBox(height: 12),
                       FilledButton(
                         key: const Key('anotar_pago'),
@@ -599,9 +635,14 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
                       ),
                       if (_paso == _Paso.total) ...[
                         const SizedBox(height: 8),
-                        const Text(
-                          '¿Cuántos hay en total?',
-                          style: TextStyle(
+                        Text(
+                          _stockNegativo
+                              ? 'Hay menos de cero. ¿Cuántos hay en total ahora?'
+                              : '¿Cuántos hay en total?',
+                          key: _stockNegativo
+                              ? const Key('stock_negativo')
+                              : null,
+                          style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
                           ),
@@ -615,6 +656,7 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
                       const SizedBox(height: 12),
                       TecladoCantidad(
                         key: ValueKey(_paso),
+                        inicial: _numero,
                         alCambiar: (n) => _numero = n,
                       ),
                       const SizedBox(height: 12),
@@ -743,16 +785,19 @@ class _TecladoMontoState extends State<TecladoMonto> {
 
 /// Números enteros: cuántos hay o cuántos llegaron. Vacío no es 0.
 class TecladoCantidad extends StatefulWidget {
-  const TecladoCantidad({super.key, required this.alCambiar});
+  const TecladoCantidad({super.key, required this.alCambiar, this.inicial});
 
   final ValueChanged<int?> alCambiar;
+
+  /// Lo que ya había escrito, para no perderlo al volver del monto.
+  final int? inicial;
 
   @override
   State<TecladoCantidad> createState() => _TecladoCantidadState();
 }
 
 class _TecladoCantidadState extends State<TecladoCantidad> {
-  String _texto = '';
+  late String _texto = widget.inicial == null ? '' : '${widget.inicial}';
 
   void _tocar(String t) {
     final nuevo = t == 'borrar'

@@ -133,8 +133,9 @@ void main() {
     );
     expect(find.text('Pan'), findsOneWidget);
     expect(find.text('13'), findsOneWidget);
-    expect(texto(tester, 'no_vendidos'), '1 producto esta semana');
-    expect(find.text('Vela'), findsOneWidget);
+    // Vela nunca se vendió: no entra en «No se vendió».
+    expect(find.byKey(const Key('no_vendidos')), findsNothing);
+    expect(find.text('Vela'), findsNothing);
 
     await tocar(tester, 'periodo_mes');
     expect(texto(tester, 'total_vendido'), 'Bs 23,00');
@@ -183,30 +184,46 @@ void main() {
     );
   });
 
-  testWidgets('340 sin vender: se ven 5 y después todos', (tester) async {
+  testWidgets('los que nunca se vendieron no entran en No se vendió', (
+    tester,
+  ) async {
     await tester.runAsync(() async {
       await vender(await producto('Pan'), 1, DateTime(2026, 12, 15, 9));
+      for (var i = 0; i < 8; i++) {
+        await vender(
+          await producto('Viejo $i'),
+          1,
+          DateTime(2026, 12, 1, 9),
+        );
+      }
       for (var i = 0; i < 340; i++) {
         await libro.crearProducto('N${i.toString().padLeft(3, '0')}');
       }
     });
     await abrir(tester, const PantallaNumeros());
-    expect(texto(tester, 'no_vendidos'), '340 productos esta semana');
+    expect(texto(tester, 'no_vendidos'), '8 productos esta semana');
+    expect(find.text('N000'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Viejo 4'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Viejo 4'), findsOneWidget);
+    expect(find.text('Viejo 5'), findsNothing);
     await tester.scrollUntilVisible(
       find.byKey(const Key('ver_no_vendidos')),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('N004'), findsOneWidget);
-    expect(find.text('N005'), findsNothing);
-    expect(find.text('Ver los 340'), findsOneWidget);
+    expect(find.text('Ver los 8'), findsOneWidget);
     await tocar(tester, 'ver_no_vendidos');
     await tester.scrollUntilVisible(
-      find.text('N339'),
-      1500,
+      find.text('Viejo 7'),
+      400,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('N339'), findsOneWidget);
+    expect(find.text('Viejo 7'), findsOneWidget);
+    expect(find.text('N000'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -333,8 +350,11 @@ void main() {
     await tocar(tester, 'anotar_conteo');
     expect(await tester.runAsync(() => libro.stock(ids[5])), 24);
 
-    // P5: quedan 12 − 5 = 7, y encontró uno menos.
+    // P5: quedan 12 − 5 = 7. Arranca en «?» hasta que ella acepta el cálculo.
     expect(find.text('P5'), findsOneWidget);
+    expect(texto(tester, 'cantidad'), '?');
+    expect(find.text('Sí, hay 7'), findsOneWidget);
+    await tocar(tester, 'aceptar_calculo');
     expect(texto(tester, 'cantidad'), '7');
     await tocar(tester, 'uno_menos');
     expect(find.text('Quedan 6'), findsOneWidget);
@@ -436,7 +456,10 @@ void main() {
       await vender(id, 1234, DateTime(2026, 12, 15, 9));
       await vender(corto, 5, DateTime(2026, 12, 15, 9));
       await vender(corto, 1, DateTime(2026, 12, 1, 9));
-      await producto('Vela blanca de cumpleaños');
+      // Vendida antes, no esta semana: entra en «No se vendió». Contada hoy, no suma a Contar 5.
+      final vela = await producto('Vela blanca de cumpleaños');
+      await vender(vela, 1, DateTime(2026, 12, 1, 9));
+      await en(DateTime(2026, 12, 15, 8), () => libro.registrarConteo(vela, 3));
     });
     final handle = tester.ensureSemantics();
     Future<void> revisar(String donde) async {

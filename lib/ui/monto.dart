@@ -118,43 +118,50 @@ class EncabezadoPantalla extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final volver = Navigator.canPop(context)
+        ? IconButton(
+            tooltip: 'Volver',
+            style: IconButton.styleFrom(minimumSize: const Size(60, 60)),
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(Icons.arrow_back, size: 34, color: Estilo.azul),
+          )
+        : const SizedBox(width: 12);
+    final tituloTexto = Text(
+      titulo,
+      style: const TextStyle(
+        fontSize: 27,
+        fontWeight: FontWeight.w800,
+        color: Estilo.azul,
+        height: 1.1,
+      ),
+    );
+    // Con la letra grande el botón de al lado no entra en la misma fila: baja.
+    final apretado = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Material(
       color: Colors.white,
       child: SafeArea(
         bottom: false,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
-          child: Row(
-            children: [
-              if (Navigator.canPop(context))
-                IconButton(
-                  tooltip: 'Volver',
-                  style: IconButton.styleFrom(minimumSize: const Size(60, 60)),
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(
-                    Icons.arrow_back,
-                    size: 34,
-                    color: Estilo.azul,
-                  ),
+          child: apretado && accion != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [volver, Expanded(child: tituloTexto)]),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: accion,
+                    ),
+                  ],
                 )
-              else
-                const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  titulo,
-                  maxLines: 2,
-                  style: const TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                    color: Estilo.azul,
-                    height: 1.1,
-                  ),
+              : Row(
+                  children: [
+                    volver,
+                    Expanded(child: tituloTexto),
+                    ?accion,
+                    const SizedBox(width: 4),
+                  ],
                 ),
-              ),
-              ?accion,
-              const SizedBox(width: 4),
-            ],
-          ),
         ),
       ),
     );

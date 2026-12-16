@@ -434,31 +434,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     if (!mounted) return null;
     return showDialog<String>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('¿A quién le fiás?', style: TextStyle(fontSize: 24)),
-        children: [
-          for (final c in clientes)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, c.id),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(c.nombre, style: const TextStyle(fontSize: 22)),
-              ),
-            ),
-          SimpleDialogOption(
-            onPressed: () async {
-              final nombre = await pedirTexto(ctx, 'Nombre', 'Cliente nuevo');
-              if (nombre == null || nombre.trim().isEmpty) return;
-              final id = await libro.crearCuenta(nombre);
-              if (ctx.mounted) Navigator.pop(ctx, id);
-            },
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('+ Cliente nuevo', style: TextStyle(fontSize: 22)),
-            ),
-          ),
-        ],
-      ),
+      builder: (ctx) => _DialogoClientes(clientes: clientes, libro: libro),
     );
   }
 
@@ -480,6 +456,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
 
   @override
   Widget build(BuildContext context) {
+    oirAvisoVenta(ref, context);
     final buscando = _buscando;
     final venta = ref.watch(ventaProvider);
     final mostrarEstantes =
@@ -609,7 +586,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: onTap,
-          child: Text(texto, textAlign: TextAlign.center, maxLines: 2),
+          child: Text(texto, textAlign: TextAlign.center),
         ),
       ),
     );
@@ -655,28 +632,41 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       );
     }
     final lista = _lista!;
-    return GridView.builder(
+    Widget ficha(int i) {
+      final p = lista[i];
+      return _Ficha(
+        producto: p,
+        cantidad: venta.cantidades[p.id] ?? 0,
+        onSumar: () {
+          HapticFeedback.selectionClick();
+          ref.read(ventaProvider.notifier).sumar(p);
+        },
+        onRestar: () => ref.read(ventaProvider.notifier).restar(p.id),
+        onPrecio: () => _ponerPrecio(p),
+      );
+    }
+
+    // Dos columnas que crecen con el nombre y la letra: nada queda en una caja fija.
+    return ListView.builder(
       key: const Key('lista_productos'),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: 330,
-      ),
-      itemCount: lista.length,
-      itemBuilder: (_, i) {
-        final p = lista[i];
-        final n = venta.cantidades[p.id] ?? 0;
-        return _Ficha(
-          producto: p,
-          cantidad: n,
-          onSumar: () {
-            HapticFeedback.selectionClick();
-            ref.read(ventaProvider.notifier).sumar(p);
-          },
-          onRestar: () => ref.read(ventaProvider.notifier).restar(p.id),
-          onPrecio: () => _ponerPrecio(p),
+      itemCount: (lista.length + 1) ~/ 2,
+      itemBuilder: (_, fila) {
+        final i = fila * 2;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: ficha(i)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: i + 1 < lista.length
+                    ? ficha(i + 1)
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -720,62 +710,56 @@ class _Ficha extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, caja) {
-                    final lado = caja.maxWidth.clamp(60.0, 140.0);
-                    return Column(
-                      children: [
-                        Stack(
-                          alignment: Alignment.topRight,
-                          children: [
-                            Center(
-                              child: FotoProducto(
-                                fotoRuta: producto.fotoRuta,
-                                codigoOrigen: producto.codigoOrigen,
-                                estante: producto.estante,
-                                lado: lado,
-                              ),
-                            ),
-                            if (cantidad > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Estilo.azul,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  '$cantidad',
-                                  style: const TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Expanded(
-                          child: Text(
-                            producto.nombre,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              height: 1.1,
+              LayoutBuilder(
+                builder: (context, caja) {
+                  final lado = caja.maxWidth.clamp(60.0, 140.0);
+                  return Column(
+                    children: [
+                      Stack(
+                        alignment: Alignment.topRight,
+                        children: [
+                          Center(
+                            child: FotoProducto(
+                              fotoRuta: producto.fotoRuta,
+                              codigoOrigen: producto.codigoOrigen,
+                              estante: producto.estante,
+                              lado: lado,
                             ),
                           ),
+                          if (cantidad > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Estilo.azul,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '$cantidad',
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        producto.nombre,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          height: 1.1,
                         ),
-                      ],
-                    );
-                  },
-                ),
+                      ),
+                    ],
+                  );
+                },
               ),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -870,7 +854,9 @@ class _BarraVenta extends StatelessWidget {
             children: [
               if (sueltos.isNotEmpty)
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 120),
+                  constraints: BoxConstraints(
+                    maxHeight: altoConLetra(context, 120),
+                  ),
                   child: ListView.builder(
                     shrinkWrap: true,
                     itemCount: sueltos.length,
@@ -996,11 +982,159 @@ class _BarraVenta extends StatelessWidget {
                       child: const Text(
                         'Para la casa',
                         textAlign: TextAlign.center,
-                        maxLines: 2,
                       ),
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Elige a quién se le fía. Si el nombre se parece a uno que ya está, pregunta.
+class _DialogoClientes extends StatefulWidget {
+  const _DialogoClientes({required this.clientes, required this.libro});
+
+  final List<CuentaVista> clientes;
+  final Libro libro;
+
+  @override
+  State<_DialogoClientes> createState() => _DialogoClientesState();
+}
+
+class _DialogoClientesState extends State<_DialogoClientes> {
+  final _buscar = TextEditingController();
+
+  @override
+  void dispose() {
+    _buscar.dispose();
+    super.dispose();
+  }
+
+  Future<void> _nuevo() async {
+    final escrito = await pedirTexto(context, 'Nombre', 'Cliente nuevo');
+    if (escrito == null || !mounted) return;
+    final nombre = escrito.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (nombre.isEmpty) return;
+    final parecidos = await widget.libro.clientesParecidos(nombre);
+    if (!mounted) return;
+    if (parecidos.isNotEmpty) {
+      final c = parecidos.first;
+      final misma = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+            'Ya está ${c.nombre}',
+            style: const TextStyle(fontSize: 24),
+          ),
+          content: const Text(
+            '¿Es la misma persona?',
+            style: TextStyle(fontSize: 22),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('es_otra'),
+              style: TextButton.styleFrom(minimumSize: const Size(60, 60)),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text(
+                'No, es otra persona',
+                style: TextStyle(fontSize: 20),
+              ),
+            ),
+            FilledButton(
+              key: const Key('es_la_misma'),
+              style: FilledButton.styleFrom(minimumSize: const Size(60, 60)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text(
+                'Sí, es la misma',
+                style: TextStyle(fontSize: 20),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || misma == null) return;
+      if (misma) {
+        Navigator.pop(context, c.id);
+        return;
+      }
+    }
+    final id = await widget.libro.crearCuenta(nombre);
+    if (mounted) Navigator.pop(context, id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = normalizar(_buscar.text);
+    final lista = [
+      for (final c in widget.clientes)
+        if (q.isEmpty || normalizar(c.nombre).contains(q)) c,
+    ];
+    final alto = MediaQuery.sizeOf(context).height * 0.75;
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 420, maxHeight: alto),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '¿A quién le fiás?',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+              ),
+              if (widget.clientes.length > 8) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('buscar_cliente'),
+                  controller: _buscar,
+                  style: const TextStyle(fontSize: 22),
+                  decoration: const InputDecoration(
+                    labelText: 'Buscar',
+                    prefixIcon: Icon(Icons.search, size: 32),
+                    floatingLabelStyle: TextStyle(fontSize: 18),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final c in lista)
+                      ListTile(
+                        key: Key('elegir_${c.id}'),
+                        minVerticalPadding: 12,
+                        title: Text(
+                          c.nombre,
+                          style: const TextStyle(fontSize: 22),
+                        ),
+                        onTap: () => Navigator.pop(context, c.id),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                key: const Key('cliente_nuevo'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(Estilo.botonAlto),
+                  textStyle: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                onPressed: _nuevo,
+                child: const Text(
+                  '+ Cliente nuevo',
+                  textAlign: TextAlign.center,
+                ),
               ),
             ],
           ),

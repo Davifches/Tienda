@@ -8,6 +8,7 @@ import '../dinero/dinero.dart';
 import 'cambiar_foto.dart';
 import 'camara.dart';
 import 'mercaderia.dart';
+import 'monto.dart';
 import 'piezas/anillo_stock.dart';
 import 'piezas/cartelito_precio.dart';
 import 'piezas/estilo.dart';
@@ -51,8 +52,8 @@ class _Ficha {
   int? get stock => anillo.stock;
 }
 
-/// Un producto: foto, nombre, estante, favorito, precio de a 0,50 y guía.
-/// El + y el − solo cambian el número. Se escribe una fila al guardar.
+/// Un producto: foto, nombre, estante, favorito, precio y guía.
+/// El + y el − (de a 0,50) y el teclado solo cambian el número. Se escribe al guardar.
 class PantallaProducto extends ConsumerStatefulWidget {
   const PantallaProducto({super.key, required this.id, this.elegirFoto});
 
@@ -71,7 +72,9 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
   var _nombreListo = false;
   var _precioListo = false;
   int? _precioVisto;
-  var _borrador = _pasoCentavos;
+
+  /// El precio de la base, tal cual. NULL = todavía no tiene. Nunca se sube a 0,50 solo.
+  int? _borrador;
   var _ticket = 0;
   String? _error;
 
@@ -127,8 +130,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
     if (!_precioListo || _precioVisto != p.precioVenta) {
       _precioListo = true;
       _precioVisto = p.precioVenta;
-      final base = p.precioVenta;
-      _borrador = base == null || base < _pasoCentavos ? _pasoCentavos : base;
+      _borrador = p.precioVenta;
     }
     return ficha;
   }
@@ -141,7 +143,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
   }
 
   void _mover(int delta) {
-    final n = _borrador + delta;
+    final n = (_borrador ?? 0) + delta;
     if (n < _pasoCentavos) return;
     setState(() {
       _borrador = n;
@@ -149,18 +151,42 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
     });
   }
 
+  Future<void> _escribirPrecio() async {
+    final centavos = await Navigator.push<int>(
+      context,
+      MaterialPageRoute<int>(
+        builder: (_) => const PantallaEscribirMonto(
+          titulo: 'Precio',
+          ayuda: 'Escribí el precio de venta',
+          boton: 'Usar este precio',
+          botonKey: Key('usar_precio'),
+        ),
+      ),
+    );
+    if (!mounted || centavos == null) return;
+    if (centavos <= 0) {
+      setState(() => _error = 'Poné un precio.');
+      return;
+    }
+    setState(() {
+      _borrador = centavos;
+      _error = null;
+    });
+  }
+
   Future<void> _guardar(ProductoVista p) async {
-    if (_borrador < _pasoCentavos) {
-      setState(() => _error = 'El mínimo es Bs 0,50.');
+    final n = _borrador;
+    if (n == null || n <= 0) {
+      setState(() => _error = 'Poné un precio.');
       return;
     }
     final libro = ref.read(libroProvider);
-    final igual = p.precioVenta != null && _borrador == p.precioVenta;
+    final igual = p.precioVenta != null && n == p.precioVenta;
     try {
       if (igual) {
         await libro.confirmarPrecio(p.id);
       } else {
-        await libro.nuevoPrecio(p.id, esVenta: true, centavos: _borrador);
+        await libro.nuevoPrecio(p.id, esVenta: true, centavos: n);
       }
     } on ReglaRota catch (e) {
       if (mounted) setState(() => _error = e.mensaje);
@@ -339,7 +365,16 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
               future: _datos,
               builder: (context, snap) {
                 if (snap.hasError) {
-                  return Center(child: Text('Error: ${snap.error}'));
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No pude leer esto. Cerrá la pantalla y abrila de nuevo.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 22),
+                      ),
+                    ),
+                  );
                 }
                 if (!snap.hasData &&
                     snap.connectionState != ConnectionState.done) {
@@ -365,10 +400,11 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
 
   Widget _cuerpo(_Ficha ficha) {
     final p = ficha.producto;
-    final sucio = p.precioVenta != _borrador;
-    final guardar = sucio
-        ? 'Guardar ${textoDesdeCentavos(_borrador)}'
-        : 'Este precio está bien';
+    final borrador = _borrador;
+    final cambio = borrador != null && borrador != p.precioVenta;
+    final guardar = borrador != null && cambio
+        ? 'Guardar ${textoDesdeCentavos(borrador)}'
+        : null;
     // Columna entera (no ListView perezosa): son pocos renglones y así todo existe para leerse.
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -451,11 +487,11 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
           ),
           const SizedBox(height: 16),
           Center(
-            child: sucio
+            child: borrador != null && cambio
                 ? Column(
                     children: [
                       Text(
-                        textoDesdeCentavos(_borrador),
+                        textoDesdeCentavos(borrador),
                         key: const Key('precio_numero'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -494,13 +530,36 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           FilledButton(
-            key: const Key('guardar_precio'),
-            style: _relleno(sucio ? Estilo.azul : Estilo.cobrar, Colors.white),
-            onPressed: () => _guardar(p),
-            child: Text(guardar, textAlign: TextAlign.center),
+            key: const Key('escribir_precio'),
+            style: _relleno(Colors.white, Estilo.azul),
+            onPressed: _escribirPrecio,
+            child: const Text(
+              'Escribir el precio',
+              textAlign: TextAlign.center,
+            ),
           ),
+          if (guardar != null) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('guardar_precio'),
+              style: _relleno(Estilo.azul, Colors.white),
+              onPressed: () => _guardar(p),
+              child: Text(guardar, textAlign: TextAlign.center),
+            ),
+          ] else if (p.precioVenta != null) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('guardar_precio'),
+              style: _relleno(Estilo.cobrar, Colors.white),
+              onPressed: () => _guardar(p),
+              child: const Text(
+                'Este precio está bien',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
           ..._guia(ficha.costo, ficha.referencias),
           const Divider(height: 32, thickness: 2),
           const Text(

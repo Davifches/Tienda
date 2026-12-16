@@ -53,20 +53,22 @@ class _TecladoGrandeState extends State<TecladoGrande> {
     Widget tecla(String t, {String? etiqueta}) => Expanded(
       child: Padding(
         padding: const EdgeInsets.all(4),
-        child: SizedBox(
-          height: 72,
-          child: FilledButton.tonal(
-            key: Key('tecla_$t'),
-            onPressed: () => _tocar(t),
-            child: Text(
-              etiqueta ?? t,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                // «⌫ Borrar» cae en dos líneas y va más chico que los números (nunca bajo 18).
-                fontSize: etiqueta == null ? 32 : 20,
-                height: etiqueta == null ? null : 1.1,
-                fontWeight: FontWeight.bold,
-              ),
+        child: FilledButton.tonal(
+          key: Key('tecla_$t'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 72),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () => _tocar(t),
+          child: Text(
+            etiqueta ?? t,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              // «⌫ Borrar» cae en dos líneas y va más chico que los números (nunca bajo 18).
+              fontSize: etiqueta == null ? 32 : 20,
+              height: etiqueta == null ? null : 1.1,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ),

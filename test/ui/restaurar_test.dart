@@ -118,7 +118,8 @@ void main() {
     await esperar(tester);
     expect(
       find.text(
-        'Esto reemplaza las cuentas de este teléfono por las de la copia. '
+        'Esto reemplaza TODO lo anotado después de esa copia: '
+        'ventas, fiados, caja y precios. '
         'Lo de ahora queda guardado, para poder volver atrás.',
       ),
       findsOneWidget,

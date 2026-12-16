@@ -195,8 +195,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('estante_Otros')));
     await tester.pumpAndSettle();
-    final grilla = tester.widget<GridView>(find.byKey(const Key('lista_productos')));
-    expect(grilla.childrenDelegate, isA<SliverChildBuilderDelegate>());
+    // Dos columnas que crecen con el nombre: ya no es una grilla de alto fijo.
+    final lista = tester.widget<ListView>(find.byKey(const Key('lista_productos')));
+    expect(lista.childrenDelegate, isA<SliverChildBuilderDelegate>());
     expect(find.byType(FotoProducto), findsWidgets);
     expect(tester.widgetList(find.byType(FotoProducto)).length, lessThan(40));
     final scroll = tester.state<ScrollableState>(
