@@ -12,7 +12,7 @@ import 'proveedores.dart';
 
 const _gris = Color(0xFF4A5068);
 
-typedef _Numeros = (ComoVa, Map<String, ProductoVista>);
+typedef _Numeros = (ComoVa, Map<String, ProductoVista>, Set<String>);
 
 /// «Cómo va la tienda»: cuánto vendió esta semana o este mes, qué sale más y qué no salió.
 class PantallaNumeros extends ConsumerStatefulWidget {
@@ -38,7 +38,17 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
       '',
       estados: EstadoProducto.values.toSet(),
     );
-    return (v, {for (final p in productos) p.id: p});
+    // «No se vendió» solo entre los que alguna vez salieron en una venta o un fiado.
+    final ahora = ref.read(relojProvider)() + 1;
+    final movs = await libro.movimientosEntre(0, ahora);
+    final algunaVez = {
+      for (final m in movs)
+        if (!m.anulado &&
+            (m.tipo == 'venta' || m.tipo == 'fiado') &&
+            m.producto != null)
+          m.producto!,
+    };
+    return (v, {for (final p in productos) p.id: p}, algunaVez);
   }
 
   void _elegir(bool semana) {
@@ -105,10 +115,12 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
 
   Widget _cuerpo(_Numeros? datos) {
     final v = datos?.$1;
-    // Sin ninguna venta la lista sería el catálogo entero: no dice nada.
-    final noVendidos = v == null || v.masVendidos.isEmpty
-        ? const <String>[]
-        : v.noSeVendio;
+    final algunaVez = datos?.$3 ?? const <String>{};
+    // El catálogo entero no entra: solo lo que ella ya vendió alguna vez.
+    final noVendidos = [
+      for (final nombre in v?.noSeVendio ?? const <String>[])
+        if (algunaVez.contains(nombre)) nombre,
+    ];
     final vistos = _todos ? noVendidos : noVendidos.take(_primeros).toList();
     return CustomScrollView(
       slivers: [

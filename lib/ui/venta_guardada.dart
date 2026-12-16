@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
@@ -50,11 +51,11 @@ class VentaEnCurso {
 abstract class AlmacenVenta {
   Future<String?> leer();
 
-  /// `null` borra lo guardado.
-  Future<void> escribir(String? contenido);
+  /// `null` borra lo guardado. false = no se pudo escribir: la venta sigue en memoria.
+  Future<bool> escribir(String? contenido);
 }
 
-/// Un archivo chico en la carpeta de la app. Si algo falla, no pasa nada: la venta sigue en memoria.
+/// Un archivo chico en la carpeta de la app. Si algo falla, avisa una vez: la venta sigue en memoria.
 class AlmacenVentaArchivo implements AlmacenVenta {
   Future<File> _archivo() async {
     final dir = await getApplicationSupportDirectory();
@@ -73,17 +74,20 @@ class AlmacenVentaArchivo implements AlmacenVenta {
   }
 
   @override
-  Future<void> escribir(String? contenido) async {
+  Future<bool> escribir(String? contenido) async {
     try {
       final f = await _archivo();
       if (contenido == null) {
         if (await f.exists()) await f.delete();
-        return;
+        return true;
       }
       final tmp = File('${f.path}.tmp');
       await tmp.writeAsString(contenido, flush: true);
       await tmp.rename(f.path);
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }
 
@@ -96,7 +100,46 @@ class AlmacenVentaMemoria implements AlmacenVenta {
   Future<String?> leer() async => contenido;
 
   @override
-  Future<void> escribir(String? c) async => contenido = c;
+  Future<bool> escribir(String? c) async {
+    contenido = c;
+    return true;
+  }
+}
+
+/// Aviso de que el archivo no se pudo escribir. Una vez por sesión, sin frenar la venta.
+final avisoVentaProvider = NotifierProvider<AvisoVenta, String?>(AvisoVenta.new);
+
+class AvisoVenta extends Notifier<String?> {
+  var _ya = false;
+  var _mostrado = false;
+
+  @override
+  String? build() => null;
+
+  void noPudeGuardar() {
+    if (_ya) return;
+    _ya = true;
+    state =
+        'No pude guardar la venta en el teléfono. Seguí vendiendo: si cerrás la app, se puede perder.';
+  }
+
+  /// La primera pantalla que lo oye lo muestra. Las otras no lo repiten.
+  bool tomar() {
+    if (_mostrado || state == null) return false;
+    _mostrado = true;
+    return true;
+  }
+}
+
+/// Avisa una vez, aunque ella esté en Cobrar (esa pantalla no escucha sola).
+void oirAvisoVenta(WidgetRef ref, BuildContext context) {
+  ref.listen<String?>(avisoVentaProvider, (antes, ahora) {
+    if (ahora == null || ahora == antes) return;
+    if (!ref.read(avisoVentaProvider.notifier).tomar()) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ahora, style: const TextStyle(fontSize: 20))),
+    );
+  });
 }
 
 final almacenVentaProvider = Provider<AlmacenVenta>(
@@ -156,17 +199,28 @@ class VentaNotifier extends Notifier<VentaEnCurso> {
         return;
       }
       final vivos = await _productosVendibles();
-      if (!state.vacia) return; // ya empezó otra venta mientras leía
-      final nueva = VentaEnCurso(grupo: grupo);
-      for (final e in cant.entries) {
-        final prod = vivos[e.key];
-        if (prod == null || prod.precioVenta == null) continue;
-        nueva.vistos[e.key] = prod;
-        nueva.cantidades[e.key] = e.value;
+      // Lo que tocó mientras se leía se SUMA. No se tira la venta del archivo.
+      final tocada = state;
+      final nueva = VentaEnCurso(grupo: grupo ?? tocada.grupo);
+      void sumar(String id, int n) {
+        final prod = vivos[id] ?? tocada.vistos[id];
+        if (prod == null || prod.precioVenta == null) return;
+        nueva.vistos[id] = vivos[id] ?? prod;
+        nueva.cantidades.update(id, (a) => a + n, ifAbsent: () => n);
       }
-      nueva.montosSueltos.addAll(sueltos);
+
+      for (final e in cant.entries) {
+        sumar(e.key, e.value);
+      }
+      for (final e in tocada.cantidades.entries) {
+        sumar(e.key, e.value);
+      }
+      nueva.montosSueltos
+        ..addAll(sueltos)
+        ..addAll(tocada.montosSueltos);
       if (nueva.vacia) return;
       state = nueva;
+      if (!tocada.vacia) _guardar();
     } catch (_) {
       // Archivo roto: se ignora, no se rompe nada.
     }
@@ -289,7 +343,14 @@ class VentaNotifier extends Notifier<VentaEnCurso> {
           });
     final almacen = ref.read(almacenVentaProvider);
     // Una escritura detrás de la otra: la última es la que queda.
-    _escritura = _escritura.then((_) => almacen.escribir(texto));
+    _escritura = _escritura.then((_) async {
+      try {
+        final ok = await almacen.escribir(texto);
+        if (!ok) ref.read(avisoVentaProvider.notifier).noPudeGuardar();
+      } catch (_) {
+        ref.read(avisoVentaProvider.notifier).noPudeGuardar();
+      }
+    });
   }
 
   /// Para pruebas y para esperar que lo guardado ya esté en el archivo.

@@ -9,12 +9,12 @@ import 'vender.dart' show pedirTexto;
 
 export 'producto.dart';
 
-/// Nombre claro de cada estado (regla 7).
+/// Nombre claro de cada estado (regla 7). El valor de la base no cambia.
 String nombreEstado(EstadoProducto e) => switch (e) {
-  EstadoProducto.activo => 'Activo',
-  EstadoProducto.inactivo => 'Inactivo',
-  EstadoProducto.pendienteVerificar => 'Pendiente de verificar',
-  EstadoProducto.descontinuado => 'Descontinuado',
+  EstadoProducto.activo => 'Lo vendo',
+  EstadoProducto.inactivo => 'Ahora no',
+  EstadoProducto.pendienteVerificar => 'Falta mirar',
+  EstadoProducto.descontinuado => 'Ya no lo traigo',
 };
 
 void _avisar(BuildContext context, String texto) {
@@ -122,7 +122,7 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
           SwitchListTile(
             key: const Key('ver_descontinuados'),
             title: const Text(
-              'Ver también los descontinuados',
+              'Ver también los que ya no traigo',
               style: TextStyle(fontSize: 18),
             ),
             value: _verDescontinuados,
@@ -136,19 +136,33 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
               future: _lista,
               builder: (context, snap) {
                 if (snap.hasError) {
-                  return Center(child: Text('Error: ${snap.error}'));
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No pude leer esto. Cerrá la pantalla y abrila de nuevo.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 22),
+                      ),
+                    ),
+                  );
                 }
                 if (!snap.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final lista = snap.data!;
                 if (lista.isEmpty) {
-                  return const Center(
+                  final busco = _buscar.text.trim().isNotEmpty;
+                  return Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'No hay productos con ese nombre.',
-                        style: TextStyle(fontSize: 22),
+                        busco
+                            ? 'No hay productos con ese nombre.'
+                            : 'Todavía no hay productos.',
+                        key: const Key('lista_vacia'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 22),
                       ),
                     ),
                   );
@@ -164,7 +178,7 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
                           subtitle: Text(
                             '${p.precioVenta == null ? 'Sin precio' : textoDesdeCentavos(p.precioVenta!)}'
                             ' · ${nombreEstado(p.estado)}',
-                            style: const TextStyle(fontSize: 16),
+                            style: const TextStyle(fontSize: 18),
                           ),
                           leading: IconButton(
                             tooltip: p.favorito

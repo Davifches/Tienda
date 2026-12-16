@@ -9,7 +9,7 @@ import 'piezas/estilo.dart';
 import 'proveedores.dart';
 
 /// «Restaurar una copia»: las guardadas en este teléfono, o una que llegó de afuera.
-/// Antes de reemplazar las cuentas muestra de cuándo es la copia y cuánto trae.
+/// Antes de reemplazar todo lo anotado muestra de cuándo es la copia y cuánto trae.
 class PantallaRestaurar extends ConsumerStatefulWidget {
   const PantallaRestaurar({super.key});
 
@@ -114,7 +114,8 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
             ],
             const SizedBox(height: 12),
             const Text(
-              'Esto reemplaza las cuentas de este teléfono por las de la copia. '
+              'Esto reemplaza TODO lo anotado después de esa copia: '
+              'ventas, fiados, caja y precios. '
               'Lo de ahora queda guardado, para poder volver atrás.',
               style: TextStyle(fontSize: 20),
             ),

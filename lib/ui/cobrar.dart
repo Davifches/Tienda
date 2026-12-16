@@ -11,6 +11,10 @@ enum CierreCobro { justo, conVuelto, anulada, qr }
 /// Billetes que se muestran en Cobrar, en centavos. Solo entran los que alcanzan.
 const billetesCobro = [1000, 2000, 5000, 10000, 20000];
 
+/// Las reglas ya explican en simple qué falta; lo demás no se le muestra crudo.
+String _porQue(Object e) =>
+    e is ReglaRota ? e.mensaje : 'No se anotó. Probá otra vez.';
+
 /// «¿Con cuánto te paga?». Al tocar un billete que alcanza, anota la venta una sola vez.
 class PantallaCobrar extends StatefulWidget {
   const PantallaCobrar({
@@ -69,10 +73,10 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       );
       if (!mounted) return;
       Navigator.pop(context, cierre ?? CierreCobro.conVuelto);
-    } on ReglaRota catch (e) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _anotando = false);
-      _aviso(e.mensaje);
+      _aviso(_porQue(e));
     }
   }
 
@@ -91,7 +95,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       // La venta y su forma de pago van juntas: si algo falla, no quedó nada anotado.
       if (!mounted) return;
       setState(() => _anotando = false);
-      _aviso(e is ReglaRota ? e.mensaje : 'No se pudo anotar. Probá otra vez.');
+      _aviso(_porQue(e));
     }
   }
 
@@ -165,37 +169,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
                       ),
                     ),
                   ),
-                if (!_otro)
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: alcanzan.length + 1,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          mainAxisExtent: 96,
-                        ),
-                    itemBuilder: (_, i) {
-                      if (i == alcanzan.length) {
-                        return _boton(
-                          'Otro monto',
-                          key: const Key('otro_monto'),
-                          lleno: false,
-                          onPressed: _anotando
-                              ? null
-                              : () => setState(() => _otro = true),
-                        );
-                      }
-                      final b = alcanzan[i];
-                      return _boton(
-                        _billete(b),
-                        key: Key('billete_$b'),
-                        onPressed: _anotando ? null : () => _cerrar(b),
-                      );
-                    },
-                  )
+                if (!_otro) _billetes(alcanzan)
                 else ...[
                   TecladoEnPantalla(alCambiar: (c) => _escrito = c),
                   const SizedBox(height: 8),
@@ -252,6 +226,45 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
     );
   }
 
+  Widget _billetes(List<int> alcanzan) {
+    final botones = <Widget>[
+      for (final b in alcanzan)
+        _boton(
+          _billete(b),
+          key: Key('billete_$b'),
+          onPressed: _anotando ? null : () => _cerrar(b),
+        ),
+      _boton(
+        'Otro monto',
+        key: const Key('otro_monto'),
+        lleno: false,
+        onPressed: _anotando ? null : () => setState(() => _otro = true),
+      ),
+    ];
+    return Column(
+      children: [
+        for (var i = 0; i < botones.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: botones[i]),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: i + 1 < botones.length
+                        ? botones[i + 1]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _boton(
     String texto, {
     Key? key,
@@ -278,10 +291,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       key: key,
       style: estilo,
       onPressed: onPressed,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(texto, textAlign: TextAlign.center),
-      ),
+      child: Text(texto, textAlign: TextAlign.center),
     );
   }
 }
@@ -320,12 +330,16 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
     try {
       await widget.alAnular();
       if (mounted) Navigator.pop(context, CierreCobro.anulada);
-    } on ReglaRota catch (e) {
+    } catch (e) {
       _listo = false;
       if (!mounted) return;
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.mensaje, style: const TextStyle(fontSize: 20)),
+          content: Text(
+            _porQue(e),
+            style: const TextStyle(fontSize: 20),
+          ),
         ),
       );
     }
@@ -526,9 +540,12 @@ class _FichaMoneda extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       key: clave,
-      width: billete ? 96 : 72,
-      height: 62,
+      constraints: BoxConstraints(
+        minWidth: billete ? 96 : 72,
+        minHeight: 62,
+      ),
       alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(billete ? 6 : 31),
@@ -536,6 +553,7 @@ class _FichaMoneda extends StatelessWidget {
       ),
       child: Text(
         texto,
+        textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 22,
           fontWeight: FontWeight.w800,

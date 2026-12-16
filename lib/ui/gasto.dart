@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
+import 'fiado_piezas.dart';
 import 'monto.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -20,6 +21,24 @@ class PantallaGasto extends ConsumerStatefulWidget {
 class _PantallaGastoState extends ConsumerState<PantallaGasto> {
   int? _centavos;
   bool _ocupado = false;
+  var _salir = false;
+
+  bool get _escrito => _centavos != null;
+
+  Future<void> _alVolver() async {
+    if (_salir) return;
+    if (_escrito && !await confirmarSalir(context)) return;
+    if (!mounted) return;
+    _cerrar();
+  }
+
+  void _cerrar([String? nota]) {
+    if (_salir) return;
+    setState(() => _salir = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop(nota);
+    });
+  }
 
   Future<void> _anotar(String motivo) async {
     if (_ocupado) return;
@@ -43,7 +62,7 @@ class _PantallaGastoState extends ConsumerState<PantallaGasto> {
     try {
       await ref.read(libroProvider).registrarGasto(c, nota: nota);
       refrescarTodo(ref);
-      if (mounted) Navigator.pop(context, nota);
+      if (mounted) _cerrar(nota);
     } on ReglaRota catch (e) {
       if (!mounted) return;
       setState(() => _ocupado = false);
@@ -57,7 +76,12 @@ class _PantallaGastoState extends ConsumerState<PantallaGasto> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: _salir || !_escrito,
+      onPopInvokedWithResult: (salio, _) {
+        if (!salio) _alVolver();
+      },
+      child: Scaffold(
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
@@ -74,7 +98,9 @@ class _PantallaGastoState extends ConsumerState<PantallaGasto> {
                     style: TextStyle(fontSize: 20, color: Estilo.textoOscuro),
                   ),
                 ),
-                TecladoEnPantalla(alCambiar: (c) => _centavos = c),
+                TecladoEnPantalla(
+                  alCambiar: (c) => setState(() => _centavos = c),
+                ),
                 const SizedBox(height: 8),
                 for (final m in motivosGasto)
                   Padding(
@@ -101,6 +127,7 @@ class _PantallaGastoState extends ConsumerState<PantallaGasto> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

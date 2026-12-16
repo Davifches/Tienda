@@ -43,6 +43,7 @@ class PantallaCuenta extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    oirAvisoVenta(ref, context);
     final venta = ref.watch(ventaProvider);
     final nota = ref.read(ventaProvider.notifier);
     final ids = venta.cantidades.keys.toList();
@@ -202,8 +203,6 @@ class _Renglon extends StatelessWidget {
                     children: [
                       Text(
                         producto.nombre,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -237,8 +236,8 @@ class _Renglon extends StatelessWidget {
             Row(
               children: [
                 _redondo('−', 'Quitar uno de ${producto.nombre}', onRestar),
-                SizedBox(
-                  width: 56,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
                     '$cantidad',
                     textAlign: TextAlign.center,

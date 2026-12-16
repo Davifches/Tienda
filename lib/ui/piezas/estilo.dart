@@ -1,5 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Alto que crece con la letra del teléfono. [base] es el mínimo con la letra normal.
+double altoConLetra(BuildContext context, double base) {
+  final escala = MediaQuery.textScalerOf(context).scale(1);
+  return base * (escala < 1 ? 1 : escala);
+}
+
 /// Botón grande de las pantallas: relleno, letra fuerte, de 64 de alto o más.
 ButtonStyle botonGrande(Color fondo, Color tinta, {double letra = 24}) =>
     FilledButton.styleFrom(
