@@ -140,19 +140,20 @@ void main() {
     expect(caja(), 'Bs 3,00');
 
     // Anular el gasto: queda tachado y la caja vuelve a 5,00.
-    await tester.ensureVisible(find.text('Gasto · bolsas'));
-    await tester.tap(
-      find.descendant(
-        of: find.ancestor(of: find.text('Gasto · bolsas'), matching: find.byType(ListTile)),
-        matching: find.text('Anular'),
-      ),
+    final anular = find.descendant(
+      of: find.ancestor(of: find.text('Gasto · bolsas'), matching: find.byType(ListTile)),
+      matching: find.text('Anular'),
     );
+    await tester.ensureVisible(anular);
+    await tester.pumpAndSettle();
+    await tester.tap(anular);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'era de la casa');
     await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
     expect(caja(), 'Bs 5,00');
-    expect(find.text('anulado'), findsOneWidget);
+    // Beta 2.3: cada fila dice también el día y la hora.
+    expect(find.textContaining('· anulado'), findsOneWidget);
     final motivo = await tester.runAsync(
       () => db
           .customSelect(
