@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'datos/catalogo_inicial.dart';
+import 'ui/copia.dart';
 import 'ui/inicio.dart';
 import 'ui/proveedores.dart';
 import 'ui/tema.dart';
@@ -19,11 +20,38 @@ final catalogoInicialProvider = FutureProvider<void>((ref) async {
   }
 });
 
-class MainApp extends ConsumerWidget {
+class MainApp extends ConsumerStatefulWidget {
   const MainApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MainApp> createState() => _MainAppState();
+}
+
+class _MainAppState extends ConsumerState<MainApp> {
+  late final AppLifecycleListener _alVolver;
+
+  @override
+  void initState() {
+    super.initState();
+    // La app puede quedar abierta días: al volver a ella también se hace la copia del día.
+    _alVolver = AppLifecycleListener(onResume: _tareas);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _tareas());
+  }
+
+  /// Después del primer dibujo y del catálogo: el inicio no espera nada de esto.
+  Future<void> _tareas() async {
+    await ref.read(catalogoInicialProvider.future);
+    if (mounted) await tareasAlAbrir(ref);
+  }
+
+  @override
+  void dispose() {
+    _alVolver.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final carga = ref.watch(catalogoInicialProvider);
     return MaterialApp(
       builder: (context, hijo) => Column(

@@ -1,13 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
-import '../datos/respaldo.dart';
 import '../dinero/dinero.dart';
 import 'caja_hoy.dart';
 import 'cambiar_foto.dart';
 import 'contar.dart';
+import 'copia.dart';
 import 'fiado.dart';
 import 'gasto.dart';
 import 'piezas/estilo.dart';
@@ -109,32 +107,6 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
       fotos: fotos.terminado ? 'Todo listo' : fotos.texto,
       fotosListas: fotos.terminado,
     );
-  }
-
-  Future<void> _respaldar() async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final carpeta = await getApplicationDocumentsDirectory();
-      final archivo = await exportarRespaldo(
-        ref.read(baseDatosProvider),
-        carpeta,
-      );
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(archivo.path)],
-          text: 'Respaldo de la tienda',
-        ),
-      );
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'No se pudo guardar la copia: $e',
-            style: const TextStyle(fontSize: 20),
-          ),
-        ),
-      );
-    }
   }
 
   Future<void> _ir(Widget pantalla) async {
@@ -331,53 +303,18 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(
-                          child: OutlinedButton(
-                            key: const Key('ir_guardar'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Estilo.azul,
-                              minimumSize: const Size.fromHeight(64),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 12,
-                              ),
-                              side: const BorderSide(
-                                color: Estilo.azul,
-                                width: 2,
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            onPressed: _respaldar,
-                            child: const Text(
-                              'Guardar copia',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
+                        const Expanded(child: BotonGuardarCopia()),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  const AvisoUltimaCopia(),
+                  const SizedBox(height: 10),
+                  const BotonExcelDelMes(),
                   const SizedBox(height: 10),
                   OutlinedButton(
                     key: const Key('ir_restaurar'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Estilo.azul,
-                      minimumSize: const Size.fromHeight(Estilo.botonAlto),
-                      side: const BorderSide(color: Estilo.azul, width: 2),
-                      textStyle: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
+                    style: estiloContorno,
                     onPressed: () => _ir(const PantallaRestaurar()),
                     child: const Text(
                       'Restaurar una copia',
