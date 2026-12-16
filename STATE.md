@@ -12,6 +12,7 @@ Ojo: `sdkmanager.bat` en Git Bash no acepta `;` en los nombres: usar `ndk/28.2.1
 **Hecho (15-dic, tarde):** pantallas Fiado, Productos y Restaurar respaldo. `flutter test` → 114 OK, `flutter analyze` limpio. **Beta 1** armada: `flutter build apk --release --target-platform android-arm64` → 18,9 MB, firmada con la clave de prueba (no sirve para datos reales). Grok terminó inv-01, 07 y 08 (en `grok/ui-datos`; links sin abrir por Claude).
 **Organización (15-dic):** Dirección en la nube y Operaciones en la laptop; ver `boveda-tienda/Inicio.md`. El código se sigue escribiendo solo en la laptop. Los 8 originales del catálogo están en el repo privado `Tiendiita` (en la laptop, `Documents/Tiendiita`), nunca en este. Reglas nuevas de repos y de Grok: `AGENTS.md`, D-31.
 **Hecho (15-dic, noche):** órdenes 1 a 3: beta 2 armada (APK en `Documents/Tienda-apk`, fuera del repo), 190 pruebas OK. Ver el buzón. **Siguiente paso:** leer `tareas/resultados/rev-beta2.md` (revisión de Grok), corregir lo grave y que el dueño pruebe el APK; después, lo que ordene Dirección. (Antes: orden 1 de `boveda-tienda/Buzon/De Dirección a Operaciones.md` (beta 2; reemplaza el «Orden recomendado» de `PROXIMO_CHAT.md`). En paralelo, el dueño prueba la beta 1 en SU Honor X7C.
+**Hecho (16-dic):** beta 2.2 armada (298 pruebas OK) y en manos del dueño. **Siguiente paso (manda sobre los anteriores):** `boveda-tienda/Encargo beta 2.3.md`.
 
 ## Grok (rama `grok/ui-datos`)
 **Hecho (2026-12-11):** Tarea 0 → `tareas/resultados/00-mejoras.md`.

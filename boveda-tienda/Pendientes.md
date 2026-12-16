@@ -20,4 +20,10 @@ En cada punto, ver qué puede hacer Grok en paralelo.
 - [ ] Beta 3: cierre del día, QR de facturas, deudas con proveedores, ganancias y los ajustes de [[Plan del catálogo]]
 
 ## Lo que encontró el dueño en la beta
--
+Beta 2.2, 16-dic. Detalle, causas y reparto: [[Encargo beta 2.3]]
+- [ ] Al volver desde Vender se borra la venta
+- [ ] Falta ver la cuenta como una factura y sacar cosas de ahí
+- [ ] El botón de vender cuesta
+- [ ] No se puede agregar un fiado desde Fiado, ni elegir cuál pagan
+- [ ] No se entienden «De siempre» ni «Monto suelto»
+- [ ] Nuevo: «Repasar fotos», como repasar precios

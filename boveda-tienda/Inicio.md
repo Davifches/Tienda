@@ -9,6 +9,7 @@ Empezar por esta nota y abrir solo lo de la tarea:
 
 | Tarea | Leer |
 |---|---|
+| **Lo que toca ahora (16-dic)** | [[Encargo beta 2.3]] |
 | Entender qué quiere el dueño | [[Resumen del chat origen]] |
 | Saber qué sigue | [[Pendientes]] y el buzón |
 | Catálogo, precios o fotos | [[Datos y catálogo]] y [[Catálogo - qué hay en cada archivo]] |
@@ -35,7 +36,7 @@ Los Excel y CSV no se leen enteros: se consultan con scripts.
 - [[Catálogo - qué hay en cada archivo]]: guía de los archivos originales
 - [[Pendientes]]: qué falta y quién lo tiene
 - [[De Dirección a Operaciones]] y [[De Operaciones a Dirección]]: el buzón
-- [[1 Pedir resumen al chat viejo]], [[2 Abrir Dirección (nube)]], [[3 Abrir Operaciones (laptop)]]: mensajes para copiar
+- [[1 Pedir resumen al chat viejo]], [[2 Abrir Dirección (nube)]], [[3 Abrir Operaciones (laptop)]], [[4 Abrir chat nuevo (beta 2.3)]]: mensajes para copiar
 
 ## Los 8 archivos originales
 En el repo privado `Davifches/Tiendiita`, carpeta `originales/`. En la laptop también se ven en Obsidian, en `Originales (privado)` (esa carpeta no se sube a `Tienda`). Guía: [[Catálogo - qué hay en cada archivo]].
