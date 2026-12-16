@@ -1,13 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../datos/estadisticas.dart';
+import '../datos/fotos.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'cambiar_foto.dart';
+import 'camara.dart';
 import 'mercaderia.dart';
 import 'piezas/anillo_stock.dart';
 import 'piezas/cartelito_precio.dart';
@@ -33,7 +32,16 @@ const _meses = [
 ];
 
 class _Ficha {
-  const _Ficha(this.producto, this.anillo, this.costo, this.referencias);
+  const _Ficha(
+    this.producto,
+    this.anillo,
+    this.costo,
+    this.referencias,
+    this.marcaFoto,
+    this.hayCatalogo,
+  );
+  final MarcaFoto? marcaFoto;
+  final bool hayCatalogo;
   final ProductoVista producto;
   final AnilloStock anillo;
   final int? costo;
@@ -101,7 +109,16 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
     final anillo = await ref.read(estadisticasProvider).anillo(p.id);
     final costo = await libro.precioActual(p.id, esVenta: false);
     final refs = await libro.referencias(p.id);
-    final ficha = _Ficha(p, anillo, costo, refs);
+    final marca = (await ref.read(fotosProvider).marcas())[p.id];
+    final catalogo = await ref.read(catalogoFotosProvider.future);
+    final ficha = _Ficha(
+      p,
+      anillo,
+      costo,
+      refs,
+      marca,
+      catalogo.contains(p.codigoOrigen),
+    );
     if (!mounted || ticket != _ticket) return ficha;
     if (!_nombreListo) {
       _nombre.text = p.nombre;
@@ -172,48 +189,114 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
   }
 
   Future<void> _foto(bool camara) async {
-    final elegir = widget.elegirFoto;
-    String? ruta;
-    if (elegir != null) {
-      ruta = await elegir(camara);
-    } else {
-      try {
-        final x = await ImagePicker().pickImage(
-          source: camara ? ImageSource.camera : ImageSource.gallery,
-          maxWidth: 1024,
-          imageQuality: 60,
-        );
-        if (x == null) return;
-        ruta = await _copiar(x.path);
-      } catch (_) {
-        if (mounted) setState(() => _error = 'No pude abrir la foto.');
-        return;
-      }
-    }
-    if (ruta == null || !mounted) return;
-    final libro = ref.read(libroProvider);
+    final guardo = await cambiarFoto(
+      context,
+      ref,
+      widget.id,
+      camara: camara,
+      elegir: widget.elegirFoto,
+    );
+    if (guardo && mounted) _releer();
+  }
+
+  Future<void> _decidirFoto(Future<void> Function(Fotos) accion) async {
     try {
-      await libro.ponerFoto(widget.id, ruta);
+      await accion(ref.read(fotosProvider));
     } on ReglaRota catch (e) {
       if (mounted) setState(() => _error = e.mensaje);
       return;
     }
+    olvidarFotosLeidas();
     if (mounted) _releer();
   }
 
-  Future<String> _copiar(String origen) async {
-    try {
-      final dir = await getApplicationDocumentsDirectory();
-      final carpeta = Directory('${dir.path}${Platform.pathSeparator}fotos');
-      await carpeta.create(recursive: true);
-      final destino = File(
-        '${carpeta.path}${Platform.pathSeparator}${widget.id}.jpg',
-      );
-      await File(origen).copy(destino.path);
-      return destino.path;
-    } catch (_) {
-      return origen;
+  Future<void> _fotoMal(_Ficha ficha) async {
+    final p = ficha.producto;
+    final elegido = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Estilo.fondo,
+      builder: (hoja) {
+        Widget opcion(String valor, String texto, Color fondo, Color tinta) =>
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: FilledButton(
+                key: Key('foto_$valor'),
+                style: _relleno(fondo, tinta),
+                onPressed: () => Navigator.of(hoja).pop(valor),
+                child: Text(texto, textAlign: TextAlign.center),
+              ),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                opcion('otra', 'Sacar otra foto', Estilo.azul, Colors.white),
+                opcion(
+                  'elegir',
+                  'Elegir del celular',
+                  Estilo.azul,
+                  Colors.white,
+                ),
+                if (ficha.hayCatalogo && p.fotoRuta != null)
+                  opcion(
+                    'catalogo',
+                    'Poner la foto del catálogo',
+                    Colors.white,
+                    Estilo.azul,
+                  ),
+                opcion('quitar', 'Quitar la foto', Colors.white, Estilo.deuda),
+                opcion('nada', 'Dejarla así', Colors.white, Estilo.textoOscuro),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    switch (elegido) {
+      case 'otra':
+        await _foto(true);
+      case 'elegir':
+        await _foto(false);
+      case 'catalogo':
+        await _decidirFoto((f) => f.usarCatalogo(p.id));
+      case 'quitar':
+        await _decidirFoto((f) => f.marcar(p.id, MarcaFoto.quitada));
     }
+  }
+
+  /// Con foto a la vista: «La foto está mal». Quitada por error: ponerla de nuevo.
+  Widget? _botonFoto(_Ficha ficha) {
+    final p = ficha.producto;
+    final hayAlguna = ficha.hayCatalogo || p.fotoRuta != null;
+    if (!hayAlguna) return null;
+    if (ficha.marcaFoto != MarcaFoto.quitada) {
+      return FilledButton(
+        key: const Key('foto_mal'),
+        style: _relleno(Colors.white, Estilo.deuda),
+        onPressed: () => _fotoMal(ficha),
+        child: const Text('La foto está mal', textAlign: TextAlign.center),
+      );
+    }
+    return FilledButton(
+      key: const Key('foto_volver_a_poner'),
+      style: _relleno(Estilo.cobrar, Colors.white),
+      onPressed: () => _decidirFoto(
+        (f) => ficha.hayCatalogo
+            ? f.usarCatalogo(p.id)
+            : f.marcar(p.id, MarcaFoto.lista),
+      ),
+      child: Text(
+        ficha.hayCatalogo
+            ? 'Poner la foto del catálogo'
+            : 'Volver a poner mi foto',
+        textAlign: TextAlign.center,
+      ),
+    );
   }
 
   Future<void> _estante(String nombre) async {
@@ -309,7 +392,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
                   style: _relleno(Estilo.azul, Colors.white),
                   onPressed: () => _foto(true),
                   icon: const Icon(Icons.photo_camera),
-                  label: const Text('Cámara', textAlign: TextAlign.center),
+                  label: const Text('Sacar foto', textAlign: TextAlign.center),
                 ),
               ),
               const SizedBox(width: 10),
@@ -319,11 +402,18 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
                   style: _relleno(Colors.white, Estilo.azul),
                   onPressed: () => _foto(false),
                   icon: const Icon(Icons.photo_library),
-                  label: const Text('Galería', textAlign: TextAlign.center),
+                  label: const Text(
+                    'Elegir del celular',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
             ],
           ),
+          if (_botonFoto(ficha) case final boton?) ...[
+            const SizedBox(height: 8),
+            boton,
+          ],
           const SizedBox(height: 12),
           TextField(
             key: const Key('nombre'),

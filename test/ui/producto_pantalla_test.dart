@@ -264,9 +264,13 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('camara')));
     await tester.tap(find.byKey(const Key('camara')));
     await esperar(tester);
+    await tester.tap(find.byKey(const Key('usar_foto')));
+    await esperar(tester);
     expect(origen, 'camara');
     await tester.ensureVisible(find.byKey(const Key('galeria')));
     await tester.tap(find.byKey(const Key('galeria')));
+    await esperar(tester);
+    await tester.tap(find.byKey(const Key('usar_foto')));
     await esperar(tester);
     final ficha = await tester.runAsync(
       () => libro.buscarProductos('especial').then((l) => l.single),

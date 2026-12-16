@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../datos/respaldo.dart';
 import '../dinero/dinero.dart';
 import 'caja_hoy.dart';
+import 'cambiar_foto.dart';
 import 'contar.dart';
 import 'fiado.dart';
 import 'gasto.dart';
@@ -15,6 +16,7 @@ import 'numeros.dart';
 import 'productos.dart';
 import 'proveedores.dart';
 import 'repaso.dart';
+import 'repaso_fotos.dart';
 import 'restaurar.dart';
 import 'vender.dart';
 import 'venta_guardada.dart';
@@ -32,12 +34,21 @@ class _Avisos {
     required this.fiado,
     required this.caja,
     required this.repaso,
+    required this.fotos,
+    this.fotosListas = false,
   });
   final String fiado;
   final String caja;
   final String repaso;
+  final String fotos;
+  final bool fotosListas;
 
-  static const cargando = _Avisos(fiado: '…', caja: '…', repaso: '…');
+  static const cargando = _Avisos(
+    fiado: '…',
+    caja: '…',
+    repaso: '…',
+    fotos: '…',
+  );
 }
 
 class _PantallaInicioState extends ConsumerState<PantallaInicio> {
@@ -89,10 +100,14 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
     );
     final caja = await libro.cajaEsperada();
     final avance = await libro.avanceRepaso();
+    final fotos = await ref.read(fotosProvider).avance();
     return _Avisos(
       fiado: deuda > 0 ? 'Me deben ${textoDesdeCentavos(deuda)}' : 'Nadie debe',
       caja: caja == null ? 'Sin contar' : textoDesdeCentavos(caja),
       repaso: '${avance.confirmados} de ${avance.total} listos',
+      // Sin nada por repasar deja de llamar la atención.
+      fotos: fotos.terminado ? 'Todo listo' : fotos.texto,
+      fotosListas: fotos.terminado,
     );
   }
 
@@ -259,15 +274,16 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  _tarjeta(
+                    'Productos',
+                    'Foto, precio, cantidad',
+                    Icons.inventory_2,
+                    Estilo.azul,
+                    () => _ir(const PantallaProductos()),
+                    key: const Key('ir_productos'),
+                  ),
+                  const SizedBox(height: 12),
                   _par(
-                    _tarjeta(
-                      'Productos',
-                      'Foto, precio, cantidad',
-                      Icons.inventory_2,
-                      Estilo.azul,
-                      () => _ir(const PantallaProductos()),
-                      key: const Key('ir_productos'),
-                    ),
                     _tarjeta(
                       'Repasar precios',
                       a.repaso,
@@ -275,6 +291,17 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       Estilo.azul,
                       () => _ir(const PantallaRepaso()),
                       key: const Key('ir_repaso'),
+                    ),
+                    RecuperarFoto(
+                      alGuardar: _recargar,
+                      child: _tarjeta(
+                        'Repasar fotos',
+                        a.fotos,
+                        Icons.photo_camera,
+                        a.fotosListas ? Colors.grey : Estilo.azul,
+                        () => _ir(const PantallaRepasoFotos()),
+                        key: const Key('ir_repaso_fotos'),
+                      ),
                     ),
                   ),
                   // Abajo de los botones de siempre: cuando aparece no corre ninguno de lugar.

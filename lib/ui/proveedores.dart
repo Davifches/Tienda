@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../datos/base_datos.dart';
 import '../datos/estadisticas.dart';
+import '../datos/fotos.dart';
 import '../datos/libro.dart';
 
 /// Hora actual en ms. En los tests se reemplaza por una fija.
@@ -33,6 +34,17 @@ final archivoBaseProvider = FutureProvider<File>((ref) async {
 
 final libroProvider = Provider<Libro>(
   (ref) => Libro(ref.watch(baseDatosProvider), reloj: ref.watch(relojProvider)),
+);
+
+/// Lo decidido sobre las fotos («Repasar fotos» y «La foto está mal»).
+final fotosProvider = Provider<Fotos>(
+  (ref) => Fotos(ref.watch(libroProvider), reloj: ref.watch(relojProvider)),
+);
+
+/// Fotos quitadas: `FotoProducto` muestra el dibujo del estante en su lugar.
+final fotosOcultasProvider = FutureProvider<FotosOcultas>(
+  (ref) => ref.watch(fotosProvider).ocultas(),
+  retry: (_, _) => null,
 );
 
 /// Historial, «Cómo va», «Qué comprar», anillo y «Contar 5» (solo lectura).
@@ -81,6 +93,7 @@ final saldoPropioProvider = FutureProvider<SaldoCuenta?>(
 /// Después de anotar algo, se vuelven a leer las pantallas.
 void refrescarTodo(WidgetRef ref) {
   ref.invalidate(productosVentaProvider);
+  ref.invalidate(fotosOcultasProvider);
   ref.invalidate(resumenHoyProvider);
   ref.invalidate(movimientosHoyProvider);
   ref.invalidate(saldosClientesProvider);
