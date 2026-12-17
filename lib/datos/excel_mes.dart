@@ -93,7 +93,7 @@ Future<Hoja> _productos(Estadisticas est, int desde, int hasta) async {
         'FROM movimientos_vigentes v JOIN movimientos m ON m.id = v.id '
         'JOIN productos p ON p.id = v.producto_id '
         "WHERE v.tipo IN ('venta', 'fiado', 'consumo_propio') AND m.revisar_fecha = 0 "
-        "AND coalesce(m.nota, '') <> ? AND v.fecha >= ? AND v.fecha < ? "
+        "AND coalesce(m.nota, '') <> ? AND coalesce(m.nota, '') NOT LIKE '$notaDelCuaderno%' AND v.fecha >= ? AND v.fecha < ? "
         'GROUP BY p.id ORDER BY plata DESC, unidades DESC, lower(p.nombre)',
         variables: [
           Variable.withString(notaDeudaDeAntes),

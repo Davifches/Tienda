@@ -158,7 +158,9 @@ CREATE TABLE conteos_caja (
   fecha INTEGER NOT NULL,
   usuario TEXT NOT NULL CHECK (usuario IN ('abuela')),
   nota TEXT,
-  creado_en INTEGER NOT NULL
+  creado_en INTEGER NOT NULL,
+  -- v7: cuándo se contó. NULL = conteo viejo o suelto (los de la beta 2.3 quedan así).
+  momento TEXT CHECK (momento IS NULL OR momento IN ('abrir', 'cerrar', 'otro'))
 ) STRICT;
 
 CREATE INDEX conteos_caja_por_fecha ON conteos_caja (fecha);
@@ -177,6 +179,37 @@ CREATE TRIGGER conteos_caja_sin_reemplazo BEFORE INSERT ON conteos_caja
 WHEN EXISTS (SELECT 1 FROM conteos_caja WHERE id = NEW.id)
 BEGIN
   SELECT RAISE(ABORT, 'conteos_caja es solo-agregar: ese id ya existe');
+END;
+
+-- v7: cuántos billetes y monedas de cada tipo había en un conteo de caja (solo agregar).
+-- La suma tiene que dar los centavos del conteo: lo vigila `registrarConteoCaja` en una transacción.
+-- Lo que se esperaba NO se guarda: se calcula (regla 6).
+CREATE TABLE conteo_billetes (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  conteo_id TEXT NOT NULL REFERENCES conteos_caja (id),
+  denominacion_centavos INTEGER NOT NULL
+    CHECK (denominacion_centavos IN (20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10)),
+  cantidad INTEGER NOT NULL CHECK (cantidad > 0),
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX conteo_billetes_unico ON conteo_billetes (conteo_id, denominacion_centavos);
+
+CREATE TRIGGER conteo_billetes_sin_update BEFORE UPDATE ON conteo_billetes
+BEGIN
+  SELECT RAISE(ABORT, 'conteo_billetes es solo-agregar: un conteo nuevo es una fila nueva');
+END;
+
+CREATE TRIGGER conteo_billetes_sin_delete BEFORE DELETE ON conteo_billetes
+BEGIN
+  SELECT RAISE(ABORT, 'conteo_billetes es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER conteo_billetes_sin_reemplazo BEFORE INSERT ON conteo_billetes
+WHEN EXISTS (SELECT 1 FROM conteo_billetes WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'conteo_billetes es solo-agregar: ese id ya existe');
 END;
 
 -- v3: precios de referencia (a cuánto lo venden otros). Solo guía: nunca cambia un precio (regla 3).
@@ -371,7 +404,7 @@ stockProducto: SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad
     - coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes m
         WHERE m.producto_id = :producto AND m.tipo IN ('venta', 'fiado', 'consumo_propio')
           AND m.fecha > c.fecha
-          AND NOT EXISTS (SELECT 1 FROM movimientos o WHERE o.id = m.id AND o.revisar_fecha = 1)), 0)
+          AND NOT EXISTS (SELECT 1 FROM movimientos o WHERE o.id = m.id AND (o.revisar_fecha = 1 OR coalesce(o.nota, '') LIKE 'Del cuaderno%'))), 0)
   END AS stock
   FROM (SELECT 1) uno
   LEFT JOIN (SELECT cantidad, fecha FROM conteos WHERE producto_id = :producto

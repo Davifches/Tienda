@@ -83,6 +83,68 @@ const codigoVarios = 'VARIOS';
 /// «Cómo va», ni en el primer día de historia, ni en el total vendido del historial.
 const notaDeudaDeAntes = 'Deuda de antes';
 
+/// Deudas viejas pasadas del cuaderno de papel (beta 2.4). Se reconocen por este comienzo de la nota:
+/// suman a lo que debe la persona, pero no son una venta de hoy ni bajan el stock.
+const notaDelCuaderno = 'Del cuaderno';
+
+/// Billetes y monedas que existen, de mayor a menor, en centavos de boliviano.
+const denominacionesCentavos = [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10];
+
+/// Cuándo se contó la caja: al abrir, al cerrar, u otro momento.
+enum MomentoCaja { abrir, cerrar, otro }
+
+/// Un conteo de caja tal como lo ve la pantalla.
+class ConteoCajaVista {
+  ConteoCajaVista({
+    required this.id,
+    required this.centavos,
+    required this.fecha,
+    this.momento,
+    this.billetes = const {},
+    this.deberiaHaber,
+  });
+  final String id;
+  final int centavos;
+  final int fecha;
+
+  /// NULL = conteo viejo (de antes de la beta 2.4) o sin momento.
+  final MomentoCaja? momento;
+
+  /// Denominación (centavos) → cuántos. Vacío si no se contó por billetes.
+  final Map<int, int> billetes;
+
+  /// Lo que la app esperaba justo ANTES de este conteo (conteo previo + movimientos entre medio).
+  /// Se calcula, nunca se guarda. NULL si no había conteo previo.
+  final int? deberiaHaber;
+
+  /// Contado − esperado. Positivo = sobra, negativo = falta. NULL si no había con qué comparar.
+  int? get diferencia => deberiaHaber == null ? null : centavos - deberiaHaber!;
+}
+
+/// Cómo está la caja en un día. Casos:
+/// - Se olvidó de abrir: [apertura] NULL y [cierre] NULL → [tocaAbrir]. Si cierra igual, queda
+///   [apertura] NULL y [cierre] con valor (cerró sin abrir): el día cuenta como ya cerrado.
+/// - Abrió dos veces: [apertura] es la ÚLTIMA del día (la que vale).
+/// - Cerró y volvió a abrir: el cierre anterior a la última apertura no vale → [cierre] NULL otra vez.
+/// - Un conteo sin momento (viejo) o «otro» no cuenta como apertura ni cierre; solo mueve [anterior] si fue de un día anterior.
+class EstadoCaja {
+  EstadoCaja({this.apertura, this.cierre, this.anterior});
+  final ConteoCajaVista? apertura;
+  final ConteoCajaVista? cierre;
+
+  /// Último conteo (de cualquier momento) anterior a este día.
+  final ConteoCajaVista? anterior;
+
+  /// Falta abrir: todavía no hay apertura ni cierre hoy.
+  bool get tocaAbrir => apertura == null && cierre == null;
+
+  /// Falta cerrar: abrió y no cerró.
+  bool get tocaCerrar => apertura != null && cierre == null;
+
+  /// El día ya tiene cierre.
+  bool get cerrada => cierre != null;
+}
+
 /// Minúsculas y sin tildes, para buscar «limón» con «LIMON».
 String normalizar(String s) {
   const de = 'áàäâéèëêíìïîóòöôúùüûñ';
@@ -566,24 +628,173 @@ class Libro {
   // ===== Orden 2: caja exacta y venta completa =====
 
   /// La abuela contó la plata que hay en la caja. Fila nueva: no se corrige un conteo, se hace otro.
-  Future<String> registrarConteoCaja(int centavos, {String? nota}) async {
+  /// [momento] = al abrir, al cerrar u otro. [billetes] = denominación (centavos) → cuántos: la suma
+  /// TIENE que dar [centavos] (si no, [ReglaRota]). Todo en una transacción. El QR nunca entra acá.
+  Future<String> registrarConteoCaja(
+    int centavos, {
+    String? nota,
+    MomentoCaja? momento,
+    Map<int, int>? billetes,
+  }) async {
     if (centavos < 0) throw ReglaRota('La plata contada no puede ser negativa.');
-    final id = _nuevoId();
-    final ahora = _reloj();
-    await db.customInsert(
-      'INSERT INTO conteos_caja (id, centavos, fecha, usuario, nota, creado_en) '
-      'VALUES (?, ?, ?, ?, ?, ?)',
-      variables: [
-        Variable.withString(id),
-        Variable.withInt(centavos),
-        Variable.withInt(ahora),
-        Variable.withString(Usuario.abuela.name),
-        Variable<String>(nota),
-        Variable.withInt(ahora),
-      ],
-      updates: {db.conteosCaja},
+    if (billetes != null) {
+      var suma = 0;
+      for (final e in billetes.entries) {
+        if (!denominacionesCentavos.contains(e.key)) {
+          throw ReglaRota('Ese billete o moneda no existe.');
+        }
+        if (e.value < 0) throw ReglaRota('La cantidad de billetes no puede ser negativa.');
+        suma += e.key * e.value;
+      }
+      if (suma != centavos) {
+        throw ReglaRota('Los billetes no suman lo que contaste.');
+      }
+    }
+    return db.transaction(() async {
+      final id = _nuevoId();
+      final ahora = _reloj();
+      await db.customInsert(
+        'INSERT INTO conteos_caja (id, centavos, fecha, usuario, nota, creado_en, momento) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?)',
+        variables: [
+          Variable.withString(id),
+          Variable.withInt(centavos),
+          Variable.withInt(ahora),
+          Variable.withString(Usuario.abuela.name),
+          Variable<String>(nota),
+          Variable.withInt(ahora),
+          Variable<String>(momento?.name),
+        ],
+        updates: {db.conteosCaja},
+      );
+      for (final e in (billetes ?? const <int, int>{}).entries) {
+        if (e.value == 0) continue;
+        await db.customInsert(
+          'INSERT INTO conteo_billetes (id, conteo_id, denominacion_centavos, cantidad, creado_en) '
+          'VALUES (?, ?, ?, ?, ?)',
+          variables: [
+            Variable.withString(_nuevoId()),
+            Variable.withString(id),
+            Variable.withInt(e.key),
+            Variable.withInt(e.value),
+            Variable.withInt(ahora),
+          ],
+          updates: {db.conteoBilletes},
+        );
+      }
+      return id;
+    });
+  }
+
+  ConteoCajaVista _vistaConteo(QueryRow f, Map<int, int> billetes, int? deberia) => ConteoCajaVista(
+    id: f.read<String>('id'),
+    centavos: f.read<int>('centavos'),
+    fecha: f.read<int>('fecha'),
+    momento: switch (f.read<String?>('momento')) {
+      'abrir' => MomentoCaja.abrir,
+      'cerrar' => MomentoCaja.cerrar,
+      'otro' => MomentoCaja.otro,
+      _ => null,
+    },
+    billetes: billetes,
+    deberiaHaber: deberia,
+  );
+
+  static const _colsConteo = 'id, centavos, fecha, momento, creado_en, rowid AS fila';
+
+  /// Arma las vistas de [filas] (ya ordenadas de la más vieja a la más nueva). El «debería haber» de
+  /// cada una = el conteo anterior (por orden de fecha, creación y fila) + lo que entró y salió en
+  /// efectivo entre medio. Sin conteo anterior es NULL.
+  Future<List<ConteoCajaVista>> _vistasConteo(List<QueryRow> filas) async {
+    final r = <ConteoCajaVista>[];
+    for (final f in filas) {
+      final fecha = f.read<int>('fecha'), creado = f.read<int>('creado_en'), fila = f.read<int>('fila');
+      final previo = await db
+          .customSelect(
+            'SELECT centavos, fecha FROM conteos_caja WHERE fecha < ? OR (fecha = ? AND (creado_en < ? '
+            'OR (creado_en = ? AND rowid < ?))) ORDER BY fecha DESC, creado_en DESC, rowid DESC LIMIT 1',
+            variables: [
+              Variable.withInt(fecha),
+              Variable.withInt(fecha),
+              Variable.withInt(creado),
+              Variable.withInt(creado),
+              Variable.withInt(fila),
+            ],
+            readsFrom: {db.conteosCaja},
+          )
+          .getSingleOrNull();
+      int? deberia;
+      if (previo != null) {
+        deberia = previo.read<int>('centavos') + await cajaEntre(previo.read<int>('fecha') + 1, fecha + 1);
+      }
+      final bs = await db
+          .customSelect(
+            'SELECT denominacion_centavos AS d, cantidad AS n FROM conteo_billetes WHERE conteo_id = ?',
+            variables: [Variable.withString(f.read<String>('id'))],
+            readsFrom: {db.conteoBilletes},
+          )
+          .get();
+      r.add(_vistaConteo(f, {for (final b in bs) b.read<int>('d'): b.read<int>('n')}, deberia));
+    }
+    return r;
+  }
+
+  /// Conteos de caja con fecha entre [desde] (incluido) y [hasta] (excluido), del más viejo al más nuevo.
+  Future<List<ConteoCajaVista>> conteosCajaEntre(int desde, int hasta) async {
+    final filas = await db
+        .customSelect(
+          'SELECT $_colsConteo FROM conteos_caja WHERE fecha >= ? AND fecha < ? '
+          'ORDER BY fecha, creado_en, rowid',
+          variables: [Variable.withInt(desde), Variable.withInt(hasta)],
+          readsFrom: {db.conteosCaja},
+        )
+        .get();
+    return _vistasConteo(filas);
+  }
+
+  /// Estado de la caja del día [dia] (por defecto hoy; día = hora del teléfono, de 00:00 a 00:00).
+  /// Ver [EstadoCaja] para los casos raros (no abrió, cerró sin abrir, abrió de nuevo después de cerrar).
+  Future<EstadoCaja> cajaDelDia([DateTime? dia]) async {
+    final d = dia ?? DateTime.fromMillisecondsSinceEpoch(_reloj());
+    final inicio = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch;
+    final fin = DateTime(d.year, d.month, d.day + 1).millisecondsSinceEpoch;
+    final delDia = await db
+        .customSelect(
+          'SELECT $_colsConteo FROM conteos_caja WHERE fecha >= ? AND fecha < ? '
+          'ORDER BY fecha, creado_en, rowid',
+          variables: [Variable.withInt(inicio), Variable.withInt(fin)],
+          readsFrom: {db.conteosCaja},
+        )
+        .get();
+    QueryRow? ultimo(String m, {int desdeFila = -1}) {
+      QueryRow? r;
+      for (var i = desdeFila + 1; i < delDia.length; i++) {
+        if (delDia[i].read<String?>('momento') == m) r = delDia[i];
+      }
+      return r;
+    }
+
+    final apertura = ultimo('abrir');
+    final iApertura = apertura == null ? -1 : delDia.indexOf(apertura);
+    final cierre = ultimo('cerrar', desdeFila: iApertura);
+    final previo = await db
+        .customSelect(
+          'SELECT $_colsConteo FROM conteos_caja WHERE fecha < ? ORDER BY fecha DESC, creado_en DESC, rowid DESC LIMIT 1',
+          variables: [Variable.withInt(inicio)],
+          readsFrom: {db.conteosCaja},
+        )
+        .getSingleOrNull();
+    final v = await _vistasConteo([
+      ?apertura,
+      ?cierre,
+      ?previo,
+    ]);
+    var i = 0;
+    return EstadoCaja(
+      apertura: apertura == null ? null : v[i++],
+      cierre: cierre == null ? null : v[i++],
+      anterior: previo == null ? null : v[i],
     );
-    return id;
   }
 
   /// Último conteo de caja: (centavos, fecha) o NULL si nunca contó (caja desconocida, no 0).
@@ -752,6 +963,15 @@ class Libro {
     return pendientes;
   }
 
+  /// Productos que se venden (activos o por verificar) y todavía no tienen precio de venta.
+  Future<List<ProductoVista>> productosSinPrecio() async => [
+    for (final p in await buscarProductos(
+      '',
+      estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
+    ))
+      if (p.precioVenta == null) p,
+  ];
+
   Future<Set<String>> _confianzaBaja() async {
     final f = await db
         .customSelect(
@@ -781,6 +1001,7 @@ class Libro {
         .customSelect(
           'SELECT m.producto_id AS id, sum(m.cantidad) AS n FROM movimientos_vigentes m '
           "WHERE m.tipo IN ('venta', 'fiado', 'consumo_propio') AND m.producto_id IS NOT NULL "
+          "AND NOT EXISTS (SELECT 1 FROM movimientos o WHERE o.id = m.id AND coalesce(o.nota, '') LIKE '$notaDelCuaderno%') "
           'GROUP BY m.producto_id ORDER BY n DESC, m.producto_id',
           readsFrom: {db.movimientos},
         )
@@ -857,6 +1078,26 @@ class Libro {
         cuentaId: cuentaId,
         nota: notaDeudaDeAntes,
       );
+
+  /// Pasa una deuda vieja del cuaderno de papel: productos ([cantidades], al precio de hoy) y/o un
+  /// [montoSuelto]. Suma a lo que debe la persona, se paga con [registrarPago] y se anula como cualquier fiado.
+  /// NO cuenta como vendido hoy (ni en el resumen, ni en «Cómo va», ni en lo más vendido, ni en «Qué comprar»),
+  /// no toca la caja y no baja el stock: lo vigilan esas consultas por la nota que empieza con [notaDelCuaderno].
+  /// Devuelve el grupo, como [registrarFiado].
+  Future<String> registrarDelCuaderno(
+    String cuentaId, {
+    Map<String, int> cantidades = const {},
+    int? montoSuelto,
+    String? nota,
+  }) {
+    final limpia = (nota ?? '').trim();
+    return registrarFiado(
+      cuentaId,
+      cantidades: cantidades,
+      montoSuelto: montoSuelto,
+      nota: limpia.isEmpty ? notaDelCuaderno : '$notaDelCuaderno: $limpia',
+    );
+  }
 
   // ===== Beta 2.3: anotar fiados del cuaderno y elegir qué fiado paga un pago =====
 
@@ -1184,7 +1425,8 @@ class Libro {
         .customSelect(
           'SELECT v.tipo, coalesce(sum(v.monto_centavos), 0) AS total FROM movimientos_vigentes v '
           'JOIN movimientos m ON m.id = v.id '
-          'WHERE m.revisar_fecha = 0 AND v.fecha >= ? AND v.fecha < ? GROUP BY v.tipo',
+          'WHERE m.revisar_fecha = 0 AND coalesce(m.nota, \'\') NOT LIKE \'$notaDelCuaderno%\' '
+          'AND v.fecha >= ? AND v.fecha < ? GROUP BY v.tipo',
           variables: [Variable.withInt(desde), Variable.withInt(hasta)],
           readsFrom: {db.movimientos},
         )
