@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
 import 'package:tienda/ui/caja_hoy.dart';
+import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
 import 'package:tienda/ui/vender.dart';
@@ -68,10 +69,15 @@ void main() {
 
       await tester.tap(find.byKey(const Key('cobrar')));
       await tester.pumpAndSettle();
+      expect(find.text('Está bien, cobrar'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cobrar_cuenta')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('me_dio_justo')));
       await tester.pumpAndSettle();
-      expect(find.text('Venta anotada'), findsOneWidget);
+      expect(find.text('Cobraste Bs 10,50'), findsOneWidget);
       expect(tester.widget<Text>(find.byKey(const Key('total'))).data, 'Bs 0,00');
+      quitarAviso(tester.element(find.byType(PantallaVender)));
+      await tester.pump();
 
       final caja = await tester.runAsync(
         () => libro.cajaEntre(ahora - 1, ahora + 1),

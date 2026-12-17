@@ -7,6 +7,7 @@ import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
 import 'package:tienda/ui/caja_hoy.dart';
 import 'package:tienda/ui/fiado.dart';
+import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/historial.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
@@ -101,6 +102,8 @@ void main() {
       });
       expect(n, 1);
       expect(await tester.runAsync(() => libro.saldoCuenta(juan)), 3000);
+      quitarAviso(tester.element(find.byType(Scaffold).first));
+      await tester.pump();
     });
   });
 
@@ -129,6 +132,8 @@ void main() {
       final pend = await tester.runAsync(() => libro.fiadosPendientes(juan));
       expect(pend!.single.id, ids.$2);
       expect(pend.single.pendienteCentavos, 1100);
+      quitarAviso(tester.element(find.byType(Scaffold).first));
+      await tester.pump();
     });
 
     testWidgets('«Queda a su favor» deja el pago y se descuenta de lo que debe', (tester) async {
@@ -141,6 +146,8 @@ void main() {
       await tester.pumpAndSettle();
       await tocar(tester, llave('queda_a_favor'));
       expect(texto(tester, 'saldo'), 'Bs 1,00'); // 11 − 10
+      quitarAviso(tester.element(find.byType(Scaffold).first));
+      await tester.pump();
     });
 
     testWidgets('con saldo a favor dice «A favor Bs X», nunca «Debe -Bs X»', (tester) async {
@@ -153,7 +160,7 @@ void main() {
       });
       await abrir(tester, PantallaCuenta(cuenta: cuentaJuan()));
       await esperar(tester);
-      expect(texto(tester, 'rotulo_saldo'), 'A favor');
+      expect(texto(tester, 'rotulo_saldo'), 'Pagó de más');
       expect(texto(tester, 'saldo'), 'Bs 10,00');
       expect(find.text('Debe'), findsNothing);
       expect(find.textContaining('-'), findsNothing);
@@ -193,6 +200,8 @@ void main() {
       await tester.pumpAndSettle();
       await tocar(tester, llave('confirmar_anular'));
       expect(find.text('Eso ya está anulado.'), findsOneWidget);
+      quitarAviso(tester.element(find.byType(Scaffold).first));
+      await tester.pump();
     });
   });
 
