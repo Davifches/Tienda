@@ -22,6 +22,7 @@ App: `Documents\Tienda-apk\tienda-beta2.4.apk`, versión 0.2.4+6. Pedido: [[Enca
 
 ## Cómo se revisó
 Grok hizo las pantallas y dos revisiones (`tareas/resultados/32-revision-beta24.md` y `33-revision-pantallas.md`). Sonnet hizo la base de datos y el Excel. Dirección revisó, corrigió y unió. La base real del dueño pasó de la versión 6 a la 8 sin perder filas ni cambiar saldos.
+533 pruebas en verde y análisis limpio. APK con la firma definitiva (CN=Tienda): no se instala encima de la 2.3.
 **NO VERIFICADO en un teléfono:** nada de esta versión se probó todavía en un celular.
 
 ## Productos con el nombre en duda (para el dueño)
