@@ -140,13 +140,14 @@ void main() {
       find.text('Esto es deuda vieja: no cuenta como venta de hoy'),
       findsOneWidget,
     );
-    await tester.enterText(llave('monto_renglon_0'), '15');
+    expect(find.textContaining('Renglón'), findsNothing);
+    await tocar(tester, llave('agregar_monto'));
+    await tester.enterText(llave('monto_0'), '15');
     await tester.pumpAndSettle();
-    await tocar(tester, llave('otro_renglon'));
-    await tocar(tester, llave('modo_producto_1'));
-    await tocar(tester, llave('elegir_producto_1'));
+    await tocar(tester, llave('agregar_productos'));
     await tocar(tester, llave('producto_$arroz'));
-    await tocar(tester, llave('mas_1'));
+    await tocar(tester, llave('mas_$arroz'));
+    await tocar(tester, llave('listo_varios'));
     expect(tester.widget<Text>(llave('total_cuaderno')).data, 'Total: Bs 25,00');
 
     await tester.tap(llave('guardar_cuaderno'));
@@ -174,7 +175,8 @@ void main() {
     await tester.runAsync(gente);
     await abrir(tester, PantallaCuenta(cuenta: CuentaVista(ana, 'Ana Pérez', false)));
     await tocar(tester, llave('del_cuaderno'));
-    await tester.enterText(llave('monto_renglon_0'), '8');
+    await tocar(tester, llave('agregar_monto'));
+    await tester.enterText(llave('monto_0'), '8');
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
