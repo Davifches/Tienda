@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
+import 'llego.dart';
+import 'pedido.dart';
 import 'piezas/estilo.dart';
+import 'piezas/foto_producto.dart';
 import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
 
@@ -75,9 +78,20 @@ class PantallaMercaderia extends ConsumerStatefulWidget {
   ConsumerState<PantallaMercaderia> createState() => _PantallaMercaderiaState();
 }
 
+const _tituloSeccion = TextStyle(fontSize: 24, fontWeight: FontWeight.w800);
+
 class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
   final _buscar = TextEditingController();
-  late Future<List<ProductoVista>> _lista = _leer();
+  late Future<List<ProductoVista>> _lista;
+  late Future<List<PedidoVista>> _esperando;
+  late Future<List<LlegadaVista>> _llegadas;
+
+  @override
+  void initState() {
+    super.initState();
+    _lista = _leer();
+    _recargarListas();
+  }
 
   @override
   void dispose() {
@@ -92,105 +106,327 @@ class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
         estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
       );
 
+  void _recargarListas() {
+    final libro = ref.read(libroProvider);
+    final hasta = ref.read(relojProvider)() + const Duration(days: 2).inMilliseconds;
+    _esperando = libro.pedidos();
+    _llegadas = libro.llegadasEntre(0, hasta);
+  }
+
+  Future<void> _abrir(Widget pantalla) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => pantalla),
+    );
+    if (!mounted) return;
+    setState(_recargarListas);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ahora = ref.watch(relojProvider)();
     return Scaffold(
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const BarraVolver('Llegó mercadería'),
+          const BarraVolver('Mercadería'),
           Expanded(
-            child: FutureBuilder(
-              future: _lista,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'No pude leer esto. Cerrá la pantalla y abrila de nuevo.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 22, height: 1.25),
+            child: SafeArea(
+              top: false,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [
+                  const Text('Estoy esperando', style: _tituloSeccion),
+                  const SizedBox(height: 8),
+                  FutureBuilder<List<PedidoVista>>(
+                    future: _esperando,
+                    builder: (context, snap) => _bloqueEsperando(snap, ahora),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('llego_sin_pedido'),
+                    style: botonGrande(Estilo.azul, Colors.white),
+                    onPressed: () => _abrir(const PantallaLlego()),
+                    child: const Text(
+                      'Llegó mercadería',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    key: const Key('anotar_pedido'),
+                    style: botonGrande(Colors.white, Estilo.azul),
+                    onPressed: () => _abrir(const PantallaPedido()),
+                    child: const Text(
+                      'Anotar un pedido',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton(
+                    key: const Key('solo_total'),
+                    style: _relleno(Estilo.azul, Colors.white),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PantallaPagoSuelto(),
                       ),
                     ),
-                  );
-                }
-                final lista = snap.data;
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                  children: [
-                    TextField(
-                      key: const Key('buscar'),
-                      controller: _buscar,
-                      style: const TextStyle(fontSize: 22),
-                      decoration: const InputDecoration(
-                        labelText: 'Buscar producto',
-                        floatingLabelStyle: TextStyle(fontSize: 18),
-                        prefixIcon: Icon(Icons.search, size: 32),
-                        filled: true,
-                        fillColor: Colors.white,
-                      ),
-                      onChanged: (_) => setState(() {
-                        _lista = _leer();
-                      }),
+                    child: const Text(
+                      'Solo el total pagado',
+                      textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      key: const Key('solo_total'),
-                      style: _relleno(Estilo.azul, Colors.white),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const PantallaPagoSuelto(),
-                        ),
-                      ),
-                      child: const Text(
-                        'Solo el total pagado',
-                        textAlign: TextAlign.center,
-                      ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('Lo que llegó', style: _tituloSeccion),
+                  const SizedBox(height: 8),
+                  FutureBuilder<List<LlegadaVista>>(
+                    future: _llegadas,
+                    builder: (context, snap) => _bloqueLlegadas(snap),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('Llegó un solo producto', style: _tituloSeccion),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const Key('buscar'),
+                    controller: _buscar,
+                    style: const TextStyle(fontSize: 22),
+                    decoration: const InputDecoration(
+                      labelText: 'Buscar producto',
+                      floatingLabelStyle: TextStyle(fontSize: 18),
+                      prefixIcon: Icon(Icons.search, size: 32),
+                      filled: true,
+                      fillColor: Colors.white,
                     ),
-                    const SizedBox(height: 16),
-                    if (lista == null)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (lista.isEmpty)
-                      const Text(
-                        'No hay productos con ese nombre.',
-                        style: TextStyle(fontSize: 22),
-                      )
-                    else
-                      for (final p in lista)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: FilledButton(
-                            key: Key('mercaderia_${p.id}'),
-                            style: _relleno(Colors.white, Estilo.azul),
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    PantallaLlegada(productoId: p.id),
+                    onChanged: (_) => setState(() {
+                      _lista = _leer();
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  FutureBuilder<List<ProductoVista>>(
+                    future: _lista,
+                    builder: (context, snap) {
+                      if (snap.hasError) {
+                        return const Text(
+                          'No pude leer esto. Cerrá la pantalla y abrila de nuevo.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 22, height: 1.25),
+                        );
+                      }
+                      final lista = snap.data;
+                      if (lista == null) {
+                        return const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+                      if (lista.isEmpty) {
+                        return const Text(
+                          'No hay productos con ese nombre.',
+                          style: TextStyle(fontSize: 22),
+                        );
+                      }
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final p in lista)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: FilledButton(
+                                key: Key('mercaderia_${p.id}'),
+                                style: _relleno(Colors.white, Estilo.azul),
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        PantallaLlegada(productoId: p.id),
+                                  ),
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    p.precioVenta == null
+                                        ? nombreVisible(p.nombre)
+                                        : '${nombreVisible(p.nombre)}\n${textoDesdeCentavos(p.precioVenta!)}',
+                                    textAlign: TextAlign.left,
+                                  ),
+                                ),
                               ),
                             ),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                p.precioVenta == null
-                                    ? nombreVisible(p.nombre)
-                                    : '${nombreVisible(p.nombre)}\n${textoDesdeCentavos(p.precioVenta!)}',
-                                textAlign: TextAlign.left,
-                              ),
-                            ),
-                          ),
-                        ),
-                  ],
-                );
-              },
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _bloqueEsperando(AsyncSnapshot<List<PedidoVista>> snap, int ahora) {
+    if (snap.hasError) {
+      return const Text(
+        'No pude leer los pedidos.',
+        style: TextStyle(fontSize: 20, height: 1.25),
+      );
+    }
+    final lista = snap.data;
+    if (lista == null) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (lista.isEmpty) {
+      return const Text(
+        'No estás esperando nada.',
+        style: TextStyle(fontSize: 20, height: 1.25),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final p in lista) _tarjetaPedido(p, ahora)],
+    );
+  }
+
+  Widget _tarjetaPedido(PedidoVista p, int ahora) {
+    final primeros = p.renglones.take(3).toList();
+    final extra = p.renglones.length - primeros.length;
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tituloDePedido(p),
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: Estilo.azul,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              textoParaCuando(p.paraCuando, ahora),
+              style: const TextStyle(fontSize: 18, height: 1.25),
+            ),
+            const SizedBox(height: 8),
+            for (final r in primeros) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FotoProducto(fotoRuta: r.fotoRuta, lado: 56),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${nombreVisible(r.nombre)}\n${r.cantidad == null ? 'No dijo cuántos' : '× ${r.cantidad}'}',
+                      style: const TextStyle(fontSize: 18, height: 1.2, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (extra > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  extra == 1 ? 'y 1 más' : 'y $extra más',
+                  style: const TextStyle(fontSize: 18),
+                ),
+              ),
+            FilledButton(
+              key: Key('llego_${p.id}'),
+              style: botonGrande(Estilo.azul, Colors.white),
+              onPressed: () => _abrir(PantallaLlego(pedidoId: p.id)),
+              child: const Text('Llegó', textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: Key('ver_${p.id}'),
+              style: botonGrande(Estilo.fondo, Estilo.azul, letra: 20),
+              onPressed: () => _abrir(PantallaPedido(pedidoId: p.id)),
+              child: const Text('Ver el pedido', textAlign: TextAlign.center),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bloqueLlegadas(AsyncSnapshot<List<LlegadaVista>> snap) {
+    if (snap.hasError) {
+      return const Text(
+        'No pude leer las llegadas.',
+        style: TextStyle(fontSize: 20, height: 1.25),
+      );
+    }
+    final lista = snap.data;
+    if (lista == null) {
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (lista.isEmpty) {
+      return const Text(
+        'Todavía no anotaste una llegada.',
+        style: TextStyle(fontSize: 20, height: 1.25),
+      );
+    }
+    final recientes = lista.take(20);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final l in recientes)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FilledButton(
+              key: Key('llegada_${l.id}'),
+              style: _relleno(Colors.white, Estilo.textoOscuro),
+              onPressed: () => _abrir(PantallaFacturaLlegada(llegada: l)),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _textoLlegada(l),
+                  textAlign: TextAlign.left,
+                  style: TextStyle(
+                    fontSize: 18,
+                    height: 1.25,
+                    fontWeight: FontWeight.w800,
+                    color: Estilo.textoOscuro,
+                    decoration: l.anulada ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _textoLlegada(LlegadaVista l) {
+    final d = DateTime.fromMillisecondsSinceEpoch(l.fecha);
+    final hora = '${dos(d.hour)}:${dos(d.minute)}';
+    final quien = (l.proveedor == null || l.proveedor!.trim().isEmpty)
+        ? 'Sin proveedor'
+        : l.proveedor!.trim();
+    final n = l.renglones.length;
+    final cosas = n == 1 ? '1 producto' : '$n productos';
+    var unidades = 0;
+    for (final r in l.renglones) {
+      unidades += r.cantidad ?? 0;
+    }
+    final pago = l.pagadoCentavos == null
+        ? 'No salió de la caja'
+        : textoDesdeCentavos(l.pagadoCentavos!);
+    final base = '${fechaCorta(l.fecha)} $hora\n$quien\n$cosas · $unidades en total · $pago';
+    return l.anulada ? '$base\nAnulada' : base;
   }
 }
 

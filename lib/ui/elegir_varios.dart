@@ -21,12 +21,42 @@ Future<Map<ProductoVista, int>?> elegirVarios(
   );
 }
 
+/// Igual, pero la cantidad puede quedar en «?» (null) y entra aunque no tenga precio.
+/// Para anotar un pedido: todavía no se sabe cuántos, y no es una venta.
+Future<Map<ProductoVista, int?>?> elegirConDuda(
+  BuildContext context,
+  Libro libro, {
+  Map<ProductoVista, int?> elegidos = const <ProductoVista, int?>{},
+}) {
+  return Navigator.of(context).push<Map<ProductoVista, int?>>(
+    MaterialPageRoute(
+      builder: (_) => PantallaElegirVarios(
+        libro: libro,
+        permiteNoSaber: true,
+        elegidosConDuda: elegidos,
+      ),
+    ),
+  );
+}
+
 /// Buscador arriba, lista con foto y, abajo fijo, el total y «Listo».
 class PantallaElegirVarios extends StatefulWidget {
-  const PantallaElegirVarios({super.key, required this.libro, this.elegidos = const <ProductoVista, int>{}});
+  const PantallaElegirVarios({
+    super.key,
+    required this.libro,
+    this.elegidos = const <ProductoVista, int>{},
+    this.elegidosConDuda = const <ProductoVista, int?>{},
+    this.permiteNoSaber = false,
+  });
 
   final Libro libro;
   final Map<ProductoVista, int> elegidos;
+
+  /// Solo si [permiteNoSaber]. Null = no dijo cuántos.
+  final Map<ProductoVista, int?> elegidosConDuda;
+
+  /// «?»: la cantidad puede ser null. También entran productos sin precio.
+  final bool permiteNoSaber;
 
   @override
   State<PantallaElegirVarios> createState() => _PantallaElegirVariosState();
@@ -35,20 +65,28 @@ class PantallaElegirVarios extends StatefulWidget {
 class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
   final _ctrl = TextEditingController();
   final _porId = <String, ProductoVista>{};
-  final _cant = <String, int>{};
-  late final Map<String, int> _inicial;
+  final _cant = <String, int?>{};
+  late final Map<String, int?> _inicial;
   var _busqueda = 0;
   List<ProductoVista> _lista = [];
 
   @override
   void initState() {
     super.initState();
-    for (final e in widget.elegidos.entries) {
-      if (e.value <= 0 || e.key.precioVenta == null) continue;
-      _porId[e.key.id] = e.key;
-      _cant[e.key.id] = e.value;
+    if (widget.permiteNoSaber) {
+      for (final e in widget.elegidosConDuda.entries) {
+        if (e.value != null && e.value! <= 0) continue;
+        _porId[e.key.id] = e.key;
+        _cant[e.key.id] = e.value;
+      }
+    } else {
+      for (final e in widget.elegidos.entries) {
+        if (e.value <= 0 || e.key.precioVenta == null) continue;
+        _porId[e.key.id] = e.key;
+        _cant[e.key.id] = e.value;
+      }
     }
-    _inicial = Map<String, int>.from(_cant);
+    _inicial = Map<String, int?>.from(_cant);
     _buscar('');
   }
 
@@ -66,19 +104,28 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
     return false;
   }
 
-  int get _unidades => _cant.values.fold(0, (s, n) => s + n);
+  int get _unidades => _cant.values.fold(0, (s, n) => s + (n ?? 0));
 
   int get _total {
     var t = 0;
     for (final e in _cant.entries) {
       final precio = _porId[e.key]?.precioVenta;
-      if (precio == null || e.value <= 0) continue;
-      t += montoLinea(precio, e.value);
+      final n = e.value;
+      if (precio == null || n == null || n <= 0) continue;
+      t += montoLinea(precio, n);
     }
     return t;
   }
 
   String get _frase {
+    if (widget.permiteNoSaber) {
+      final n = _cant.length;
+      final palabra = n == 1 ? '1 producto' : '$n productos';
+      final dudas = _cant.values.where((v) => v == null).length;
+      if (dudas == 0) return palabra;
+      final extra = dudas == 1 ? '1 sin cantidad' : '$dudas sin cantidad';
+      return '$palabra · $extra';
+    }
     final n = _unidades;
     final palabra = n == 1 ? '1 producto' : '$n productos';
     return '$palabra · ${textoDesdeCentavos(_total)}';
@@ -86,7 +133,12 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
 
   Map<ProductoVista, int> _resultado() => {
     for (final e in _cant.entries)
-      if (e.value > 0 && _porId[e.key]?.precioVenta != null) _porId[e.key]!: e.value,
+      if (e.value != null && e.value! > 0 && _porId[e.key]?.precioVenta != null)
+        _porId[e.key]!: e.value!,
+  };
+
+  Map<ProductoVista, int?> _resultadoPedido() => {
+    for (final e in _cant.entries) _porId[e.key]!: e.value,
   };
 
   Future<void> _buscar(String t) async {
@@ -100,26 +152,29 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
   }
 
   void _sumar(ProductoVista p) {
-    if (p.precioVenta == null) {
+    if (!widget.permiteNoSaber && p.precioVenta == null) {
       avisar(context, 'Todavía no tiene precio. Anotalo como monto.', tipo: TipoAviso.atencion);
       return;
     }
     setState(() {
       _porId[p.id] = p;
-      _cant[p.id] = (_cant[p.id] ?? 0) + 1;
+      final n = _cant[p.id];
+      _cant[p.id] = (n ?? 0) + 1;
     });
   }
 
   void _restar(String id) {
-    final n = (_cant[id] ?? 0) - 1;
+    final n = _cant[id];
     setState(() {
-      if (n <= 0) {
+      if (n == null || n <= 1) {
         _cant.remove(id);
       } else {
-        _cant[id] = n;
+        _cant[id] = n - 1;
       }
     });
   }
+
+  void _duda(String id) => setState(() => _cant[id] = null);
 
   Future<void> _alVolver() async {
     if (_distinto && !await confirmarSalir(context)) return;
@@ -137,7 +192,11 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
         backgroundColor: Estilo.fondo,
         appBar: AppBar(
           toolbarHeight: altoConLetra(context, 64),
-          title: const Text('Elegir productos'),
+          title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text('Elegir productos'),
+          ),
           leading: BackButton(onPressed: _alVolver),
         ),
         body: Column(
@@ -183,7 +242,9 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
                       FilledButton(
                         key: const Key('listo_varios'),
                         style: botonGrande(Estilo.azul, Colors.white),
-                        onPressed: () => Navigator.of(context).pop(_resultado()),
+                        onPressed: () => Navigator.of(context).pop(
+                          widget.permiteNoSaber ? _resultadoPedido() : _resultado(),
+                        ),
                         child: const Text('Listo', textAlign: TextAlign.center),
                       ),
                     ],
@@ -198,7 +259,8 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
   }
 
   Widget _fila(ProductoVista p) {
-    final n = _cant[p.id] ?? 0;
+    final elegido = _cant.containsKey(p.id);
+    final n = _cant[p.id];
     final precio = p.precioVenta;
     return Card(
       color: Colors.white,
@@ -240,14 +302,14 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
                 ],
               ),
             ),
-            if (n > 0) ...[
+            if (elegido) ...[
               const SizedBox(height: 8),
               Row(
                 children: [
                   signoCantidad('−', Key('menos_${p.id}'), () => _restar(p.id)),
                   Expanded(
                     child: Text(
-                      '$n',
+                      n == null ? '?' : '$n',
                       key: Key('cant_${p.id}'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
@@ -256,6 +318,22 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
                   signoCantidad('+', Key('mas_${p.id}'), () => _sumar(p)),
                 ],
               ),
+              if (widget.permiteNoSaber) ...[
+                const SizedBox(height: 8),
+                FilledButton(
+                  key: Key('duda_${p.id}'),
+                  style: botonGrande(
+                    n == null ? Estilo.azul : Colors.white,
+                    n == null ? Colors.white : Estilo.azul,
+                    letra: 20,
+                  ),
+                  onPressed: () => _duda(p.id),
+                  child: Text(
+                    n == null ? 'No sé cuántos · elegido' : 'No sé cuántos',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
             ],
           ],
         ),
