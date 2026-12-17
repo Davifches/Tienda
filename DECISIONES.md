@@ -67,7 +67,7 @@ Detalle y nivel de evidencia en `PLAN_DIRECTOR.md`.
 `Tienda` sigue público (código y notas) y `Tiendiita` es el privado (datos reales). Los chats no vuelven a advertir sobre esto. Grok construye además de investigar, y puede haber varios a la vez. Reglas en `AGENTS.md`. Reemplaza de D-17 el «datos reales nunca en git» (ahora: nunca en `Tienda`) y el pasar a privado al terminar.
 
 ## D-32 a D-36 — Beta 2 (2026-12-15, Dirección)
-Plan: `boveda-tienda/Plan de la beta 2.md`. Nivel D (criterio propio) salvo los conteos, hechos con script.
+Plan: `boveda-tienda/Historial/Plan de la beta 2.md`. Nivel D (criterio propio) salvo los conteos, hechos con script.
 - **D-32** El catálogo va dentro del APK (`assets/catalogo/`, ignorado por git) y se carga solo. Motivo: ni el dueño ni la abuela manejan archivos. El APK con datos reales no se publica.
 - **D-33** El catálogo de la app son los 340 `T-xxx`. Los `P-xxxx` solo aportan costos por unidad ya calculados (57); los que no tienen pareja quedan en una lista aparte.
 - **D-34** No se importan las compras viejas (cambia `mensajes/009`): restarían de la caja de días en que no hay ventas anotadas.
@@ -78,10 +78,13 @@ Plan: `boveda-tienda/Plan de la beta 2.md`. Nivel D (criterio propio) salvo los 
 - **D-37** Cobro con vuelto: a la caja entra el total de la venta. El billete recibido no se guarda (no cambia ninguna cuenta). Square también ofrece montos ya preparados al cobrar en efectivo. Nivel D para el diseño.
 - **D-38** Caja que debería haber = último conteo de plata + movimientos posteriores. El conteo es solo-agregar; la diferencia se muestra y no se corrige sola. Sin conteo: desconocida.
 - **D-40** Anular algo anterior al último conteo no cambia la caja esperada: la app no sabe si salió plata. Avisa y pide contar de nuevo (mensaje 017).
-- **D-41** Catálogo a largo plazo: lo mejora el uso, por etapas, y todo se puede hacer a mano. Desde que la abuela usa la app, manda su celular sobre los archivos de la laptop. Plan: `boveda-tienda/Plan del catálogo.md`.
+- **D-41** Catálogo a largo plazo: lo mejora el uso, por etapas, y todo se puede hacer a mano. Desde que la abuela usa la app, manda su celular sobre los archivos de la laptop. Plan: `boveda-tienda/Planes/Plan del catálogo.md`.
 - **D-42** Cobro con QR: la app muestra la foto del QR del banco, anota la venta y la abuela confirma mirando SU celular. No genera QR por venta: eso necesita conexión con un banco. OpenBCB (Banco Central) ofrece gratis QR y aviso de pago para instituciones y empresas; si una tienda de barrio puede entrar: NO VERIFICADO. La ASFI advierte de comprobantes falsos, por eso no alcanza con la pantalla del cliente. Fuentes: https://www.bcb.gob.bo/webdocs/files_noticias/CP-44%20LANZAMIENTO%20OPENBCB%20_OK.pdf y https://asfi.gob.bo/sites/default/files/2025-07/El%20uso%20del%20QR%20ha%20dinamizado%20el%20sistema%20de%20pagos%20en%20Bolivia.pdf
 - **D-43** Estadísticas y consejo de compra se guían por lo vendido. El stock viejo no se carga (lo dijo el dueño); se ofrece contar 5 productos por semana y se puede saltar.
 - **D-44** Reemplaza la parte de confirmar de D-42, por pedido de la abuela (cobra con Yape): la app no muestra ni genera QR y no pide confirmación. Solo «Venta en QR», que se ve en el historial y no suma a los billetes.
+- **D-51** Reparto del trabajo (dueño, 17-dic): cerca de 70 % Grok y 30 % Claude. Claude se queda con esquema, plata, revisión y unión.
+- **D-52** Caja (dueño, 17-dic): se abre a la mañana y se cierra a la noche, contando por billete y moneda. La app dice cuánto debería haber, la abuela cuenta y se comparan; la app nunca corrige sola.
+- **D-53** Cobrar pasa siempre por la factura (dueño, 17-dic).
 - **D-39** Facturas de compra en la beta 3. El QR oficial trae NIT del emisor, CUF y número, no el total. Solo 87 de las 244 páginas escaneadas son facturas: la carga a mano y con foto es obligatoria, el QR ayuda. La app no guarda la clave del SIAT. Leer la página del SIN de forma automática: NO VERIFICADO.
 - **D-45** Fiado (beta 2.3): cada pago guarda a qué fiado se aplicó (tabla `cobro_fiados`, solo-agregar, esquema 6). Un fiado «No me acuerdo» se guarda con la fecha marcada para revisar, no cuenta como venta de ningún día y se cobra primero. Al anular un fiado ya pagado se pregunta: «Le devolví la plata» o «Queda a su favor».
 - **D-46** La venta a medias se guarda en un archivo del teléfono con su UUID: volver atrás o cerrar la app no la borra, y la misma venta no se anota dos veces.

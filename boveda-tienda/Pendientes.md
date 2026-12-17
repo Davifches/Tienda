@@ -4,7 +4,9 @@
 - [x] Pegar [[1 Pedir resumen al chat viejo]] en el chat donde mandó el catálogo
 - [x] Guardar los archivos del catálogo (15-dic, los 8 completos)
 - [x] Subirlos al repo privado `Tiendiita` (15-dic)
-- [ ] Probar la [[Beta 2.3]] en su Honor un día entero y anotar qué encontró
+- [x] Probar la [[Beta 2.3]] (17-dic). Lo que encontró: [[Encargo beta 2.4]]
+- [ ] Abrir el chat nuevo con [[Abrir chat nuevo (beta 2.4)]]
+- [ ] Probar la beta 2.4
 - [ ] Decir que sí a la firma definitiva (D-19). Recomendado: que Operaciones cree la clave en la laptop y el dueño guarde una copia en un USB. No frena nada hasta usar datos reales
 - [ ] Preguntarle a la abuela: si cobra con QR, a quién le debe y quién le debe hoy (para la beta 3)
 - [x] Probar el QR de una factura: el dueño dice que funciona (15-dic). Qué datos muestra la página: sin confirmar
@@ -20,7 +22,7 @@ En cada punto, ver qué puede hacer Grok en paralelo.
 - [ ] Beta 3: cierre del día, QR de facturas, deudas con proveedores, ganancias y los ajustes de [[Plan del catálogo]]
 
 ## Lo que encontró el dueño en la beta
-Beta 2.2, 16-dic. Detalle: [[Encargo beta 2.3]]. Corregido en la [[Beta 2.3]]; falta que el dueño lo confirme en su celular
+Beta 2.2, 16-dic. Detalle: [[Encargo beta 2.3]]. Corregido en la [[Beta 2.3]] y probado por el dueño el 17-dic
 - [x] Al volver desde Vender se borra la venta
 - [x] Falta ver la cuenta como una factura y sacar cosas de ahí
 - [x] El botón de vender cuesta

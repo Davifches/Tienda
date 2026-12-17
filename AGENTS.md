@@ -36,6 +36,7 @@ Grok no toca `test/dinero/`. Si hace falta cambiar algo ahí, se anota en `STATE
 Los tests de dinero **no se editan para que pasen**: se arregla la implementación. El que revisa mira también la implementación, no solo el diff del test.
 
 ## Grok es parte del equipo, no solo el que investiga (D-31)
+- **Meta de reparto: cerca de 70 % Grok y 30 % Claude (D-51, dueño).** El límite de 5 horas de Claude se acaba antes.
 - **Construye, limpia datos, investiga y revisa.** Al repartir trabajo, preguntarse primero qué puede hacer Grok en paralelo.
 - **Puede haber varios Grok a la vez:** uno por tarea, hasta 3, cada uno con su carpeta y su rama `grok/<tarea>` (opción `--worktree` del CLI). Grok también puede abrir sus propios subagentes, siempre con modelos de Grok. El cupo semanal es compartido: mirar `/usage` antes de abrir varios. Varios a la vez todavía está SIN PROBAR: empezar con 2.
 - **Dos agentes nunca tocan los mismos archivos.** Grok puede hacer pantallas completas y scripts; el esquema, la lógica de dinero y `test/dinero/` siguen siendo de Claude.
