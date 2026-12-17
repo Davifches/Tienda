@@ -262,7 +262,7 @@ void main() {
       expect(texto(tester, 'caja_esperada'), 'Bs 110,00');
       expect(texto(tester, 'vendi'), '+ Bs 10,00');
       expect(llave('cobros'), findsNothing);
-      expect(texto(tester, 'por_qr'), 'Por QR: Bs 15,00. No está en la caja.');
+      expect(texto(tester, 'por_qr'), 'Por QR: Bs 15,00 (no está en el cajón)');
       await buscar(tester, find.text('Venta en QR · 1 Coca'));
       expect(find.text('Venta · 1 Arroz 1 kg'), findsOneWidget);
       expect(find.text('Me pagó en QR · Cliente 1'), findsOneWidget);

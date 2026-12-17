@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import 'fiado_piezas.dart';
 import 'monto.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
 import 'vender.dart' show pedirTexto;
@@ -51,11 +52,7 @@ class _PantallaGastoState extends ConsumerState<PantallaGasto> {
     final c = _centavos;
     if (c == null || c <= 0) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Poné cuánto es.', style: TextStyle(fontSize: 20)),
-        ),
-      );
+      avisar(context, 'Poné cuánto es.', tipo: TipoAviso.atencion);
       return;
     }
     setState(() => _ocupado = true);
@@ -66,11 +63,7 @@ class _PantallaGastoState extends ConsumerState<PantallaGasto> {
     } on ReglaRota catch (e) {
       if (!mounted) return;
       setState(() => _ocupado = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.mensaje, style: const TextStyle(fontSize: 20)),
-        ),
-      );
+      avisar(context, e.mensaje, tipo: TipoAviso.error);
     }
   }
 
