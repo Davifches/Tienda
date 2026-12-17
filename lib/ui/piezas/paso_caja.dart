@@ -37,10 +37,10 @@ class _TarjetaPasoCajaState extends ConsumerState<TarjetaPasoCaja> {
       ).hour;
       if (!mounted) return;
       setState(() {
-        // De noche, si se olvidó de abrir, igual le toca cerrar.
+        // De noche, si se olvidó de abrir, igual le toca cerrar. La primera vez de todas, abrir.
         _momento = estado.cerrada
             ? null
-            : hora >= 18
+            : hora >= 18 && (estado.tocaCerrar || estado.anterior != null)
             ? MomentoCaja.cerrar
             : estado.tocaAbrir
             ? MomentoCaja.abrir

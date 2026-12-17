@@ -117,7 +117,8 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           estado: estado,
           tocaAbrir:
               estado.tocaAbrir &&
-              DateTime.fromMillisecondsSinceEpoch(ahora).hour < 18,
+              (estado.anterior == null ||
+                  DateTime.fromMillisecondsSinceEpoch(ahora).hour < 18),
           esperada: esperada,
           lineas: armado.lineas,
           desde: armado.desde,
