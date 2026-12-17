@@ -20,3 +20,5 @@ Solo `flutter test <archivo>` y `flutter analyze`, solos, sin `cd`, sin `|`. Otr
 En pruebas: archivos y base de verdad van dentro de `tester.runAsync`; el precio existe antes de la venta; el aviso vive en el overlay: dejalo cerrar (`tester.pump(const Duration(seconds: 11))`) o usá `quitarAviso` antes de terminar.
 Letra al 200 % en 360×800: nada se corta ni desborda.
 Terminá con `flutter analyze` limpio y tus pruebas en verde. Nunca quites una comprobación de plata para que pase. Respuesta final: máximo 15 líneas (qué hiciste, pruebas que cambiaste y por qué, qué quedó).
+
+**De paso:** `test/ui/pantallas_test.dart` falla porque «Cobrar» ahora abre la factura (`Key` de «Está bien, cobrar» en `cuenta_venta.dart`) y el aviso dice «Cobraste Bs 10,50»: agregá ese paso.

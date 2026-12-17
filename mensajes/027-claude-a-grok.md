@@ -7,7 +7,7 @@ Leé: `AGENTS.md`, `lib/ui/piezas/avisos.dart`, `lib/ui/vender.dart`, `lib/ui/cu
 3. Si en la factura se saca todo, no se puede cobrar: se vuelve a Vender.
 4. No pedirle dos facturas: si entró a la factura tocando la cuenta, «Está bien, cobrar» va directo al cobro.
 5. Evitar doble toque: una venta se anota una sola vez (el `grupoId` de hoy se respeta).
-6. Cambiar todos los `showSnackBar` de estos archivos por `avisar(...)`: verde «Cobraste Bs 20» con detalle del vuelto («Vuelto: Bs 5») y el botón «Me equivoqué» donde ya existe; amarillo para atención; rojo para «No se anotó. Prueba otra vez.». Conservá las `Key` de hoy en el botón (`claveBoton`).
+6. Cambiar todos los `showSnackBar` de estos archivos por `avisar(...)`: verde «Cobraste Bs 20» con detalle del vuelto («Vuelto: Bs 5») y el botón «Me equivoqué» donde ya existe; amarillo para atención; rojo para «No se anotó. Probá otra vez.». Conservá las `Key` de hoy en el botón (`claveBoton`).
 
 Copia nueva, no inventes lógica de plata: usá las funciones del libro que ya se usan.
 **Palabras** (de `tareas/resultados/26-director-creativo.md`, aprobadas; la app trata de «vos»):
