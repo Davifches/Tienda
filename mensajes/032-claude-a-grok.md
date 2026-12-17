@@ -14,3 +14,5 @@ Buscá casos concretos que den un número mal o pierdan algo:
 
 Podés escribir una prueba en `test/ui/revision24_test.dart` para demostrar un error (solo `flutter test <archivo>` y `flutter analyze`, sin otros comandos).
 Entrega: `tareas/resultados/32-revision-beta24.md`, máximo 60 líneas. Por hallazgo: gravedad (GRAVE plata / medio / chico), archivo:línea, pasos exactos, qué sale y qué debería salir, arreglo sugerido, y si lo comprobaste con una prueba o solo leyendo. Si no hay errores en un punto, una línea. No inventes para rellenar.
+
+**Nota:** `contar.dart`, `comprar.dart`, `numeros.dart`, `todo_vendido.dart` e `inicio.dart` los está rehaciendo otro Grok ahora mismo: dejalos para otra pasada, pero sí revisá los números que sacan `estadisticas.dart` y el Excel.
