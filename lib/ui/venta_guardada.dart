@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'piezas/avisos.dart';
 import 'proveedores.dart';
 
 /// Lo que se está vendiendo. Vive fuera de la pantalla (ver [ventaProvider]):
@@ -136,9 +137,7 @@ void oirAvisoVenta(WidgetRef ref, BuildContext context) {
   ref.listen<String?>(avisoVentaProvider, (antes, ahora) {
     if (ahora == null || ahora == antes) return;
     if (!ref.read(avisoVentaProvider.notifier).tomar()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ahora, style: const TextStyle(fontSize: 20))),
-    );
+    avisar(context, ahora, tipo: TipoAviso.atencion);
   });
 }
 

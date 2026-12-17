@@ -257,6 +257,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('fiado')));
     await esperar(tester);
+    await tester.tap(find.byKey(const Key('esta_bien_fiar')));
+    await esperar(tester);
     expect(find.text('¿A quién le fiás?'), findsOneWidget);
     expect(find.byKey(const Key('buscar_cliente')), findsNothing);
     await tester.tap(find.byKey(const Key('cliente_nuevo')));
@@ -291,6 +293,8 @@ void main() {
     await tester.tap(find.text('Coca'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('fiado')));
+    await esperar(tester);
+    await tester.tap(find.byKey(const Key('esta_bien_fiar')));
     await esperar(tester);
     expect(find.byKey(const Key('buscar_cliente')), findsOneWidget);
   });
@@ -459,8 +463,14 @@ void main() {
     await esperar(tester);
     await tester.tap(find.byKey(const Key('cobrar')));
     await esperar(tester);
+    expect(find.text('Está bien, cobrar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const Key('cobrar_cuenta')));
+    await esperar(tester);
     expect(find.text('¿Con cuánto te paga?'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Volver'));
+    await esperar(tester);
     await tester.tap(find.byTooltip('Volver'));
     await esperar(tester);
     await tester.tap(find.byKey(const Key('ir_monto')));
