@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
+import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'proveedores.dart';
 
@@ -259,7 +260,7 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
                   children: [
                     Expanded(
                       child: Text(
-                        '${e.key.nombre}\n${textoDesdeCentavos(montoLinea(e.key.precioVenta ?? 0, e.value))}',
+                        '${nombreVisible(e.key.nombre)}\n${textoDesdeCentavos(montoLinea(e.key.precioVenta ?? 0, e.value))}',
                         style: const TextStyle(fontSize: 20),
                       ),
                     ),

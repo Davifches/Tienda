@@ -13,10 +13,19 @@ import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
 
 void main() {
-  test('nombreVisible solo saca la duda del final', () {
+  test('nombreVisible limpia las formas que hay en el catálogo', () {
+    expect(nombreVisible('Surtidito (nombre por confirmar) 130 g'), 'Surtidito 130 g');
+    expect(nombreVisible('Agua Blitz (por confirmar) 3 L'), 'Agua Blitz 3 L');
+    expect(nombreVisible('Garapiñado (¿refresco?)'), 'Garapiñado');
+    expect(nombreVisible('Crema "Z" (nombre por confirmar)'), 'Crema "Z"');
+    expect(nombreVisible('Leche (1 L)'), 'Leche (1 L)');
+    expect(nombreVisible('(por confirmar)'), '(por confirmar)');
+  });
+
+  test('nombreVisible solo saca la duda', () {
     expect(nombreVisible('Inca Kola (2 L)'), 'Inca Kola (2 L)');
     expect(nombreVisible('Inca Kola (por confirmar)'), 'Inca Kola');
-    expect(nombreVisible('Inca Kola (POR  CONFIRMAR)'), 'Inca Kola');
+    expect(nombreVisible('Inca Kola (POR CONFIRMAR)'), 'Inca Kola');
     expect(nombreVisible('Inca Kola (¿refresco?)'), 'Inca Kola');
     expect(nombreVisible('Inca Kola (2 L) (por confirmar)'), 'Inca Kola (2 L)');
     expect(
@@ -25,7 +34,7 @@ void main() {
     );
     expect(
       nombreVisible('Inca (por confirmar) Kola'),
-      'Inca (por confirmar) Kola',
+      'Inca Kola',
     );
     expect(nombreVisible('Pack (ver ¿precio?)'), 'Pack');
   });

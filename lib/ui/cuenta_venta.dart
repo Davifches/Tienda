@@ -5,6 +5,7 @@ import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'cobrar.dart';
 import 'monto.dart';
+import 'piezas/nombre_visible.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'venta_guardada.dart';
@@ -263,7 +264,7 @@ class _Renglon extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        producto.nombre,
+                        nombreVisible(producto.nombre),
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -298,7 +299,7 @@ class _Renglon extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                _redondo('−', 'Quitar uno de ${producto.nombre}', onRestar),
+                _redondo('−', 'Quitar uno de ${nombreVisible(producto.nombre)}', onRestar),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
@@ -310,7 +311,7 @@ class _Renglon extends StatelessWidget {
                     ),
                   ),
                 ),
-                _redondo('+', 'Agregar uno de ${producto.nombre}', onSumar),
+                _redondo('+', 'Agregar uno de ${nombreVisible(producto.nombre)}', onSumar),
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
@@ -323,7 +324,7 @@ class _Renglon extends StatelessWidget {
                   ),
                   onPressed: onQuitar,
                   child: Tooltip(
-                    message: 'Sacar ${producto.nombre} de la cuenta',
+                    message: 'Sacar ${nombreVisible(producto.nombre)} de la cuenta',
                     child: const Text(
                       'Sacar',
                       style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),

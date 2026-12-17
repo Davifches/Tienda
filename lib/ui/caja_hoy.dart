@@ -7,6 +7,7 @@ import 'contar_caja.dart';
 import 'historial.dart';
 import 'fiado_piezas.dart' show avisoNoPudeLeer, dos;
 import 'monto.dart';
+import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -709,8 +710,8 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     final partes = [
       if (m.cuenta != null) m.cuenta!,
       if (m.cantidad != null && m.producto != null)
-        '${m.cantidad} ${m.producto}',
-      if (m.producto != null && m.cantidad == null) m.producto!,
+        m.producto == 'Varios' ? 'Otra cosa' : '${m.cantidad} ${nombreVisible(m.producto!)}',
+      if (m.producto != null && m.cantidad == null) nombreVisible(m.producto!),
       if (m.nota != null && m.nota!.trim().isNotEmpty) m.nota!.trim(),
     ];
     if (partes.isEmpty) return base;

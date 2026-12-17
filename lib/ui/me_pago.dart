@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
+import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'proveedores.dart';
 
@@ -45,7 +46,7 @@ class _Grupo {
     final partes = [
       for (final f in items)
         if (f.producto != null && f.producto != 'Varios')
-          '${f.cantidad ?? 1} ${f.producto}'
+          '${f.cantidad ?? 1} ${nombreVisible(f.producto!)}'
         else
           'Otra cosa',
     ];

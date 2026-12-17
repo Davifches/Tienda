@@ -8,6 +8,7 @@ import 'cobrar.dart';
 import 'cuenta_venta.dart';
 import 'estantes.dart';
 import 'monto.dart';
+import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'piezas/cartelito_precio.dart';
 import 'piezas/estilo.dart';
@@ -147,7 +148,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       MaterialPageRoute<int>(
         builder: (_) => PantallaEscribirMonto(
           titulo: 'Poner precio',
-          ayuda: p.nombre,
+          ayuda: nombreVisible(p.nombre),
           boton: 'Guardar precio',
           botonKey: const Key('guardar_precio'),
         ),
@@ -824,7 +825,7 @@ class _Ficha extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        producto.nombre,
+                        nombreVisible(producto.nombre),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 19,
@@ -849,7 +850,7 @@ class _Ficha extends StatelessWidget {
                 children: [
                   if (cantidad > 0)
                     IconButton(
-                      tooltip: 'Quitar ${producto.nombre}',
+                      tooltip: 'Quitar ${nombreVisible(producto.nombre)}',
                       onPressed: onRestar,
                       style: IconButton.styleFrom(
                         backgroundColor: Estilo.azul,

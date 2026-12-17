@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'piezas/nombre_visible.dart';
 import 'piezas/estilo.dart';
 
 /// Piezas chicas que comparten las pantallas de fiado.
@@ -371,7 +372,7 @@ class _ElegirProductoState extends State<_ElegirProducto> {
                   for (final p in _lista)
                     ListTile(
                       key: Key('producto_${p.id}'),
-                      title: Text(p.nombre, style: const TextStyle(fontSize: 20)),
+                      title: Text(nombreVisible(p.nombre), style: const TextStyle(fontSize: 20)),
                       trailing: Text(
                         textoDesdeCentavos(p.precioVenta!),
                         style: const TextStyle(fontSize: 20),

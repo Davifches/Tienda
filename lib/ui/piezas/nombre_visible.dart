@@ -1,18 +1,12 @@
-/// Nombre para mostrar. Quita solo los paréntesis del final que dicen
-/// «por confirmar» o traen una pregunta «¿…?». «(2 L)» se queda.
+final _duda = RegExp(
+  r'\s*\((?:[^()]*por confirmar\s*|[^()]*¿[^()]*\?[^()]*)\)',
+  caseSensitive: false,
+);
+
+/// Nombre para mostrar. Quita los paréntesis de duda («por confirmar», «nombre por confirmar»,
+/// «¿…?»), estén al final o en el medio. Los demás, como «(2 L)», se quedan.
 /// No escribe en la base: si dos quedan iguales, no se fusionan.
 String nombreVisible(String nombre) {
-  var s = nombre.trimRight();
-  final cierre = RegExp(r'\s*\(([^()]*)\)\s*$');
-  while (true) {
-    final m = cierre.firstMatch(s);
-    if (m == null) break;
-    final dentro = m.group(1)!;
-    final frase = dentro.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-    final confirmar = frase == 'por confirmar';
-    final pregunta = dentro.contains('¿') && dentro.contains('?');
-    if (!confirmar && !pregunta) break;
-    s = s.substring(0, m.start).trimRight();
-  }
-  return s;
+  final s = nombre.replaceAll(_duda, '').trim();
+  return s.isEmpty ? nombre.trim() : s;
 }

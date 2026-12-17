@@ -7,6 +7,7 @@ import 'anotar_fiado.dart';
 import 'del_cuaderno.dart';
 import 'fiado_piezas.dart';
 import 'me_pago.dart';
+import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -487,7 +488,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
     if (m.tipo == 'fiado' && m.nota == notaDeudaDeAntes) return notaDeudaDeAntes;
     final vieja = m.nota != null && m.nota!.startsWith(notaDelCuaderno);
     final detalle = m.producto != null && m.producto != 'Varios'
-        ? ' · ${m.cantidad ?? ''} ${m.producto}'
+        ? ' · ${m.cantidad ?? ''} ${nombreVisible(m.producto!)}'
         : '';
     return switch (m.tipo) {
       'fiado' => vieja ? 'Deuda vieja$detalle' : 'Fiado$detalle',

@@ -341,7 +341,7 @@ void main() {
       findsOneWidget,
     );
     await tocar(tester, 'inicio_contar');
-    expect(texto(tester, 'contar_frase'), contains('la P6: vendiste 6'));
+    expect(texto(tester, 'contar_frase'), contains('contar P6: vendiste 6'));
 
     // P6, sin contar: «?» y no se puede anotar sin decir cuántos.
     await tocar(tester, 'contar_este');
@@ -359,7 +359,7 @@ void main() {
     expect(await tester.runAsync(() => libro.stock(ids[5])), 24);
 
     // P5: quedan 12 − 5 = 7. Arranca en «?» hasta que ella acepta el cálculo.
-    expect(texto(tester, 'contar_frase'), contains('la P5: vendiste 5'));
+    expect(texto(tester, 'contar_frase'), contains('contar P5: vendiste 5'));
     await tocar(tester, 'contar_este');
     expect(texto(tester, 'cantidad'), '?');
     expect(find.text('Sí, hay 7'), findsOneWidget);
@@ -371,7 +371,7 @@ void main() {
     expect(await tester.runAsync(() => libro.stock(ids[4])), 6);
 
     // P4: Después, sigue sin contar.
-    expect(texto(tester, 'contar_frase'), contains('la P4'));
+    expect(texto(tester, 'contar_frase'), contains('contar P4'));
     await tocar(tester, 'despues_contar');
     expect(await tester.runAsync(() => libro.stock(ids[3])), isNull);
 
@@ -398,20 +398,20 @@ void main() {
     await tester.runAsync(seis);
     await abrir(tester, const PantallaInicio());
     expect(
-      find.textContaining('la P6: vendiste 6'),
+      find.textContaining('contar P6: vendiste 6'),
       findsOneWidget,
     );
     await tocar(tester, 'inicio_despues');
-    expect(find.textContaining('la P5: vendiste 5'), findsOneWidget);
-    expect(find.textContaining('la P6'), findsNothing);
+    expect(find.textContaining('contar P5: vendiste 5'), findsOneWidget);
+    expect(find.textContaining('contar P6'), findsNothing);
 
     ahora = DateTime(2026, 12, 15, 23, 59);
     await abrir(tester, const PantallaInicio());
-    expect(find.textContaining('la P6'), findsNothing);
+    expect(find.textContaining('contar P6'), findsNothing);
 
     ahora = DateTime(2026, 12, 16); // mañana a las 0:00
     await abrir(tester, const PantallaInicio());
-    expect(find.textContaining('la P6: vendiste 6'), findsOneWidget);
+    expect(find.textContaining('contar P6: vendiste 6'), findsOneWidget);
   });
 
   testWidgets('contar sigue siendo opcional desde Qué comprar', (
@@ -423,7 +423,7 @@ void main() {
     await tocar(tester, 'ir_comprar');
     expect(find.text('Contar 5 productos'), findsNothing);
     await tocar(tester, 'ir_contar');
-    expect(texto(tester, 'contar_frase'), contains('la P6: vendiste 6'));
+    expect(texto(tester, 'contar_frase'), contains('contar P6: vendiste 6'));
   });
 
   testWidgets('volver sin contar deja el mismo consejo; contar uno pasa al siguiente', (
@@ -437,7 +437,7 @@ void main() {
     await tocar(tester, 'inicio_contar');
     await tester.tap(find.byTooltip('Volver'));
     await esperar(tester);
-    expect(find.textContaining('la P6: vendiste 6'), findsOneWidget);
+    expect(find.textContaining('contar P6: vendiste 6'), findsOneWidget);
     await tocar(tester, 'inicio_contar');
     await tocar(tester, 'contar_este');
     await tocar(tester, 'uno_mas');
@@ -446,8 +446,8 @@ void main() {
     expect(await tester.runAsync(() => libro.stock(p6)), 1);
     await tester.tap(find.byTooltip('Volver'));
     await esperar(tester);
-    expect(find.textContaining('la P5: vendiste 5'), findsOneWidget);
-    expect(find.textContaining('la P6'), findsNothing);
+    expect(find.textContaining('contar P5: vendiste 5'), findsOneWidget);
+    expect(find.textContaining('contar P6'), findsNothing);
   });
 
   testWidgets('con una sola venta, Inicio igual aconseja y no frena Vender', (

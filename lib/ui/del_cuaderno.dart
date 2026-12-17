@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
+import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -269,7 +270,7 @@ class _DelCuadernoState extends ConsumerState<PantallaDelCuaderno> {
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(60)),
                 onPressed: () => _elegir(r),
                 child: Text(
-                  r.producto == null ? 'Elegir producto' : r.producto!.nombre,
+                  r.producto == null ? 'Elegir producto' : nombreVisible(r.producto!.nombre),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 20),
                 ),
