@@ -11,6 +11,7 @@ import 'package:tienda/datos/respaldo.dart';
 import 'package:tienda/main.dart';
 import 'package:tienda/ui/copia.dart';
 import 'package:tienda/ui/inicio.dart';
+import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
 
@@ -160,7 +161,10 @@ void main() {
       await tocar(tester, find.byKey(const Key('buscar_copia')));
       expect(find.text('Copia del 14/12/2026  09:00'), findsOneWidget);
       expect(
-        find.text('La copia trae 1 anotación.\nAhora tenés 2 anotaciones.'),
+        find.text(
+          'La copia trae 1 apunte de la tienda.\n'
+          'Ahora tenés 2 apuntes de la tienda.',
+        ),
         findsOneWidget,
       );
       expect(find.byKey(const Key('copia_con_menos')), findsOneWidget);
@@ -174,6 +178,7 @@ void main() {
         () => contarAnotaciones(c.read(baseDatosProvider)),
       );
       expect(n, 1);
+      quitarAviso(tester.element(find.byType(MaterialApp)));
     },
   );
 
@@ -193,6 +198,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(AlertDialog), findsNothing);
+    quitarAviso(tester.element(find.byType(MaterialApp)));
   });
 
   testWidgets(

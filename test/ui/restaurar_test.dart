@@ -9,7 +9,9 @@ import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
 import 'package:tienda/datos/respaldo.dart';
 import 'package:tienda/ui/inicio.dart';
+import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/proveedores.dart';
+import 'package:tienda/ui/restaurar.dart';
 import 'package:tienda/ui/tema.dart';
 
 void main() {
@@ -118,8 +120,7 @@ void main() {
     await esperar(tester);
     expect(
       find.text(
-        'Esto reemplaza TODO lo anotado después de esa copia: '
-        'ventas, fiados, caja y precios. '
+        'Vas a ver la tienda de ese día. '
         'Lo de ahora queda guardado, para poder volver atrás.',
       ),
       findsOneWidget,
@@ -135,6 +136,7 @@ void main() {
       () => container.read(libroProvider).saldoCuenta(cliente),
     );
     expect(saldo, 3000); // sin el pago de 25 Bs que vino después del respaldo
+    quitarAviso(tester.element(find.byType(MaterialApp)));
   });
 
   testWidgets('cancelar no cambia nada', (tester) async {
@@ -145,6 +147,7 @@ void main() {
     await esperar(tester);
     await tester.tap(find.text('15/12/2026  20:30'));
     await esperar(tester);
+    await tester.ensureVisible(find.text('No, cancelar'));
     await tester.tap(find.text('No, cancelar'));
     await esperar(tester);
     final container = ProviderScope.containerOf(
@@ -173,5 +176,65 @@ void main() {
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     handle.dispose();
+  });
+
+  testWidgets('letra al 200 % en 360×800, sin cortes', (tester) async {
+    await tester.runAsync(preparar);
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          carpetaRespaldosProvider.overrideWith((ref) => carpeta),
+          relojProvider.overrideWithValue(() => ahora),
+          baseDatosProvider.overrideWith((ref) {
+            final d = BaseDatos(NativeDatabase(base));
+            ref.onDispose(d.close);
+            return d;
+          }),
+        ],
+        child: MaterialApp(
+          theme: temaTienda(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2)),
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: const PantallaRestaurar(),
+        ),
+      ),
+    );
+    await esperar(tester);
+    expect(find.text('Volver a una copia vieja'), findsOneWidget);
+    expect(
+      find.text('La que mandaste por WhatsApp, o ya está en el celular.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    final fecha = find.text('15/12/2026  20:30');
+    await tester.scrollUntilVisible(
+      fecha,
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    final zona = tester
+        .getRect(fecha)
+        .intersect(const Rect.fromLTWH(4, 4, 352, 792));
+    expect(zona.isEmpty, isFalse);
+    await tester.tapAt(zona.center);
+    await esperar(tester);
+    expect(
+      find.textContaining('Vas a ver la tienda de ese día.'),
+      findsOneWidget,
+    );
+    expect(find.text('12 apuntes de la tienda'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('No, cancelar'));
+    await esperar(tester);
+    expect(tester.takeException(), isNull);
   });
 }

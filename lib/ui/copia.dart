@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../datos/excel_mes.dart';
 import '../datos/respaldo.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
 
@@ -60,12 +61,13 @@ Future<void> tareasAlAbrir(WidgetRef ref) async {
   }
 }
 
-void _avisar(ScaffoldMessengerState m, String texto) => m.showSnackBar(
-  SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-);
+void _avisar(BuildContext context, String texto) {
+  avisar(context, texto, tipo: TipoAviso.error);
+}
 
 final estiloContorno = OutlinedButton.styleFrom(
   foregroundColor: Estilo.azul,
+  backgroundColor: Colors.white,
   minimumSize: const Size.fromHeight(Estilo.botonAlto),
   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
   side: const BorderSide(color: Estilo.azul, width: 2),
@@ -85,7 +87,6 @@ class _BotonGuardarCopiaState extends ConsumerState<BotonGuardarCopia> {
   var _ocupado = false;
 
   Future<void> _guardar() async {
-    final messenger = ScaffoldMessenger.of(context);
     final db = ref.read(baseDatosProvider);
     final ahora = ref.read(relojProvider);
     final compartir = ref.read(compartirProvider);
@@ -102,9 +103,9 @@ class _BotonGuardarCopiaState extends ConsumerState<BotonGuardarCopia> {
         if (mounted) ref.invalidate(ultimaCopiaProvider);
       }
     } on CopiaFallo catch (e) {
-      _avisar(messenger, e.mensaje);
+      if (mounted) _avisar(context, e.mensaje);
     } catch (_) {
-      _avisar(messenger, 'No se pudo mandar la copia. Probá de nuevo.');
+      if (mounted) _avisar(context, 'No se pudo mandar la copia. Probá de nuevo.');
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -184,7 +185,6 @@ class _BotonExcelDelMesState extends ConsumerState<BotonExcelDelMes> {
   var _ocupado = false;
 
   Future<void> _excel() async {
-    final messenger = ScaffoldMessenger.of(context);
     final est = ref.read(estadisticasProvider);
     final ahora = ref.read(relojProvider)();
     final compartir = ref.read(compartirProvider);
@@ -195,7 +195,9 @@ class _BotonExcelDelMesState extends ConsumerState<BotonExcelDelMes> {
       final mes = await showDialog<DateTime>(
         context: context,
         builder: (ctx) => SimpleDialog(
-          title: const Text('¿De qué mes?'),
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('¿De qué mes?', style: TextStyle(height: 1.15)),
           children: [
             for (final m in meses)
               SimpleDialogOption(
@@ -219,7 +221,7 @@ class _BotonExcelDelMesState extends ConsumerState<BotonExcelDelMes> {
       final archivo = await guardarExcelMes(est, carpeta, mes.year, mes.month);
       await compartir(archivo, 'Excel de ${_meses[mes.month - 1]} ${mes.year}');
     } catch (_) {
-      _avisar(messenger, 'No se pudo hacer el Excel. Probá de nuevo.');
+      if (mounted) _avisar(context, 'No se pudo hacer el Excel. Probá de nuevo.');
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
