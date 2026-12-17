@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
 import 'package:tienda/ui/caja_hoy.dart';
+import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
 
@@ -68,26 +69,30 @@ void main() {
 
   testWidgets('si nunca contó, pide contar y no asume 0', (tester) async {
     await abrir(tester);
-    expect(caja(tester), 'Contá la plata para empezar');
+    expect(caja(tester), 'No contaste a la mañana');
     expect(find.text('Bs 0,00'), findsNothing);
     final antes = await tester.runAsync(movimientos);
-    await tester.tap(find.byKey(const Key('contar_la_plata')));
+    await tester.tap(find.byKey(const Key('abrir_caja')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Escribir el total nomás'));
     await tester.pumpAndSettle();
     for (final t in ['1', '0', '0']) {
+      await tester.ensureVisible(find.byKey(Key('tecla_$t')));
       await tester.tap(find.byKey(Key('tecla_$t')));
     }
     await tester.tap(find.byKey(const Key('anotar_conteo')));
     await tester.pumpAndSettle();
-    expect(find.text('Anotado. La caja empieza con Bs 100,00.'), findsOneWidget);
+    expect(find.text('Caja abierta con Bs 100,00'), findsOneWidget);
     expect(caja(tester), 'Bs 100,00');
     expect(await tester.runAsync(movimientos), antes);
+    quitarAviso(tester.element(find.byType(PantallaCajaHoy)));
   });
 
   testWidgets('muestra con cuánto empezó, lo que entró y salió, y lo que debería haber', (tester) async {
     await tester.runAsync(() async {
       final p = await libro.crearProducto('Coca', estado: EstadoProducto.activo);
       await libro.nuevoPrecio(p, esVenta: true, centavos: 1300);
-      await libro.registrarConteoCaja(10000);
+      await libro.registrarConteoCaja(10000, momento: MomentoCaja.abrir);
       ahora = 2000;
       await libro.registrarVentaVarios({p: 1});
       ahora = 3000;
@@ -100,36 +105,47 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('empece'))).data, 'Bs 100,00');
     expect(tester.widget<Text>(find.byKey(const Key('vendi'))).data, '+ Bs 13,00');
     expect(tester.widget<Text>(find.byKey(const Key('gastos'))).data, '− Bs 3,00');
-    expect(find.textContaining('Fiado: Bs 13,00. No está en la caja.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('No tocó el cajón (QR, fiado, casa)'),
+      200,
+    );
+    expect(find.text('Fiado · Cliente 1 · 1 Coca'), findsOneWidget);
   });
 
   testWidgets('contar dice justo, falta o sobra, y no corrige a escondidas', (tester) async {
-    await tester.runAsync(() => libro.registrarConteoCaja(5000));
+    await tester.runAsync(
+      () => libro.registrarConteoCaja(5000, momento: MomentoCaja.abrir),
+    );
     await abrir(tester);
     expect(caja(tester), 'Bs 50,00');
 
     Future<void> contar(List<String> teclas) async {
-      await tester.tap(find.byKey(const Key('contar_la_plata')));
+      await tester.tap(find.byKey(const Key('contar_ahora')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Escribir el total nomás'));
       await tester.pumpAndSettle();
       for (final t in teclas) {
+        await tester.ensureVisible(find.byKey(Key('tecla_$t')));
         await tester.tap(find.byKey(Key('tecla_$t')));
       }
       await tester.tap(find.byKey(const Key('anotar_conteo')));
       await tester.pumpAndSettle();
+      quitarAviso(tester.element(find.byType(PantallaCajaHoy)));
+      await tester.pump();
     }
 
     final antes = await tester.runAsync(movimientos);
     await contar(['5', '0']);
-    expect(tester.widget<Text>(find.byKey(const Key('resultado_conteo'))).data, 'Está justo');
+    expect(tester.widget<Text>(find.byKey(const Key('resultado_conteo'))).data, '¡Cuadra!');
     expect(await tester.runAsync(movimientos), antes);
 
     await contar(['4', '0']);
-    expect(tester.widget<Text>(find.byKey(const Key('resultado_conteo'))).data, 'Falta Bs 10,00');
+    expect(tester.widget<Text>(find.byKey(const Key('resultado_conteo'))).data, 'Faltan Bs 10,00');
     expect(caja(tester), 'Bs 40,00');
     expect(await tester.runAsync(movimientos), antes);
 
     await contar(['5', '0']);
-    expect(tester.widget<Text>(find.byKey(const Key('resultado_conteo'))).data, 'Sobra Bs 10,00');
+    expect(tester.widget<Text>(find.byKey(const Key('resultado_conteo'))).data, 'Sobran Bs 10,00');
     expect(caja(tester), 'Bs 50,00');
     expect(await tester.runAsync(movimientos), antes);
     expect(find.textContaining('mal'), findsNothing);
@@ -186,7 +202,7 @@ void main() {
 
   testWidgets('caja al 130 % en 360×800 no se corta', (tester) async {
     await abrir(tester, tamano: const Size(360, 800), pixel: 1, escala: 1.3);
-    expect(find.text('Contá la plata para empezar'), findsOneWidget);
+    expect(find.text('No contaste a la mañana'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

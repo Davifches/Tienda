@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'contar_caja.dart';
 import 'historial.dart';
 import 'fiado_piezas.dart' show avisoNoPudeLeer, dos;
 import 'monto.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
 import 'vender.dart' show pedirTexto;
@@ -19,44 +21,57 @@ class PantallaCajaHoy extends ConsumerStatefulWidget {
   ConsumerState<PantallaCajaHoy> createState() => _PantallaCajaHoyState();
 }
 
+class _Renglon {
+  const _Renglon(this.nombre, this.monto, {this.key, this.color, this.fuerte = false})
+    : nota = false;
+  const _Renglon.nota(this.nombre, {this.key})
+    : monto = null,
+      color = null,
+      fuerte = false,
+      nota = true;
+
+  final String nombre;
+  final String? monto;
+  final Key? key;
+  final Color? color;
+  final bool fuerte;
+  final bool nota;
+}
+
 class _CajaVista {
   const _CajaVista({
-    required this.conteo,
-    required this.mov,
+    required this.estado,
     required this.esperada,
+    required this.lineas,
+    required this.desde,
+    required this.noContaste,
+    required this.conteo,
     required this.movimientos,
     required this.enQr,
-    required this.cobrosQr,
+    required this.porQr,
   });
 
-  final ({int centavos, int fecha})? conteo;
-  final Resumen mov;
+  final EstadoCaja estado;
   final int? esperada;
+  final List<_Renglon> lineas;
+  final String? desde;
+  final bool noContaste;
+  final ({int centavos, int fecha})? conteo;
   final List<MovimientoVista> movimientos;
-
-  /// Claves (grupo, o id si no tiene grupo) de lo que se pagó en QR.
   final Set<String> enQr;
-
-  /// La parte de [Resumen.porQr] que son pagos de fiado; el resto son ventas.
-  final int cobrosQr;
+  final int porQr;
 
   bool esQr(MovimientoVista m) => enQr.contains(m.grupoId ?? m.id);
 
-  /// Lo que mueve billetes del cajón: ventas y pagos en billetes, compras y gastos.
   List<MovimientoVista> get conBilletes => [
     for (final m in movimientos)
       if (mueveBilletes(m, qr: esQr(m))) m,
   ];
 
-  /// Lo que no toca el cajón: QR, fiado y lo de la casa.
   List<MovimientoVista> get sinBilletes => [
     for (final m in movimientos)
       if (!mueveBilletes(m, qr: esQr(m))) m,
   ];
-
-  /// Las líneas de la cuenta son solo billetes, para que sumadas den «Debería haber».
-  int get ventasBilletes => mov.ventas - (mov.porQr - cobrosQr);
-  int get cobrosBilletes => mov.cobros - cobrosQr;
 }
 
 class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
@@ -78,26 +93,32 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     final libro = ref.read(libroProvider);
     final ahora = ref.read(relojProvider)();
     try {
-      final conteo = await libro.ultimoConteoCaja();
-      final desde = conteo == null ? 0 : conteo.fecha + 1;
-      final mov = await libro.resumenEntre(desde, ahora + 1);
+      final estado = await libro.cajaDelDia();
+      final (ini, _) = rangoDeHoy(ahora);
+      final conteosHoy = await libro.conteosCajaEntre(ini, ahora + 1);
+      final ultimo = await libro.ultimoConteoCaja();
       final esperada = await libro.cajaEsperada();
-      // «Lo anotado» es el MISMO tramo que el número de arriba: desde el último conteo.
-      final movimientos = await libro.movimientosEntre(desde, ahora + 1);
-      final qr = (await ref.read(estadisticasProvider).historialEntre(desde, ahora + 1))
+      final armado = await _armar(libro, ahora, estado, conteosHoy);
+      final desdeLista = ultimo == null ? 0 : ultimo.fecha + 1;
+      final movimientos = await libro.movimientosEntre(desdeLista, ahora + 1);
+      final qr = (await ref
+              .read(estadisticasProvider)
+              .historialEntre(desdeLista, ahora + 1))
           .where((v) => v.forma == 'qr')
           .toList();
+      final porQr = (await libro.resumenEntre(armado.desdeQr, ahora + 1)).porQr;
       if (!mounted || token != _token) return;
       setState(() {
         _vista = _CajaVista(
-          conteo: conteo,
-          mov: mov,
+          estado: estado,
           esperada: esperada,
+          lineas: armado.lineas,
+          desde: armado.desde,
+          noContaste: estado.tocaAbrir,
+          conteo: ultimo,
           movimientos: movimientos,
           enQr: {for (final v in qr) v.clave},
-          cobrosQr: qr
-              .where((v) => v.esCobro && !v.anulada && v.fecha >= desde)
-              .fold<int>(0, (s, v) => s + v.totalCentavos),
+          porQr: porQr,
         );
         _error = null;
       });
@@ -107,51 +128,154 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     }
   }
 
-  Future<void> _contar() async {
-    if (_contando) return; // un segundo toque no abre otra pantalla de conteo
+  Future<({List<_Renglon> lineas, String? desde, int desdeQr})> _armar(
+    Libro libro,
+    int ahora,
+    EstadoCaja estado,
+    List<ConteoCajaVista> conteosHoy,
+  ) async {
+    final lineas = <_Renglon>[];
+    final claves = <String>{};
+    final apertura = estado.apertura;
+    ConteoCajaVista? inicio;
+    var empezoHoy = false;
+    var posteriores = <ConteoCajaVista>[];
+    if (apertura != null) {
+      inicio = apertura;
+      empezoHoy = true;
+      final i = conteosHoy.indexWhere((c) => c.id == apertura.id);
+      posteriores = i < 0 ? <ConteoCajaVista>[] : conteosHoy.sublist(i + 1);
+    } else if (conteosHoy.isNotEmpty) {
+      inicio = conteosHoy.first;
+      posteriores = conteosHoy.sublist(1);
+    } else {
+      inicio = estado.anterior;
+    }
+
+    final esAnterior =
+        inicio != null && !conteosHoy.any((c) => c.id == inicio!.id);
+    if (empezoHoy && inicio != null) {
+      lineas.add(
+        _Renglon(
+          'Empezaste con',
+          textoDesdeCentavos(inicio.centavos),
+          key: const Key('empece'),
+        ),
+      );
+    } else if (inicio != null && !esAnterior) {
+      _nota(lineas, claves, _contaste(inicio));
+    } else if (inicio != null) {
+      lineas.add(
+        _Renglon(
+          'Había',
+          textoDesdeCentavos(inicio.centavos),
+          key: const Key('base_conteo'),
+        ),
+      );
+    }
+
+    var cursor = inicio == null ? 0 : inicio.fecha + 1;
+    for (final c in posteriores) {
+      await _efectivo(libro, cursor, c.fecha + 1, lineas, claves);
+      _nota(lineas, claves, _contaste(c));
+      cursor = c.fecha + 1;
+    }
+    await _efectivo(libro, cursor, ahora + 1, lineas, claves);
+    return (
+      lineas: lineas,
+      desde: esAnterior ? _desdeCuando(inicio.fecha) : null,
+      desdeQr: inicio == null ? 0 : inicio.fecha + 1,
+    );
+  }
+
+  void _nota(List<_Renglon> lineas, Set<String> claves, String texto) {
+    lineas.add(
+      _Renglon.nota(
+        texto,
+        key: claves.add('conteo_medio') ? const Key('conteo_medio') : null,
+      ),
+    );
+  }
+
+  Future<void> _efectivo(
+    Libro libro,
+    int desde,
+    int hasta,
+    List<_Renglon> lineas,
+    Set<String> claves,
+  ) async {
+    if (hasta <= desde) return;
+    final m = await libro.resumenEntre(desde, hasta);
+    final hist = await ref.read(estadisticasProvider).historialEntre(desde, hasta);
+    final cobrosQr = hist
+        .where((v) => v.forma == 'qr' && v.esCobro && !v.anulada)
+        .fold<int>(0, (s, v) => s + v.totalCentavos);
+    final ventasB = m.ventas - (m.porQr - cobrosQr);
+    final cobrosB = m.cobros - cobrosQr;
+    void poner(String nombre, int centavos, String clave, String texto, Color color) {
+      if (centavos <= 0) return;
+      lineas.add(
+        _Renglon(
+          nombre,
+          texto,
+          key: claves.add(clave) ? Key(clave) : null,
+          color: color,
+        ),
+      );
+    }
+
+    poner(
+      'Vendiste en billetes',
+      ventasB,
+      'vendi',
+      '+ ${textoDesdeCentavos(ventasB)}',
+      Estilo.cobrar,
+    );
+    poner(
+      'Te pagaron fiado',
+      cobrosB,
+      'cobros',
+      '+ ${textoDesdeCentavos(cobrosB)}',
+      Estilo.cobrar,
+    );
+    poner(
+      'Compraste',
+      m.compras,
+      'compras',
+      '− ${textoDesdeCentavos(m.compras)}',
+      Estilo.deuda,
+    );
+    poner(
+      'Gastaste',
+      m.gastos,
+      'gastos',
+      '− ${textoDesdeCentavos(m.gastos)}',
+      Estilo.deuda,
+    );
+  }
+
+  String _contaste(ConteoCajaVista c) {
+    final d = DateTime.fromMillisecondsSinceEpoch(c.fecha);
+    return 'Contaste ${textoDesdeCentavos(c.centavos)} a las ${dos(d.hour)}:${dos(d.minute)}';
+  }
+
+  Future<void> _ir(MomentoCaja momento) async {
+    if (_contando) return;
     _contando = true;
     try {
-      await _contarUna();
+      final r = await Navigator.push<ResultadoConteo>(
+        context,
+        MaterialPageRoute<ResultadoConteo>(
+          builder: (_) => PantallaContarCaja(momento: momento),
+        ),
+      );
+      if (!mounted || r == null) return;
+      if (r.frase != null) setState(() => _resultado = r.frase);
+      refrescarTodo(ref);
+      await _cargar();
     } finally {
       _contando = false;
     }
-  }
-
-  Future<void> _contarUna() async {
-    final escrito = await Navigator.push<int>(
-      context,
-      MaterialPageRoute<int>(
-        builder: (_) => const PantallaEscribirMonto(
-          titulo: 'Contar la plata',
-          ayuda: 'Escribí lo que hay. Si no hay nada, poné 0.',
-          boton: 'Anotar el conteo',
-          botonKey: Key('anotar_conteo'),
-        ),
-      ),
-    );
-    if (escrito == null || !mounted) return;
-    if (escrito < 0) return;
-    final libro = ref.read(libroProvider);
-    final antes = await libro.cajaEsperada();
-    try {
-      await libro.registrarConteoCaja(escrito);
-    } on ReglaRota catch (e) {
-      if (mounted) _aviso(e.mensaje);
-      return;
-    }
-    refrescarTodo(ref);
-    final mensaje = antes == null
-        ? 'Anotado. La caja empieza con ${textoDesdeCentavos(escrito)}.'
-        : _frase(diferenciaCaja(contado: escrito, esperado: antes));
-    if (!mounted) return;
-    setState(() => _resultado = mensaje);
-    await _cargar();
-  }
-
-  String _frase(int diferencia) {
-    if (diferencia == 0) return 'Está justo';
-    if (diferencia < 0) return 'Falta ${textoDesdeCentavos(-diferencia)}';
-    return 'Sobra ${textoDesdeCentavos(diferencia)}';
   }
 
   Future<void> _anular(MovimientoVista m) async {
@@ -166,7 +290,6 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
 
   Future<void> _anularUno(MovimientoVista m) async {
     final conteo = _vista?.conteo;
-    // Lo pagado en QR nunca estuvo en la caja: anularlo no obliga a contar de nuevo.
     final anterior =
         _vista?.esQr(m) != true &&
         conteo != null &&
@@ -192,7 +315,8 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       await _cargar();
       if (!mounted) return;
       if (!anterior) {
-        _aviso(
+        avisar(
+          context,
           grupo == null
               ? 'Anulado. Queda en el historial.'
               : 'Se anuló la venta entera. Queda en el historial.',
@@ -200,13 +324,12 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
         return;
       }
       final contar = await preguntarSiContarDeNuevo(context);
-      if (contar && mounted) await _contar();
+      if (contar && mounted) await _ir(MomentoCaja.otro);
     } on ReglaRota catch (e) {
-      if (mounted) _aviso(e.mensaje);
+      if (mounted) avisar(context, e.mensaje, tipo: TipoAviso.error);
     } catch (_) {
-      // Un segundo Anular choca con el índice de la base: no se rompe la pantalla.
       if (mounted) {
-        _aviso('Eso ya está anulado.');
+        avisar(context, 'Eso ya está anulado.', tipo: TipoAviso.atencion);
         await _cargar();
       }
     }
@@ -218,15 +341,8 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       MaterialPageRoute<bool>(builder: (_) => const PantallaHistorial()),
     );
     if (!mounted) return;
-    // Allá se pudo anular algo.
     await _cargar();
-    if (contar == true && mounted) await _contar();
-  }
-
-  void _aviso(String texto) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-    );
+    if (contar == true && mounted) await _ir(MomentoCaja.otro);
   }
 
   @override
@@ -247,8 +363,69 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
-                      _encabezado(v),
-                      if (v.conteo != null) _desglose(v),
+                      if (v.noContaste)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: Text(
+                            'No contaste a la mañana',
+                            key: v.esperada == null
+                                ? const Key('caja_esperada')
+                                : const Key('no_contaste'),
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                              color: Estilo.textoOscuro,
+                            ),
+                          ),
+                        ),
+                      if (v.desde != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                          child: Text(
+                            v.desde!,
+                            key: const Key('desde_conteo'),
+                            style: const TextStyle(
+                              fontSize: 19,
+                              color: Estilo.textoOscuro,
+                            ),
+                          ),
+                        ),
+                      if (v.lineas.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: Column(
+                            children: [for (final r in v.lineas) _renglon(r)],
+                          ),
+                        ),
+                      if (v.esperada != null) ...[
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: Divider(color: Estilo.azul, thickness: 3),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                          child: _renglon(
+                            _Renglon(
+                              'Debería haber',
+                              textoDesdeCentavos(v.esperada!),
+                              key: const Key('caja_esperada'),
+                              fuerte: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (v.porQr > 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: Text(
+                            'Por QR: ${textoDesdeCentavos(v.porQr)} (no está en el cajón)',
+                            key: const Key('por_qr'),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              color: Estilo.textoOscuro,
+                            ),
+                          ),
+                        ),
                       if (_resultado != null)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -262,91 +439,63 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             ),
                           ),
                         ),
+                      if (v.estado.tocaAbrir || v.estado.tocaCerrar)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          child: FilledButton(
+                            key: Key(
+                              v.estado.tocaAbrir ? 'abrir_caja' : 'cerrar_caja',
+                            ),
+                            style: botonGrande(Estilo.azul, Colors.white, letra: 26),
+                            onPressed: () => _ir(
+                              v.estado.tocaAbrir
+                                  ? MomentoCaja.abrir
+                                  : MomentoCaja.cerrar,
+                            ),
+                            child: Text(
+                              v.estado.tocaAbrir
+                                  ? 'Abrir la caja'
+                                  : 'Cerrar la caja',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: FilledButton(
-                          key: const Key('contar_la_plata'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Estilo.azul,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size.fromHeight(80),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        child: OutlinedButton(
+                          key: const Key('contar_ahora'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Estilo.azul,
+                            minimumSize: Size.fromHeight(altoConLetra(context, 60)),
+                            side: const BorderSide(color: Estilo.azul, width: 2),
                             textStyle: const TextStyle(
-                              fontSize: 26,
+                              fontSize: 20,
                               fontWeight: FontWeight.w800,
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
                           ),
-                          onPressed: _contar,
-                          child: const Text('Contar la plata'),
+                          onPressed: () => _ir(MomentoCaja.otro),
+                          child: const Text('Contar ahora', textAlign: TextAlign.center),
                         ),
                       ),
-                      if (v.mov.porQr > 0)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            'Por QR: ${textoDesdeCentavos(v.mov.porQr)}. No está en la caja.',
-                            key: const Key('por_qr'),
-                            style: const TextStyle(
-                              fontSize: 18,
-                              color: Estilo.textoOscuro,
-                            ),
-                          ),
-                        ),
-                      if (v.mov.fiado > 0)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            'Fiado: ${textoDesdeCentavos(v.mov.fiado)}. No está en la caja.',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              color: Estilo.textoOscuro,
-                            ),
-                          ),
-                        ),
-                      if (v.mov.consumoPropio > 0)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            'Para la casa: ${textoDesdeCentavos(v.mov.consumoPropio)}. No está en la caja.',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              color: Estilo.textoOscuro,
-                            ),
-                          ),
-                        ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                         child: OutlinedButton(
                           key: const Key('ver_historial'),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: Colors.white,
                             foregroundColor: Estilo.azul,
-                            minimumSize: const Size.fromHeight(64),
-                            side: const BorderSide(
-                              color: Estilo.azul,
-                              width: 2,
-                            ),
+                            minimumSize: Size.fromHeight(altoConLetra(context, 60)),
+                            side: const BorderSide(color: Estilo.azul, width: 2),
                             textStyle: const TextStyle(
                               fontSize: 21,
                               fontWeight: FontWeight.w800,
                             ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
                           ),
                           onPressed: _abrirHistorial,
-                          child: const Text('Ver historial'),
+                          child: const Text(
+                            'Ver lo que anoté',
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ),
                       _tituloLista(
@@ -378,115 +527,25 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     );
   }
 
-  Widget _encabezado(_CajaVista v) {
-    final conocida = v.esperada != null;
-    return Container(
-      width: double.infinity,
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-      child: conocida
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Debería haber',
-                  style: TextStyle(fontSize: 21, color: Estilo.textoOscuro),
-                ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    textoDesdeCentavos(v.esperada!),
-                    key: const Key('caja_esperada'),
-                    style: const TextStyle(
-                      fontSize: 52,
-                      fontWeight: FontWeight.w800,
-                      color: Estilo.textoOscuro,
-                    ),
-                  ),
-                ),
-                if (v.conteo != null)
-                  Text(
-                    'Plata del cajón. ${_desdeCuando(v.conteo!.fecha)}',
-                    key: const Key('desde_conteo'),
-                    style: const TextStyle(fontSize: 19, color: Estilo.textoOscuro),
-                  ),
-              ],
-            )
-          : const Text(
-              'Contá la plata para empezar',
-              key: Key('caja_esperada'),
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: Estilo.textoOscuro,
-              ),
-            ),
-    );
-  }
-
-  Widget _desglose(_CajaVista v) {
-    final c = v.conteo!;
-    final m = v.mov;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Column(
-        children: [
-          _linea(
-            'Empecé con',
-            textoDesdeCentavos(c.centavos),
-            key: const Key('empece'),
+  Widget _renglon(_Renglon r) {
+    if (r.nota) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          r.nombre,
+          key: r.key,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: Estilo.textoOscuro,
           ),
-          if (v.ventasBilletes > 0)
-            _linea(
-              'Vendí',
-              '+ ${textoDesdeCentavos(v.ventasBilletes)}',
-              key: const Key('vendi'),
-              color: Estilo.cobrar,
-            ),
-          if (v.cobrosBilletes > 0)
-            _linea(
-              'Me pagaron fiado',
-              '+ ${textoDesdeCentavos(v.cobrosBilletes)}',
-              key: const Key('cobros'),
-              color: Estilo.cobrar,
-            ),
-          if (m.compras > 0)
-            _linea(
-              'Compré mercadería',
-              '− ${textoDesdeCentavos(m.compras)}',
-              key: const Key('compras'),
-              color: Estilo.deuda,
-            ),
-          if (m.gastos > 0)
-            _linea(
-              'Gasté',
-              '− ${textoDesdeCentavos(m.gastos)}',
-              key: const Key('gastos'),
-              color: Estilo.deuda,
-            ),
-          const Divider(color: Estilo.azul, thickness: 3),
-          _linea(
-            'Debería haber',
-            textoDesdeCentavos(v.esperada ?? c.centavos),
-            fuerte: true,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _linea(
-    String nombre,
-    String monto, {
-    Key? key,
-    Color? color,
-    bool fuerte = false,
-  }) {
+        ),
+      );
+    }
     final estilo = TextStyle(
-      fontSize: fuerte ? 22 : 21,
+      fontSize: r.fuerte ? 22 : 21,
       fontWeight: FontWeight.w800,
-      color: color ?? Estilo.textoOscuro,
+      color: r.color ?? Estilo.textoOscuro,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -494,15 +553,15 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
         children: [
           Expanded(
             child: Text(
-              nombre,
+              r.nombre,
               style: const TextStyle(fontSize: 21, color: Estilo.textoOscuro),
             ),
           ),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              monto,
-              key: key,
+              r.monto!,
+              key: r.key,
               textAlign: TextAlign.end,
               style: estilo,
             ),
@@ -549,7 +608,6 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
 
   static String _hora(DateTime d) => '${dos(d.hour)}:${dos(d.minute)}';
 
-  /// «Desde que contaste el lunes 14» (o «hoy a las 15:30»): el tramo que suma el número de arriba.
   String _desdeCuando(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
     final hoy = DateTime.fromMillisecondsSinceEpoch(ref.read(relojProvider)());
@@ -576,7 +634,6 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     'diciembre',
   ];
 
-  /// «lun 14 · 15:30»: cada fila dice cuándo se anotó.
   static String _cuando(int? ms) {
     if (ms == null) return 'sin día';
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
