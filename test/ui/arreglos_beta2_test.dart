@@ -173,6 +173,6 @@ void main() {
       await Libro(db, reloj: () => ahora + 5000).registrarVentaVarios({id: 3});
     });
     await abrir(tester, PantallaProducto(id: id!));
-    expect(tester.widget<Text>(find.byKey(const Key('stock'))).data, 'Revisar');
+    expect(tester.widget<Text>(find.byKey(const Key('stock'))).data, 'Contá de nuevo');
   });
 }

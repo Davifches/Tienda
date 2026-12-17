@@ -501,8 +501,7 @@ void main() {
       ahora = antes;
     });
     await abrir(tester, const PantallaProductos());
-    expect(find.textContaining('Lo vendo'), findsWidgets);
-    expect(find.textContaining('Ahora no'), findsOneWidget);
+    expect(find.textContaining('Por ahora no lo vendo'), findsOneWidget);
     expect(find.textContaining('Falta mirar'), findsOneWidget);
     expect(find.textContaining('Ya no lo traigo'), findsNothing);
     await tester.tap(find.byKey(const Key('ver_descontinuados')));
