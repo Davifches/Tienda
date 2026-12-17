@@ -557,6 +557,12 @@ class _PantallaLlegoState extends ConsumerState<PantallaLlego> {
     ];
   }
 
+  Future<void> _escribir(_Linea l) async {
+    final r = await escribirCantidad(context, inicial: l.cantidad);
+    if (r == null || r.numero == null || !mounted) return;
+    setState(() => l.cantidad = r.numero);
+  }
+
   Widget _renglon(_Linea l) {
     final n = l.cantidad;
     return Card(
@@ -597,14 +603,7 @@ class _PantallaLlegoState extends ConsumerState<PantallaLlego> {
             Row(
               children: [
                 signoCantidad('−', Key('menos_${l.id}'), () => _restar(l)),
-                Expanded(
-                  child: Text(
-                    n == null ? '?' : '$n',
-                    key: Key('cant_${l.id}'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
-                  ),
-                ),
+                Expanded(child: numeroCantidad(l.id, n, () => _escribir(l))),
                 signoCantidad('+', Key('mas_${l.id}'), () => _sumar(l)),
               ],
             ),

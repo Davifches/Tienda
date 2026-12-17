@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
+import '../datos/orden.dart';
 import '../dinero/cajon.dart';
 import '../dinero/dinero.dart';
+import 'piezas/ordenar.dart';
 import 'cobrar.dart';
 import 'cuenta_venta.dart';
 import 'estantes.dart';
@@ -105,7 +107,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     final libro = ref.read(libroProvider);
     final texto = _buscar.text;
     try {
-      final List<ProductoVista> lista;
+      List<ProductoVista> lista;
       var sinHabituales = false;
       if (texto.trim().isNotEmpty) {
         lista = await libro.buscarProductos(
@@ -129,6 +131,22 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
             if (!ids.contains(p.id)) p,
         ];
         sinHabituales = lista.isEmpty;
+      }
+      final idOrden = ordenRecordado('vender');
+      if (idOrden != null) {
+        if (idOrden == Orden.masHay.name) {
+          if (!mounted || token != _token) return;
+          setState(() => _lista = null);
+        }
+        lista = await aplicarOrdenProductos(
+          lista: lista,
+          ordenId: idOrden,
+          busqueda: texto,
+          siBuscaSinElegir: false,
+          estadisticas: ref.read(estadisticasProvider),
+          libro: libro,
+          ahora: ref.read(relojProvider)(),
+        );
       }
       if (!mounted || token != _token) return;
       ref.read(ventaProvider.notifier).recordar(lista);
@@ -582,6 +600,12 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
                   activo: false,
                   onTap: _abrirMonto,
                 ),
+                BotonOrdenar(
+                  pantalla: 'vender',
+                  opciones: opcionesProducto,
+                  chico: true,
+                  alElegir: (_) => _cargar(),
+                ),
               ],
             ),
           )),
@@ -691,7 +715,25 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
         ),
       );
     }
-    if (_lista == null) return const Center(child: CircularProgressIndicator());
+    if (_lista == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            if (ordenRecordado('vender') == Orden.masHay.name) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Cargando las cantidades…',
+                key: Key('cargando_stock'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     if (mostrarEstantes) {
       return GrillaEstantes(
         alElegir: (nombre) {

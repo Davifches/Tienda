@@ -9,6 +9,7 @@ import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
+import 'todo_vendido.dart';
 import 'vender.dart' show pedirTexto;
 
 /// Aviso después de anular algo que ya estaba dentro del último conteo (D-40):
@@ -43,6 +44,45 @@ String _hora(int ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms);
   String dos(int n) => n.toString().padLeft(2, '0');
   return '${dos(d.hour)}:${dos(d.minute)}';
+}
+
+const _diasLargos = [
+  'lunes',
+  'martes',
+  'miércoles',
+  'jueves',
+  'viernes',
+  'sábado',
+  'domingo',
+];
+const _mesesLargos = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+String _fechaLarga(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  final dia = _diasLargos[d.weekday - 1];
+  final texto = '$dia ${d.day} de ${_mesesLargos[d.month - 1]} de ${d.year} · ${_hora(ms)}';
+  return texto[0].toUpperCase() + texto.substring(1);
+}
+
+/// «2 × Bs 13,00 = Bs 26,00». Sin cantidad o sin precio, no se arma.
+String? _ecuacion(LineaHistorial l) {
+  final n = l.cantidad;
+  final precio = l.precioCentavos;
+  if (n == null || precio == null || n <= 0) return null;
+  return '$n × ${textoDesdeCentavos(precio)} = ${textoDesdeCentavos(l.montoCentavos)}';
 }
 
 /// 'billetes', 'qr' o 'fiado', como lo dice [VentaHistorial.forma].
@@ -101,8 +141,9 @@ class PantallaHistorial extends ConsumerStatefulWidget {
 }
 
 class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
-  /// Un momento del día que se mira. Empieza en hoy.
+  /// Un momento del período que se mira. Empieza en hoy.
   late int _momento = ref.read(relojProvider)();
+  Periodo _periodo = Periodo.dia;
 
   /// 'todo', 'billetes', 'qr' o 'fiado'.
   String _filtro = 'todo';
@@ -117,9 +158,49 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _cargar());
   }
 
+  (int, int) _rango() {
+    final d = DateTime.fromMillisecondsSinceEpoch(_momento);
+    switch (_periodo) {
+      case Periodo.dia:
+        return rangoDeHoy(_momento);
+      case Periodo.semana:
+        final lunes = DateTime(d.year, d.month, d.day - (d.weekday - DateTime.monday));
+        return (
+          lunes.millisecondsSinceEpoch,
+          DateTime(lunes.year, lunes.month, lunes.day + 7).millisecondsSinceEpoch,
+        );
+      case Periodo.mes:
+        return (
+          DateTime(d.year, d.month).millisecondsSinceEpoch,
+          DateTime(d.year, d.month + 1).millisecondsSinceEpoch,
+        );
+    }
+  }
+
+  void _elegirPeriodo(Periodo p) {
+    if (p == _periodo) return;
+    setState(() {
+      _periodo = p;
+      _ventas = null;
+      _anterior = null;
+      _siguiente = null;
+    });
+    _cargar();
+  }
+
+  Future<void> _verTodo() {
+    final (desde, hasta) = _rango();
+    return Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PantallaTodoVendido(periodo: _periodo, desde: desde, hasta: hasta),
+      ),
+    );
+  }
+
   Future<void> _cargar() async {
     final token = ++_token;
-    final (desde, hasta) = rangoDeHoy(_momento);
+    final (desde, hasta) = _rango();
     final fin = ref.read(relojProvider)() + 1;
     try {
       final ventas = await ref
@@ -182,39 +263,60 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
     await _cargar();
   }
 
+  static const _dias = [
+    'lunes',
+    'martes',
+    'miércoles',
+    'jueves',
+    'viernes',
+    'sábado',
+    'domingo',
+  ];
+  static const _meses = [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ];
+
+  String _tituloPeriodo() {
+    if (_periodo == Periodo.dia) return _dia();
+    if (_periodo == Periodo.mes) {
+      final d = DateTime.fromMillisecondsSinceEpoch(_momento);
+      final mes = _meses[d.month - 1];
+      return '${mes[0].toUpperCase()}${mes.substring(1)} de ${d.year}';
+    }
+    final (desde, hasta) = _rango();
+    final a = DateTime.fromMillisecondsSinceEpoch(desde);
+    final b = DateTime.fromMillisecondsSinceEpoch(hasta).subtract(const Duration(days: 1));
+    if (a.month == b.month && a.year == b.year) {
+      return 'Del ${a.day} al ${b.day} de ${_meses[a.month - 1]}';
+    }
+    if (a.year == b.year) {
+      return 'Del ${a.day} de ${_meses[a.month - 1]} al ${b.day} de ${_meses[b.month - 1]}';
+    }
+    return 'Del ${a.day} de ${_meses[a.month - 1]} de ${a.year} '
+        'al ${b.day} de ${_meses[b.month - 1]} de ${b.year}';
+  }
+
   String _dia() {
-    const dias = [
-      'lunes',
-      'martes',
-      'miércoles',
-      'jueves',
-      'viernes',
-      'sábado',
-      'domingo',
-    ];
-    const meses = [
-      'enero',
-      'febrero',
-      'marzo',
-      'abril',
-      'mayo',
-      'junio',
-      'julio',
-      'agosto',
-      'septiembre',
-      'octubre',
-      'noviembre',
-      'diciembre',
-    ];
     final d = DateTime.fromMillisecondsSinceEpoch(_momento);
     final hoy = DateTime.fromMillisecondsSinceEpoch(ref.read(relojProvider)());
-    final nombre = '${dias[d.weekday - 1]} ${d.day}';
+    final nombre = '${_dias[d.weekday - 1]} ${d.day}';
     bool es(DateTime x) =>
         x.year == d.year && x.month == d.month && x.day == d.day;
     if (es(hoy)) return 'Hoy, $nombre';
     if (es(DateTime(hoy.year, hoy.month, hoy.day - 1))) return 'Ayer, $nombre';
     final anio = d.year == hoy.year ? '' : ' de ${d.year}';
-    final texto = '$nombre de ${meses[d.month - 1]}$anio';
+    final texto = '$nombre de ${_meses[d.month - 1]}$anio';
     return texto[0].toUpperCase() + texto.substring(1);
   }
 
@@ -225,6 +327,7 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
       body: Column(
         children: [
           const EncabezadoPantalla(titulo: 'Historial'),
+          _periodos(),
           Expanded(child: _cuerpo()),
         ],
       ),
@@ -236,10 +339,10 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Row(
               children: [
-                _botonDia('Día anterior', const Key('dia_anterior'), _anterior),
+                _botonDia('Anterior', const Key('dia_anterior'), _anterior),
                 const SizedBox(width: 8),
                 _botonDia(
-                  'Día siguiente',
+                  'Siguiente',
                   const Key('dia_siguiente'),
                   _siguiente,
                 ),
@@ -251,7 +354,58 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
     );
   }
 
-  /// Salta al día con ventas más cercano. Apagado si no hay ninguno para ese lado.
+  Widget _periodos() {
+    Widget boton(String texto, Periodo p) {
+      final activo = _periodo == p;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Semantics(
+            selected: activo,
+            child: FilledButton(
+              key: Key('periodo_${p.name}'),
+              style: FilledButton.styleFrom(
+                backgroundColor: activo ? Estilo.azul : Colors.white,
+                foregroundColor: activo ? Colors.white : Estilo.azul,
+                minimumSize: const Size(0, 60),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => _elegirPeriodo(p),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  texto,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    decoration: activo ? TextDecoration.underline : null,
+                    decorationColor: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        child: Row(
+          children: [
+            boton('Día', Periodo.dia),
+            boton('Semana', Periodo.semana),
+            boton('Mes', Periodo.mes),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Salta al período con ventas más cercano. Apagado si no hay ninguno para ese lado.
   Widget _botonDia(String texto, Key key, int? destino) => Expanded(
     child: OutlinedButton(
       key: key,
@@ -285,42 +439,98 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
         ? ventas
         : ventas.where((v) => v.forma == _filtro).toList();
     return CustomScrollView(
+      primary: false,
       slivers: [
-        SliverToBoxAdapter(child: _filtros(ventas)),
         SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Text(
-              _dia(),
-              key: const Key('dia_historial'),
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: Estilo.textoOscuro,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _filtros(ventas),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Text(
+                  _tituloPeriodo(),
+                  key: const Key('dia_historial'),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Estilo.textoOscuro,
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
-        if (lista.isEmpty)
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text('Nada anotado.', style: TextStyle(fontSize: 20)),
-            ),
-          ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-          sliver: SliverList.builder(
-            itemCount: lista.length,
-            itemBuilder: (_, i) =>
-                _FilaVenta(venta: lista[i], alTocar: () => _abrir(lista[i])),
+              if (lista.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Text('Nada anotado.', style: TextStyle(fontSize: 20)),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _filas(lista),
+                  ),
+                ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  /// Cada filtro lleva su total del día, así se ve todo sin tocar nada.
+  bool _cuentaComoVenta(VentaHistorial v) => !v.anulada && !v.esCobro && !v.deudaDeAntes;
+
+  List<Widget> _filas(List<VentaHistorial> lista) {
+    final bloques = <Widget>[];
+    if (_periodo == Periodo.dia) {
+      for (final v in lista) {
+        bloques.add(_FilaVenta(venta: v, alTocar: () => _abrir(v)));
+      }
+    } else {
+      int? dia;
+      final delDia = <VentaHistorial>[];
+      void cerrar() {
+        if (dia == null) return;
+        bloques.add(_encabezadoDia(dia, delDia.toList()));
+        for (final v in delDia) {
+          bloques.add(_FilaVenta(venta: v, alTocar: () => _abrir(v)));
+        }
+        delDia.clear();
+      }
+
+      for (final v in lista) {
+        final d = DateTime.fromMillisecondsSinceEpoch(v.fecha);
+        final inicio = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch;
+        if (inicio != dia) {
+          cerrar();
+          dia = inicio;
+        }
+        delDia.add(v);
+      }
+      cerrar();
+    }
+    return bloques;
+  }
+
+  Widget _encabezadoDia(int dia, List<VentaHistorial> ventas) {
+    final cuentas = ventas.where(_cuentaComoVenta).toList();
+    final n = cuentas.length;
+    final plata = cuentas.fold<int>(0, (s, v) => s + v.totalCentavos);
+    final d = DateTime.fromMillisecondsSinceEpoch(dia);
+    final nombre = '${_dias[d.weekday - 1]} ${d.day}';
+    final titulo = '${nombre[0].toUpperCase()}${nombre.substring(1)} · '
+        '$n ${n == 1 ? 'venta' : 'ventas'} · ${textoDesdeCentavos(plata)}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+      child: Text(
+        titulo,
+        key: Key('grupo_$dia'),
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+      ),
+    );
+  }
+
+  /// Cada filtro lleva su total del período, así se ve todo sin tocar nada.
   Widget _filtros(List<VentaHistorial> ventas) {
     final totales = Estadisticas.totalesPorForma(ventas);
     final cobrado = ventas
@@ -406,7 +616,34 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
                 style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
               ),
             ),
+          _promedio(ventas),
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const Key('ver_lo_vendido'),
+            style: botonGrande(Estilo.azul, Colors.white, letra: 18),
+            onPressed: _verTodo,
+            child: const Text(
+              'Ver todo lo que vendiste',
+              textAlign: TextAlign.center,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  /// Promedio del período, en centavos enteros. No cuenta lo anulado, el cobro ni la deuda vieja.
+  Widget _promedio(List<VentaHistorial> ventas) {
+    final cuentas = ventas.where(_cuentaComoVenta).toList();
+    if (cuentas.isEmpty) return const SizedBox.shrink();
+    final suma = cuentas.fold<int>(0, (s, v) => s + v.totalCentavos);
+    final n = cuentas.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+      child: Text(
+        '$n ${n == 1 ? 'venta' : 'ventas'} · en promedio ${textoDesdeCentavos(suma ~/ n)}',
+        key: const Key('promedio_ventas'),
+        style: const TextStyle(fontSize: 18, color: Estilo.textoOscuro),
       ),
     );
   }
@@ -422,11 +659,32 @@ class _FilaVenta extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = venta;
     final raya = v.anulada ? TextDecoration.lineThrough : null;
+    final hora = _hora(v.fecha);
     final detalle = [
-      _hora(v.fecha),
+      hora,
       if (v.forma == 'fiado' && v.cuenta != null) v.cuenta!,
       if (v.anulada) 'Anulada',
     ].join(' · ');
+    final estiloTitulo = TextStyle(
+      fontSize: 20,
+      fontWeight: FontWeight.w700,
+      height: 1.15,
+      color: Estilo.textoOscuro,
+      decoration: raya,
+    );
+    final resumen = _titulo(v);
+    // La hora queda en su propio texto cuando es el único detalle: las pruebas la buscan así.
+    final Widget cabeza = v.numero == null
+        ? Text(resumen, style: estiloTitulo)
+        : detalle == hora
+        ? Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('Venta ${v.numero} · ', style: estiloTitulo),
+              Text(hora, style: estiloTitulo),
+            ],
+          )
+        : Text('Venta ${v.numero} · $hora', style: estiloTitulo);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -446,26 +704,21 @@ class _FilaVenta extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          _titulo(v),
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            height: 1.15,
-                            color: Estilo.textoOscuro,
-                            decoration: raya,
+                        cabeza,
+                        if (v.numero != null) ...[
+                          const SizedBox(height: 3),
+                          Text(resumen, style: estiloTitulo),
+                        ],
+                        if (v.numero == null || detalle != hora) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            detalle,
+                            style: TextStyle(
+                              fontSize: 18,
+                              color: v.anulada ? Estilo.deuda : Estilo.textoOscuro,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          detalle,
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: v.anulada
-                                ? Estilo.deuda
-                                : Estilo.textoOscuro,
-                          ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -524,6 +777,15 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
   void initState() {
     super.initState();
     _leerPago();
+  }
+
+  ({int recibido, int vuelto})? _pagoVisto(VentaHistorial v) {
+    final recibido = v.recibidoCentavos;
+    if (recibido != null) {
+      final suma = v.lineas.fold<int>(0, (s, l) => s + l.montoCentavos);
+      return (recibido: recibido, vuelto: recibido - suma);
+    }
+    return _pago;
   }
 
   /// Con cuánto le pagaron y qué vuelto dio. Si no se sabe (ventas viejas, QR, fiado), no se muestra nada.
@@ -595,7 +857,11 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          EncabezadoPantalla(titulo: v.esCobro ? 'Pago de fiado' : 'Venta'),
+          EncabezadoPantalla(
+            titulo: v.numero != null
+                ? 'Venta ${v.numero}'
+                : (v.esCobro ? 'Pago de fiado' : 'Venta'),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 16),
@@ -633,6 +899,11 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
           ),
         ),
         Text(
+          _fechaLarga(v.fecha),
+          key: const Key('fecha_venta'),
+          style: const TextStyle(fontSize: 20, color: Estilo.textoOscuro),
+        ),
+        Text(
           '${_hora(v.fecha)} · ${_como(v.forma)}',
           key: const Key('como_pago'),
           style: TextStyle(
@@ -642,7 +913,7 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
           ),
         ),
         if (v.cuenta != null) Text(v.cuenta!, style: texto),
-        if (_pago case final p?)
+        if (_pagoVisto(v) case final p?)
           Text(
             p.vuelto == 0
                 ? 'Te pagó justo'
@@ -676,11 +947,18 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Text(
-              _esSuelto(l) || l.cantidad == null
-                  ? _nombre(l)
-                  : '${l.cantidad} ${_nombre(l)}',
-              style: texto,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _esSuelto(l) || l.cantidad == null
+                      ? _nombre(l)
+                      : '${l.cantidad} ${_nombre(l)}',
+                  style: texto,
+                ),
+                if (_ecuacion(l) case final eq?)
+                  Text(eq, style: texto),
+              ],
             ),
           ),
           const SizedBox(width: 12),

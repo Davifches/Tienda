@@ -104,15 +104,18 @@ void main() {
   tearDown(() => db.close());
 
   test(
-    'las siete hojas, y los totales coinciden con Cómo va y el historial',
+    'las hojas, y los totales coinciden con Cómo va y el historial',
     () async {
       final x = leer(await armarExcelMes(est, 2026, 12));
       expect(x.keys, [
+        'Ventas',
         'Por día',
         'Por semana',
         'Productos',
         'Vendido por día',
         'Caja',
+        'Plata de la caja',
+        'Mercadería',
         'Fiado',
         'Anotaciones',
       ]);
