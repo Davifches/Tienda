@@ -1,16 +1,30 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/estadisticas.dart';
 import '../datos/libro.dart';
 import 'mercaderia.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
+import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
 
 const _gris = Color(0xFF4A5068);
 
-/// «Contar 5»: los más vendidos que no se contaron en 7 días, de a uno.
-/// Se puede saltar uno o dejarlo: cada conteo queda anotado al tocarlo.
+/// Lo que se le dice de un producto, antes de contar. Sin inventar un 0.
+String fraseConteo(ConsejoConteo c) {
+  final nombre = nombreVisible(c.producto.nombre);
+  if (c.stock != null && c.stock! < 0) {
+    return 'Te conviene contar $nombre: se vendió más de lo contado.';
+  }
+  if (c.vendidosSemana > 0) {
+    return 'Te conviene contar $nombre: vendiste ${c.vendidosSemana} esta semana';
+  }
+  return 'Te conviene contar $nombre: vendiste ${c.vendidos30} en 30 días';
+}
+
+/// «Repasar cantidades»: de a un producto. «Después» lo deja para mañana.
+/// Al terminar lo aconsejado: «Por hoy está bien» y un buscador.
 class PantallaContar extends ConsumerStatefulWidget {
   const PantallaContar({super.key});
 
@@ -19,12 +33,15 @@ class PantallaContar extends ConsumerStatefulWidget {
 }
 
 class _PantallaContarState extends ConsumerState<PantallaContar> {
-  static const _maximo = 999999; // lo mismo que deja escribir el teclado
+  static const _maximo = 999999;
 
-  List<ProductoVista>? _lista;
-  Map<String, int?> _stock = const {};
-  var _indice = 0;
-  var _contados = 0;
+  ConsejoConteo? _consejo;
+  ProductoVista? _contando;
+  int? _stock;
+  var _volverAlFin = false;
+  var _fin = false;
+  var _listo = false;
+  String? _errorCarga;
 
   /// NULL = todavía no dijo cuántas quedan: se ve «?», nunca un 0 inventado.
   int? _cantidad;
@@ -32,35 +49,62 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
   var _ocupado = false;
   String? _error;
 
+  final _buscar = TextEditingController();
+  var _busquedaId = 0;
+  List<ProductoVista> _resultados = [];
+
   @override
   void initState() {
     super.initState();
-    _cargar();
+    _cargarConsejo();
   }
 
-  Future<void> _cargar() async {
-    final est = ref.read(estadisticasProvider);
-    final libro = ref.read(libroProvider);
+  @override
+  void dispose() {
+    _buscar.dispose();
+    super.dispose();
+  }
+
+  Future<void> _cargarConsejo() async {
     try {
-      // Si ella entró, se le muestran aunque antes haya dicho «Ahora no».
-      final lista = await est.contarCinco(aunqueOculto: true);
-      final stock = {for (final p in lista) p.id: await libro.stock(p.id)};
+      final c = await ref.read(estadisticasProvider).consejoDeConteo();
       if (!mounted) return;
       setState(() {
-        _lista = lista;
-        _stock = stock;
+        _listo = true;
+        _errorCarga = null;
+        _consejo = c;
+        _contando = null;
+        _fin = c == null;
+        _volverAlFin = false;
         _preparar();
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'No pude leer los productos.');
+      if (mounted) {
+        setState(() {
+          _listo = true;
+          _errorCarga = 'No pude leer los productos.';
+        });
+      }
     }
   }
 
-  /// Arranca sin número. El stock calculado no se guarda hasta que ella lo diga.
   void _preparar() {
     _escribiendo = false;
     _error = null;
     _cantidad = null;
+    _ocupado = false;
+  }
+
+  Future<void> _entrar(ProductoVista p, {required bool alFin}) async {
+    final stock = await ref.read(libroProvider).stock(p.id);
+    if (!mounted) return;
+    setState(() {
+      _contando = p;
+      _stock = stock;
+      _volverAlFin = alFin;
+      _fin = false;
+      _preparar();
+    });
   }
 
   void _mover(int delta) {
@@ -71,7 +115,6 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
     });
   }
 
-  /// El teclado empieza vacío, así que la cantidad también.
   void _escribir() => setState(() {
     _escribiendo = true;
     _cantidad = null;
@@ -80,27 +123,19 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
 
   void _pedirCantidad() {
     _escribir();
-    setState(() => _error = 'Escribí cuántos quedan, o tocá Saltar este.');
-  }
-
-  Future<void> _seguir() async {
-    final ultimo = _indice + 1 >= _lista!.length;
-    if (ultimo) await ref.read(estadisticasProvider).ahoraNoContarCinco();
-    if (!mounted) return;
-    setState(() {
-      _ocupado = false;
-      _indice++;
-      _preparar();
-    });
+    setState(() => _error = 'Escribí cuántos quedan, o tocá Después.');
   }
 
   Future<void> _anotar(ProductoVista p) async {
     final n = _cantidad;
     if (n == null || _ocupado) return;
     setState(() => _ocupado = true);
-    final est = ref.read(estadisticasProvider);
     try {
-      await ref.read(libroProvider).registrarConteo(p.id, n, nota: 'Contar 5');
+      await ref.read(libroProvider).registrarConteo(
+        p.id,
+        n,
+        nota: 'Repasar cantidades',
+      );
     } on ReglaRota catch (e) {
       if (mounted) {
         setState(() {
@@ -110,274 +145,363 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
       }
       return;
     }
-    // Con uno contado ya cumplió la semana, aunque deje el resto.
-    await est.ahoraNoContarCinco();
     if (!mounted) return;
-    _contados++;
     refrescarTodo(ref);
-    await _seguir();
+    if (_volverAlFin) {
+      setState(() {
+        _contando = null;
+        _fin = true;
+        _preparar();
+      });
+      return;
+    }
+    await _cargarConsejo();
   }
 
-  Future<void> _ahoraNo() async {
+  Future<void> _despues(ProductoVista p) async {
     if (_ocupado) return;
     setState(() => _ocupado = true);
-    final navegador = Navigator.of(context);
-    await ref.read(estadisticasProvider).ahoraNoContarCinco();
-    if (mounted) navegador.pop();
+    await ref.read(estadisticasProvider).despuesContar(p.id);
+    if (!mounted) return;
+    if (_volverAlFin) {
+      setState(() {
+        _contando = null;
+        _fin = true;
+        _preparar();
+      });
+      return;
+    }
+    await _cargarConsejo();
+  }
+
+  Future<void> _alBuscar(String texto) async {
+    final id = ++_busquedaId;
+    final q = texto.trim();
+    if (q.isEmpty) {
+      if (mounted) setState(() => _resultados = []);
+      return;
+    }
+    final lista = await ref.read(libroProvider).buscarProductos(
+      q,
+      estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
+    );
+    if (!mounted || id != _busquedaId) return;
+    setState(() {
+      _resultados = [
+        for (final p in lista)
+          if (p.codigoOrigen != codigoVarios) p,
+      ].take(30).toList();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final lista = _lista;
     return Scaffold(
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const BarraVolver('Contar'),
-          Expanded(
-            child: lista == null
-                ? Center(
-                    child: _error == null
-                        ? const CircularProgressIndicator()
-                        : Text(_error!, style: const TextStyle(fontSize: 22)),
-                  )
-                : _indice >= lista.length
-                ? _final(lista.isEmpty)
-                : _uno(lista[_indice], lista.length),
-          ),
+          const BarraVolver('Repasar cantidades'),
+          Expanded(child: _cuerpo()),
         ],
       ),
     );
   }
 
-  Widget _final(bool nada) => ListView(
-    padding: const EdgeInsets.all(24),
-    children: [
-      Text(
-        nada
-            ? 'No hay nada para contar por ahora. '
-                  'Se cuentan los más vendidos, una vez por semana.'
-            : _contados == 0
-            ? 'Listo. No anoté ningún conteo.'
-            : _contados == 1
-            ? 'Listo. Contaste 1 producto.'
-            : 'Listo. Contaste $_contados productos.',
-        key: const Key('contar_final'),
+  Widget _cuerpo() {
+    if (!_listo) return const Center(child: CircularProgressIndicator());
+    if (_errorCarga != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _errorCarga!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 22),
+          ),
+        ),
+      );
+    }
+    final contando = _contando;
+    if (contando != null) return _uno(contando);
+    if (_fin || _consejo == null) return _final();
+    return _consejoDe(_consejo!);
+  }
+
+  Widget _hoja(List<Widget> children, {Key? key}) => SingleChildScrollView(
+    key: key,
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+
+  Widget _consejoDe(ConsejoConteo c) {
+    final p = c.producto;
+    return _hoja([
+        Center(
+          child: FotoProducto(
+            fotoRuta: p.fotoRuta,
+            codigoOrigen: p.codigoOrigen,
+            estante: p.estante,
+            lado: 140,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          fraseConteo(c),
+          key: const Key('contar_frase'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 24,
+            height: 1.25,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 20),
+        FilledButton(
+          key: const Key('contar_este'),
+          style: botonGrande(Estilo.cobrar, Colors.white),
+          onPressed: _ocupado ? null : () => _entrar(p, alFin: false),
+          child: const Text('Contar', textAlign: TextAlign.center),
+        ),
+        const SizedBox(height: 10),
+        FilledButton(
+          key: const Key('despues_contar'),
+          style: botonGrande(Colors.white, Estilo.azul),
+          onPressed: _ocupado ? null : () => _despues(p),
+          child: const Text('Después', textAlign: TextAlign.center),
+        ),
+      ],
+    );
+  }
+
+  Widget _final() => _hoja([
+      const Text(
+        'Por hoy está bien',
+        key: Key('contar_final'),
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 24,
           height: 1.25,
           fontWeight: FontWeight.w800,
         ),
       ),
-      const SizedBox(height: 20),
-      FilledButton(
-        key: const Key('listo'),
-        style: botonGrande(Estilo.azul, Colors.white),
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Listo'),
+      const SizedBox(height: 8),
+      const Text(
+        'Si querés, contá otro.',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 20, color: _gris, height: 1.25),
       ),
+      const SizedBox(height: 16),
+      TextField(
+        key: const Key('buscar_contar'),
+        controller: _buscar,
+        style: const TextStyle(fontSize: 22),
+        decoration: const InputDecoration(
+          labelText: 'Buscar producto',
+          floatingLabelStyle: TextStyle(fontSize: 18),
+          filled: true,
+          fillColor: Colors.white,
+          prefixIcon: Icon(Icons.search, size: 32, color: Estilo.azul),
+        ),
+        onChanged: _alBuscar,
+      ),
+      const SizedBox(height: 12),
+      for (final p in _resultados)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              key: Key('buscar_${p.id}'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _entrar(p, alFin: true),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    FotoProducto(
+                      fotoRuta: p.fotoRuta,
+                      codigoOrigen: p.codigoOrigen,
+                      estante: p.estante,
+                      lado: 64,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        nombreVisible(p.nombre),
+                        style: const TextStyle(
+                          fontSize: 22,
+                          height: 1.15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
     ],
   );
 
-  Widget _uno(ProductoVista p, int total) {
+  Widget _uno(ProductoVista p) {
     final n = _cantidad;
-    final calculado = _stock[p.id];
     final ofreceCalculo =
-        !_escribiendo && n == null && calculado != null && calculado >= 0;
-    return SingleChildScrollView(
-      // Cada producto empieza arriba, aunque el anterior haya quedado corrido.
-      key: ValueKey(p.id),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Producto ${_indice + 1} de $total. Una vez por semana.',
-            key: const Key('contar_avance'),
-            style: const TextStyle(fontSize: 20, color: _gris, height: 1.25),
+        !_escribiendo && n == null && _stock != null && _stock! >= 0;
+    return _hoja(
+      [
+        Center(
+          child: FotoProducto(
+            fotoRuta: p.fotoRuta,
+            codigoOrigen: p.codigoOrigen,
+            estante: p.estante,
+            lado: _escribiendo ? 72 : 120,
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              children: [
-                // Escribiendo se saca la foto: así entran el teclado y el botón.
-                if (!_escribiendo) ...[
-                  FotoProducto(
-                    fotoRuta: p.fotoRuta,
-                    codigoOrigen: p.codigoOrigen,
-                    estante: p.estante,
-                    lado: 120,
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                Text(
-                  p.nombre,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 28,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  '¿Cuántos te quedan?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 21, color: _gris),
-                ),
-              ],
-            ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          nombreVisible(p.nombre),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 28,
+            height: 1.15,
+            fontWeight: FontWeight.w800,
           ),
-          // Arriba del teclado: abajo quedaría fuera de la pantalla.
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                _error!,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Estilo.deuda,
-                ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          '¿Cuántos te quedan?',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 21, color: _gris),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Estilo.deuda,
               ),
             ),
-          const SizedBox(height: 16),
-          if (_escribiendo)
-            // Con clave: cuando se borra el aviso de arriba, no pierde lo escrito.
-            TecladoCantidad(
-              key: const Key('teclado_conteo'),
-              alCambiar: (x) => setState(() {
-                _cantidad = x;
-                _error = null;
-              }),
-            )
-          else ...[
-            Row(
-              children: [
-                _paso('−', 'Uno menos', const Key('uno_menos'), -1),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      n == null ? '?' : '$n',
-                      key: const Key('cantidad'),
-                      style: const TextStyle(
-                        fontSize: 72,
-                        height: 1,
-                        fontWeight: FontWeight.w800,
-                      ),
+          ),
+        const SizedBox(height: 16),
+        if (_escribiendo)
+          TecladoCantidad(
+            key: const Key('teclado_conteo'),
+            alCambiar: (x) => setState(() {
+              _cantidad = x;
+              _error = null;
+            }),
+          )
+        else ...[
+          Row(
+            children: [
+              _paso('−', 'Uno menos', const Key('uno_menos'), -1),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    n == null ? '?' : '$n',
+                    key: const Key('cantidad'),
+                    style: const TextStyle(
+                      fontSize: 72,
+                      height: 1,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                _paso('+', 'Uno más', const Key('uno_mas'), 1),
-              ],
-            ),
-            const SizedBox(height: 10),
-            FilledButton(
-              key: const Key('escribir_cantidad'),
-              style: botonGrande(Colors.white, Estilo.azul, letra: 20),
-              onPressed: _escribir,
-              child: const Text(
-                'Escribir cuántos',
-                textAlign: TextAlign.center,
               ),
-            ),
-          ],
-          if (ofreceCalculo) ...[
-            const SizedBox(height: 16),
-            FilledButton(
-              key: const Key('aceptar_calculo'),
-              style: botonGrande(Colors.white, Estilo.azul, letra: 22),
-              onPressed: _ocupado
-                  ? null
-                  : () => setState(() {
-                      _cantidad = calculado;
-                      _error = null;
-                    }),
-              child: Text(
-                'Sí, hay $calculado',
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Es el cálculo de la app. No es un conteo hasta que lo guardás.',
-              key: Key('aviso_calculo'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, color: _gris, height: 1.25),
-            ),
-          ],
+              _paso('+', 'Uno más', const Key('uno_mas'), 1),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FilledButton(
+            key: const Key('escribir_cantidad'),
+            style: botonGrande(Colors.white, Estilo.azul, letra: 20),
+            onPressed: _escribir,
+            child: const Text('Escribir cuántos', textAlign: TextAlign.center),
+          ),
+        ],
+        if (ofreceCalculo) ...[
           const SizedBox(height: 16),
           FilledButton(
-            key: const Key('anotar_conteo'),
-            style: botonGrande(Estilo.cobrar, Colors.white),
+            key: const Key('aceptar_calculo'),
+            style: botonGrande(Colors.white, Estilo.azul, letra: 22),
             onPressed: _ocupado
                 ? null
-                : n == null
-                ? _pedirCantidad
-                : () => _anotar(p),
-            child: Text(switch (n) {
+                : () => setState(() {
+                    _cantidad = _stock;
+                    _error = null;
+                  }),
+            child: Text('Sí, hay $_stock', textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Es el cálculo de la app. No es un conteo hasta que lo guardás.',
+            key: Key('aviso_calculo'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, color: _gris, height: 1.25),
+          ),
+        ],
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const Key('anotar_conteo'),
+          style: botonGrande(Estilo.cobrar, Colors.white),
+          onPressed: _ocupado
+              ? null
+              : n == null
+              ? _pedirCantidad
+              : () => _anotar(p),
+          child: Text(
+            switch (n) {
               null => 'Decí cuántos quedan',
               0 => 'No queda ninguno',
               1 => 'Queda 1',
               _ => 'Quedan $n',
-            }, textAlign: TextAlign.center),
+            },
+            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  key: const Key('saltar'),
-                  style: botonGrande(Colors.white, Estilo.azul, letra: 20),
-                  onPressed: _ocupado ? null : _seguir,
-                  child: const Text('Saltar este', textAlign: TextAlign.center),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  key: const Key('ahora_no'),
-                  style: botonGrande(Colors.white, Estilo.azul, letra: 20),
-                  onPressed: _ocupado ? null : _ahoraNo,
-                  child: const Text('Ahora no', textAlign: TextAlign.center),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 10),
+        FilledButton(
+          key: const Key('despues_contar'),
+          style: botonGrande(Colors.white, Estilo.azul, letra: 20),
+          onPressed: _ocupado ? null : () => _despues(p),
+          child: const Text('Después', textAlign: TextAlign.center),
+        ),
+      ],
     );
   }
 
-  Widget _paso(String signo, String etiqueta, Key clave, int delta) =>
-      OutlinedButton(
-        key: clave,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Estilo.azul,
-          fixedSize: const Size.square(88),
-          padding: EdgeInsets.zero,
-          side: const BorderSide(color: Estilo.azul, width: 3),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+  Widget _paso(String signo, String etiqueta, Key clave, int delta) {
+    final lado = altoConLetra(context, 64);
+    return OutlinedButton(
+      key: clave,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: Colors.white,
+        foregroundColor: Estilo.azul,
+        minimumSize: Size.square(lado),
+        padding: EdgeInsets.zero,
+        side: const BorderSide(color: Estilo.azul, width: 3),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      onPressed: () => _mover(delta),
+      child: Text(
+        signo,
+        semanticsLabel: etiqueta,
+        style: const TextStyle(
+          fontSize: 36,
+          height: 1,
+          fontWeight: FontWeight.w800,
         ),
-        onPressed: () => _mover(delta),
-        child: Text(
-          signo,
-          semanticsLabel: etiqueta,
-          style: const TextStyle(
-            fontSize: 44,
-            height: 1,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      );
+      ),
+    );
+  }
 }

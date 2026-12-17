@@ -4,16 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/estadisticas.dart';
 import 'contar.dart';
 import 'mercaderia.dart';
-import 'piezas/anillo_stock.dart';
 import 'piezas/estilo.dart';
+import 'piezas/foto_producto.dart';
+import 'piezas/nombre_visible.dart';
 import 'producto.dart';
 import 'proveedores.dart';
 
 const _gris = Color(0xFF4A5068);
 
-typedef _Consejo = (CompraSugerida, AnilloStock);
-
 /// «Qué comprar»: según lo que se vende, primero lo que se acaba antes. Solo aconseja.
+/// Contar es opcional: no abre pidiéndolo.
 class PantallaComprar extends ConsumerStatefulWidget {
   const PantallaComprar({super.key});
 
@@ -22,19 +22,15 @@ class PantallaComprar extends ConsumerStatefulWidget {
 }
 
 class _PantallaComprarState extends ConsumerState<PantallaComprar> {
-  late Future<List<_Consejo>> _datos = _leer();
+  late Future<List<CompraSugerida>> _datos = _leer();
 
   /// Cuántas anotaciones «No me acuerdo» hay: no bajan lo que queda hasta que se revisen.
   int _sinDia = 0;
 
-  Future<List<_Consejo>> _leer() async {
+  Future<List<CompraSugerida>> _leer() async {
     final est = ref.read(estadisticasProvider);
     _sinDia = await ref.read(libroProvider).porRevisarFecha();
-    return [
-      for (final c in await est.queComprar())
-        // Sin contar no hay nada que leer: el anillo va punteado.
-        (c, c.stock == null ? AnilloStock() : await est.anillo(c.producto.id)),
-    ];
+    return est.queComprar();
   }
 
   Future<void> _ir(Widget pantalla) async {
@@ -68,42 +64,44 @@ class _PantallaComprarState extends ConsumerState<PantallaComprar> {
                 return ListView.builder(
                   key: const Key('consejos'),
                   padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-                  itemCount: lista.length + 1,
-                  itemBuilder: (_, i) => i == 0
-                      ? Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Text(
-                            'Según lo que vendés. Vos decidís qué pedir.'
-                            '${_sinDia > 0 ? '\nLo que anotaste con «No me acuerdo» no baja lo que queda hasta que lo revises.' : ''}',
-                            key: const Key('nota_comprar'),
-                            style: const TextStyle(
-                              fontSize: 19,
-                              height: 1.3,
-                              color: _gris,
-                            ),
+                  itemCount: lista.length + 2,
+                  itemBuilder: (_, i) {
+                    if (i == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Text(
+                          'Según lo que vendés. Vos decidís qué pedir.'
+                          '${_sinDia > 0 ? '\nLo que anotaste con «No me acuerdo» no baja lo que queda hasta que lo revises.' : ''}',
+                          key: const Key('nota_comprar'),
+                          style: const TextStyle(
+                            fontSize: 19,
+                            height: 1.3,
+                            color: _gris,
                           ),
-                        )
-                      : _renglon(lista[i - 1]),
+                        ),
+                      );
+                    }
+                    if (i == lista.length + 1) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 12),
+                        child: FilledButton(
+                          key: const Key('ir_contar'),
+                          style: botonGrande(Colors.white, Estilo.azul, letra: 20),
+                          onPressed: () => _ir(const PantallaContar()),
+                          child: const Text(
+                            'Contar, si querés',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      );
+                    }
+                    return _renglon(lista[i - 1]);
+                  },
                 );
               },
             ),
           ),
         ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: FilledButton(
-            key: const Key('ir_contar'),
-            style: botonGrande(Estilo.azul, Colors.white),
-            onPressed: () => _ir(const PantallaContar()),
-            child: const Text(
-              'Contar 5 productos',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -119,29 +117,34 @@ class _PantallaComprarState extends ConsumerState<PantallaComprar> {
     ),
   );
 
-  Widget _renglon(_Consejo consejo) {
-    final (c, anillo) = consejo;
+  Widget _renglon(CompraSugerida c) {
+    final p = c.producto;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          key: Key('consejo_${c.producto.id}'),
+          key: Key('consejo_${p.id}'),
           borderRadius: BorderRadius.circular(14),
-          onTap: () => _ir(PantallaProducto(id: c.producto.id)),
+          onTap: () => _ir(PantallaProducto(id: p.id)),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                AnilloCantidad(anillo),
+                FotoProducto(
+                  fotoRuta: p.fotoRuta,
+                  codigoOrigen: p.codigoOrigen,
+                  estante: p.estante,
+                  lado: 64,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        c.producto.nombre,
+                        nombreVisible(p.nombre),
                         style: const TextStyle(
                           fontSize: 22,
                           height: 1.15,
@@ -154,9 +157,7 @@ class _PantallaComprarState extends ConsumerState<PantallaComprar> {
                         style: TextStyle(
                           fontSize: 18,
                           height: 1.25,
-                          color: anillo.rojo || c.revisar
-                              ? Estilo.deuda
-                              : _gris,
+                          color: c.revisar ? Estilo.deuda : _gris,
                         ),
                       ),
                     ],
@@ -187,6 +188,6 @@ String textoConsejo(CompraSugerida c) {
   }
   // Un lunes temprano «0 esta semana» confunde: se dice lo de los 14 días.
   return c.vendidosSemana > 0
-      ? 'Vendiste ${c.vendidosSemana} esta semana. Fijate si queda.'
-      : 'Vendiste ${c.vendidos14} en 14 días. Fijate si queda.';
+      ? 'Vendiste ${c.vendidosSemana} esta semana'
+      : 'Vendiste ${c.vendidos14} en 14 días';
 }

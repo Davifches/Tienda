@@ -10,6 +10,7 @@ import 'camara.dart';
 import 'mercaderia.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
+import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
 
 /// «Repasar fotos»: uno por vez, como «Repasar precios».
@@ -155,7 +156,7 @@ class _PantallaRepasoFotosState extends ConsumerState<PantallaRepasoFotos> {
         ),
         const SizedBox(height: 12),
         Text(
-          p.nombre,
+          nombreVisible(p.nombre),
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
         ),

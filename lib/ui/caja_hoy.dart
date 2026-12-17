@@ -6,6 +6,7 @@ import '../dinero/dinero.dart';
 import 'historial.dart';
 import 'fiado_piezas.dart' show avisoNoPudeLeer, dos;
 import 'monto.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
 import 'vender.dart' show pedirTexto;
@@ -223,11 +224,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     if (contar == true && mounted) await _contar();
   }
 
-  void _aviso(String texto) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-    );
-  }
+  void _aviso(String texto) => avisar(context, texto, tipo: TipoAviso.error);
 
   @override
   Widget build(BuildContext context) {

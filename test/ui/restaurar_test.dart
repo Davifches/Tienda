@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
 import 'package:tienda/datos/respaldo.dart';
+import 'package:tienda/ui/fiado.dart';
 import 'package:tienda/ui/inicio.dart';
 import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/proveedores.dart';
@@ -103,7 +104,7 @@ void main() {
     expect(find.byKey(const Key('ir_restaurar')), findsOneWidget);
     await tester.tap(find.byKey(const Key('ir_fiado')));
     await esperar(tester);
-    expect(find.text('Clientes que me deben'), findsOneWidget);
+    expect(find.byType(PantallaFiado), findsOneWidget);
   });
 
   testWidgets('restaurar: confirma, y vuelven los saldos del respaldo', (

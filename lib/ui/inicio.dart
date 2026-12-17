@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/estadisticas.dart';
 import '../dinero/dinero.dart';
 import 'caja_hoy.dart';
 import 'cambiar_foto.dart';
@@ -8,6 +9,7 @@ import 'contar.dart';
 import 'copia.dart';
 import 'fiado.dart';
 import 'gasto.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'mercaderia.dart';
 import 'numeros.dart';
@@ -19,7 +21,7 @@ import 'restaurar.dart';
 import 'vender.dart';
 import 'venta_guardada.dart';
 
-/// Inicio: Vender al doble, el resto a la vista. Restaurar queda junto a Guardar copia.
+/// Inicio: Vender al doble, el resto a la vista. Lo de vez en cuando va abajo.
 class PantallaInicio extends ConsumerStatefulWidget {
   const PantallaInicio({super.key});
 
@@ -52,8 +54,11 @@ class _Avisos {
 class _PantallaInicioState extends ConsumerState<PantallaInicio> {
   late Future<_Avisos> _avisos;
 
-  /// Cuántos productos se ofrece contar esta semana. 0 = no se ofrece.
-  var _porContar = 0;
+  /// NULL hasta que se pudo leer. No anota nada: solo muestra.
+  int? _hoyCentavos;
+  var _hoyListo = false;
+
+  ConsejoConteo? _consejo;
 
   @override
   void initState() {
@@ -67,26 +72,39 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
     setState(() {
       _avisos = _leer();
     });
-    _leerPorContar();
+    _leerHoy();
+    _leerConsejo();
   }
 
-  /// Aparte de los avisos: si falla o tarda, el resto de Inicio no lo espera.
-  Future<void> _leerPorContar() async {
-    var n = 0;
+  Future<void> _leerHoy() async {
     try {
-      final est = ref.read(estadisticasProvider);
-      n = (await est.contarCinco()).length;
-      // Los primeros días espera a tener 5: contar uno solo porque fue la primera venta cansa.
-      if (n > 0 && n < 5 && (await est.comoVa(semana: true)).pocosDias) n = 0;
+      final filas = await ref.read(estadisticasProvider).vendidoEn(Periodo.dia);
+      final total = filas.fold<int>(0, (s, f) => s + f.centavos);
+      if (!mounted) return;
+      setState(() {
+        _hoyListo = true;
+        _hoyCentavos = total;
+      });
     } catch (_) {
-      // Es solo un ofrecimiento: sin él, Inicio sirve igual.
+      if (mounted) setState(() => _hoyListo = false);
     }
-    if (mounted && n != _porContar) setState(() => _porContar = n);
   }
 
-  Future<void> _ahoraNo() async {
-    setState(() => _porContar = 0);
-    await ref.read(estadisticasProvider).ahoraNoContarCinco();
+  Future<void> _leerConsejo() async {
+    try {
+      final c = await ref.read(estadisticasProvider).consejoDeConteo();
+      if (!mounted) return;
+      setState(() => _consejo = c);
+    } catch (_) {
+      if (mounted) setState(() => _consejo = null);
+    }
+  }
+
+  Future<void> _despues() async {
+    final c = _consejo;
+    if (c == null) return;
+    await ref.read(estadisticasProvider).despuesContar(c.producto.id);
+    if (mounted) await _leerConsejo();
   }
 
   Future<_Avisos> _leer() async {
@@ -101,9 +119,8 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
     final fotos = await ref.read(fotosProvider).avance();
     return _Avisos(
       fiado: deuda > 0 ? 'Me deben ${textoDesdeCentavos(deuda)}' : 'Nadie debe',
-      caja: caja == null ? 'Sin contar' : textoDesdeCentavos(caja),
+      caja: caja == null ? 'Todavía no la contaste' : textoDesdeCentavos(caja),
       repaso: '${avance.confirmados} de ${avance.total} listos',
-      // Sin nada por repasar deja de llamar la atención.
       fotos: fotos.terminado ? 'Todo listo' : fotos.texto,
       fotosListas: fotos.terminado,
     );
@@ -140,7 +157,6 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
           future: _avisos,
           builder: (context, snap) {
             final a = snap.data ?? _Avisos.cargando;
-            // Columna entera (no ListView perezosa): son pocos botones y todos tienen que existir.
             return SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               child: Column(
@@ -172,6 +188,20 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       ),
                     ],
                   ),
+                  if (_hoyListo) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      _hoyCentavos == null || _hoyCentavos == 0
+                          ? 'Hoy todavía no vendiste'
+                          : 'Hoy vendiste ${textoDesdeCentavos(_hoyCentavos!)}',
+                      key: const Key('hoy_vendiste'),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   FilledButton(
                     key: const Key('ir_vender'),
@@ -195,6 +225,10 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       ),
                     ),
                   ),
+                  if (_consejo != null) ...[
+                    const SizedBox(height: 12),
+                    _consejoTarjeta(_consejo!),
+                  ],
                   const SizedBox(height: 12),
                   _par(
                     _tarjeta(
@@ -236,14 +270,7 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                           ),
                         );
                         if (!context.mounted || nota == null) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'Anotado: $nota',
-                              style: const TextStyle(fontSize: 20),
-                            ),
-                          ),
-                        );
+                        avisar(context, 'Anotado: $nota');
                         _recargar();
                       },
                       key: const Key('ir_gaste'),
@@ -257,6 +284,35 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                     Estilo.azul,
                     () => _ir(const PantallaProductos()),
                     key: const Key('ir_productos'),
+                  ),
+                  const SizedBox(height: 12),
+                  _tarjeta(
+                    'Cómo va',
+                    'Lo que vendiste',
+                    Icons.bar_chart,
+                    Estilo.azul,
+                    () => _ir(const PantallaNumeros()),
+                    key: const Key('ir_numeros'),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Cuando tengas un rato',
+                    key: Key('cuando_tengas'),
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Estilo.azul,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('ir_repasar_cantidades'),
+                    style: botonGrande(Colors.white, Estilo.azul, letra: 20),
+                    onPressed: () => _ir(const PantallaContar()),
+                    child: const Text(
+                      'Repasar cantidades',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _par(
@@ -280,43 +336,8 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       ),
                     ),
                   ),
-                  // Abajo de los botones de siempre: cuando aparece no corre ninguno de lugar.
-                  if (_porContar > 0) ...[
-                    const SizedBox(height: 12),
-                    _ofrecerContar(),
-                  ],
-                  const SizedBox(height: 16),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: FilledButton(
-                            key: const Key('ir_numeros'),
-                            style: botonGrande(
-                              Colors.white,
-                              Estilo.azul,
-                              letra: 20,
-                            ),
-                            onPressed: () => _ir(const PantallaNumeros()),
-                            child: const Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.bar_chart, size: 28),
-                                SizedBox(height: 4),
-                                Text(
-                                  'Cómo va',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(child: BotonGuardarCopia()),
-                      ],
-                    ),
-                  ),
+                  const SizedBox(height: 12),
+                  const BotonGuardarCopia(),
                   const SizedBox(height: 8),
                   const AvisoUltimaCopia(),
                   const SizedBox(height: 10),
@@ -340,8 +361,8 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
     );
   }
 
-  Widget _ofrecerContar() => Container(
-    key: const Key('ofrecer_contar'),
+  Widget _consejoTarjeta(ConsejoConteo c) => Container(
+    key: const Key('consejo_inicio'),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: Colors.white,
@@ -351,19 +372,13 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          _porContar == 1
-              ? '¿Contamos 1 producto?'
-              : '¿Contamos $_porContar productos?',
+          fraseConteo(c),
           style: const TextStyle(
             fontSize: 22,
+            height: 1.25,
             fontWeight: FontWeight.w800,
             color: Estilo.azul,
           ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Los que más vendés. Una vez por semana.',
-          style: TextStyle(fontSize: 18, height: 1.2),
         ),
         const SizedBox(height: 10),
         Row(
@@ -379,10 +394,10 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
             const SizedBox(width: 10),
             Expanded(
               child: FilledButton(
-                key: const Key('inicio_ahora_no'),
+                key: const Key('inicio_despues'),
                 style: botonGrande(Estilo.fondo, Estilo.azul, letra: 20),
-                onPressed: _ahoraNo,
-                child: const Text('Ahora no', textAlign: TextAlign.center),
+                onPressed: _despues,
+                child: const Text('Después', textAlign: TextAlign.center),
               ),
             ),
           ],
