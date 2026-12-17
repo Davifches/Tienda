@@ -55,7 +55,8 @@ const _seVenden = {EstadoProducto.activo, EstadoProducto.pendienteVerificar};
 /// Movimientos que cuentan: ni anulados, ni con fecha dudosa (regla 8).
 const _ciertos =
     '(SELECT v.* FROM movimientos_vigentes v JOIN movimientos o ON o.id = v.id '
-    "WHERE o.revisar_fecha = 0 AND coalesce(o.nota, '') <> '$notaDeudaDeAntes')";
+    "WHERE o.revisar_fecha = 0 AND coalesce(o.nota, '') <> '$notaDeudaDeAntes' "
+    "AND coalesce(o.nota, '') NOT LIKE '$notaDelCuaderno%')";
 
 class LineaHistorial {
   LineaHistorial(
@@ -182,6 +183,60 @@ class AnilloStock {
   bool get rojo => fraccion != null && fraccion! <= 0.25;
 }
 
+/// Período de «Qué se vendió»: hoy, esta semana (desde el lunes) o este mes (desde el día 1).
+enum Periodo { dia, semana, mes }
+
+/// Un producto que conviene contar ahora («Repasar cantidades»).
+class ConsejoConteo {
+  ConsejoConteo({
+    required this.producto,
+    required this.vendidosSemana,
+    required this.vendidos30,
+    required this.nuncaContado,
+    this.stock,
+  });
+  final ProductoVista producto;
+
+  /// Unidades vendidas en los últimos 7 días.
+  final int vendidosSemana;
+  final int vendidos30;
+
+  /// Nunca se le hizo un conteo.
+  final bool nuncaContado;
+
+  /// NULL = sin contar (regla 4). Negativo = el conteo quedó corto: hay que contar de nuevo.
+  final int? stock;
+}
+
+/// Lo vendido de un producto en un período. [productoId] y [producto] son NULL en la línea «Varios»
+/// (montos sueltos). La suma de [centavos] de todas las líneas es lo mismo que el total de «Cómo va».
+class VendidoDetalle {
+  VendidoDetalle({
+    this.productoId,
+    required this.nombre,
+    this.producto,
+    required this.cantidad,
+    required this.centavos,
+    required this.billetesCentavos,
+    required this.qrCentavos,
+    required this.fiadoCentavos,
+    required this.primeraFecha,
+    required this.ultimaFecha,
+  });
+  final String? productoId;
+  final String nombre;
+  final ProductoVista? producto;
+  final int cantidad;
+
+  /// Total = [billetesCentavos] + [qrCentavos] + [fiadoCentavos].
+  final int centavos;
+  final int billetesCentavos;
+  final int qrCentavos;
+  final int fiadoCentavos;
+  final int primeraFecha;
+  final int ultimaFecha;
+}
+
 class Estadisticas {
   Estadisticas(this.libro, {int Function()? reloj})
     : _reloj = reloj ?? (() => DateTime.now().millisecondsSinceEpoch);
@@ -240,6 +295,7 @@ class Estadisticas {
             deudaDeAntes: e.value.every(
               (f) =>
                   f.read<String?>('nota') == notaDeudaDeAntes ||
+                  (f.read<String?>('nota') ?? '').startsWith(notaDelCuaderno) ||
                   f.read<int>('dudosa') == 1, // «No me acuerdo»: no es una venta de ese día
             ),
             lineas: [
@@ -470,7 +526,7 @@ class Estadisticas {
           'SELECT tipo, cantidad FROM movimientos_vigentes WHERE producto_id = ? AND cantidad IS NOT NULL '
           "AND tipo IN ('compra', 'venta', 'fiado', 'consumo_propio') AND fecha > ? "
           // La misma regla que `stockProducto`: una salida con fecha dudosa no baja nada hasta revisarla.
-          "AND NOT (tipo <> 'compra' AND EXISTS (SELECT 1 FROM movimientos o WHERE o.id = movimientos_vigentes.id AND o.revisar_fecha = 1)) "
+          "AND NOT (tipo <> 'compra' AND EXISTS (SELECT 1 FROM movimientos o WHERE o.id = movimientos_vigentes.id AND (o.revisar_fecha = 1 OR coalesce(o.nota, '') LIKE '$notaDelCuaderno%'))) "
           'ORDER BY fecha, creado_en, id',
           variables: [Variable.withString(productoId), Variable.withInt(c.read<int>('fecha'))],
           readsFrom: {db.movimientos},
@@ -535,6 +591,166 @@ class Estadisticas {
     await db.customInsert(
       'INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?, ?)',
       variables: [Variable.withString(_clave), Variable.withInt(lunes)],
+      updates: {db.ajustes},
+    );
+  }
+
+  // ===== Qué se vendió =====
+
+  /// TODO lo vendido entre [desde] (incluido) y [hasta] (excluido), producto por producto, de más a menos plata.
+  /// Cuenta ventas y fiados vigentes; no cuenta «Para la casa», lo anulado, lo de fecha dudosa ni lo pasado del
+  /// cuaderno. Los montos sueltos van juntos en una sola línea «Varios». La suma coincide con el total de [comoVa].
+  Future<List<VendidoDetalle>> vendidoEntre(int desde, int hasta) async {
+    final filas = await db
+        .customSelect(
+          'SELECT CASE WHEN p.codigo_origen = \'$codigoVarios\' THEN NULL ELSE m.producto_id END AS id, '
+          "CASE WHEN p.codigo_origen = '$codigoVarios' THEN 'Varios' ELSE p.nombre END AS nombre, "
+          'sum(m.cantidad) AS n, sum(m.monto_centavos) AS total, '
+          "sum(CASE WHEN m.tipo = 'venta' AND coalesce(mp.medio, 'billetes') <> 'qr' THEN m.monto_centavos ELSE 0 END) AS billetes, "
+          "sum(CASE WHEN m.tipo = 'venta' AND mp.medio = 'qr' THEN m.monto_centavos ELSE 0 END) AS qr, "
+          "sum(CASE WHEN m.tipo = 'fiado' THEN m.monto_centavos ELSE 0 END) AS fiado, "
+          'min(m.fecha) AS primera, max(m.fecha) AS ultima '
+          'FROM $_ciertos m JOIN productos p ON p.id = m.producto_id '
+          'LEFT JOIN medios_pago mp ON mp.movimiento_id = m.id '
+          "WHERE m.tipo IN ('venta', 'fiado') AND m.fecha >= ? AND m.fecha < ? "
+          'GROUP BY 1 ORDER BY total DESC, lower(nombre)',
+          variables: [Variable.withInt(desde), Variable.withInt(hasta)],
+          readsFrom: {db.movimientos, db.productos, db.mediosPago},
+        )
+        .get();
+    final productos = {for (final p in await libro.buscarProductos('')) p.id: p};
+    return [
+      for (final f in filas)
+        VendidoDetalle(
+          productoId: f.read<String?>('id'),
+          nombre: f.read<String>('nombre'),
+          producto: productos[f.read<String?>('id')],
+          cantidad: f.read<int>('n'),
+          centavos: f.read<int>('total'),
+          billetesCentavos: f.read<int>('billetes'),
+          qrCentavos: f.read<int>('qr'),
+          fiadoCentavos: f.read<int>('fiado'),
+          primeraFecha: f.read<int>('primera'),
+          ultimaFecha: f.read<int>('ultima'),
+        ),
+    ];
+  }
+
+  /// Lo vendido hoy, esta semana (desde el lunes) o este mes (desde el día 1), hasta ahora: los mismos
+  /// tramos que [comoVa].
+  Future<List<VendidoDetalle>> vendidoEn(Periodo p) {
+    final ahora = _reloj();
+    final inicio = switch (p) {
+      Periodo.dia => () {
+        final d = DateTime.fromMillisecondsSinceEpoch(ahora);
+        return DateTime(d.year, d.month, d.day).millisecondsSinceEpoch;
+      }(),
+      Periodo.semana => _inicio(ahora, semana: true),
+      Periodo.mes => _inicio(ahora, semana: false),
+    };
+    return vendidoEntre(inicio, ahora + 1);
+  }
+
+  // ===== Repasar cantidades =====
+
+  static const _prefijoDespues = 'conteo_despues_';
+
+  /// Productos que se aconsejan contar, en orden: primero el stock negativo, después los vendidos que no
+  /// se contaron en 7 días, del más vendido (esa semana, luego 30 días) al menos. Los que están en «Después»
+  /// hasta mañana van al final de [consejosDeConteo] y no salen en [consejoDeConteo].
+  Future<List<ConsejoConteo>> _candidatos() async {
+    final ahora = _reloj();
+    final semana = await _salidas(ahora - 7 * _ms, ahora + 1);
+    final mes = await _salidas(ahora - 30 * _ms, ahora + 1);
+    final contados7 = {
+      for (final r in await db
+          .customSelect(
+            'SELECT DISTINCT producto_id AS id FROM conteos WHERE fecha > ?',
+            variables: [Variable.withInt(ahora - 7 * _ms)],
+            readsFrom: {db.conteos},
+          )
+          .get())
+        r.read<String>('id'),
+    };
+    final algunaVez = {
+      for (final r in await db
+          .customSelect('SELECT DISTINCT producto_id AS id FROM conteos', readsFrom: {db.conteos})
+          .get())
+        r.read<String>('id'),
+    };
+    final negativos = <ConsejoConteo>[], vendidos = <ConsejoConteo>[], otros = <ConsejoConteo>[];
+    for (final p in await libro.buscarProductos('', estados: _seVenden)) {
+      if (p.codigoOrigen == codigoVarios) continue;
+      final stock = await libro.stock(p.id);
+      final c = ConsejoConteo(
+        producto: p,
+        vendidosSemana: semana[p.id] ?? 0,
+        vendidos30: mes[p.id] ?? 0,
+        nuncaContado: !algunaVez.contains(p.id),
+        stock: stock,
+      );
+      if (stock != null && stock < 0) {
+        negativos.add(c);
+      } else if (!contados7.contains(p.id)) {
+        (c.vendidos30 > 0 ? vendidos : otros).add(c);
+      }
+    }
+    int orden(ConsejoConteo a, ConsejoConteo b) {
+      var c = b.vendidosSemana.compareTo(a.vendidosSemana);
+      if (c == 0) c = b.vendidos30.compareTo(a.vendidos30);
+      return c != 0 ? c : a.producto.nombre.toLowerCase().compareTo(b.producto.nombre.toLowerCase());
+    }
+
+    negativos.sort(orden);
+    vendidos.sort(orden);
+    otros.sort(orden);
+    return [...negativos, ...vendidos, ...otros];
+  }
+
+  Future<Set<String>> _enDespues() async {
+    final ahora = _reloj();
+    final f = await db
+        .customSelect(
+          'SELECT clave FROM ajustes WHERE clave LIKE ? AND valor > ?',
+          variables: [Variable.withString('$_prefijoDespues%'), Variable.withInt(ahora)],
+          readsFrom: {db.ajustes},
+        )
+        .get();
+    return {for (final r in f) r.read<String>('clave').substring(_prefijoDespues.length)};
+  }
+
+  /// El producto que más conviene contar ahora, o NULL si no hay (o todos están en «Después» hasta mañana).
+  /// Solo entran los que se vendieron en los últimos 30 días o tienen el stock negativo.
+  Future<ConsejoConteo?> consejoDeConteo() async {
+    final despues = await _enDespues();
+    for (final c in await _candidatos()) {
+      if (despues.contains(c.producto.id)) continue;
+      if (c.vendidos30 > 0 || (c.stock != null && c.stock! < 0)) return c;
+    }
+    return null;
+  }
+
+  /// La lista completa para abrir «Repasar cantidades» a mano: primero lo aconsejado, al final lo que
+  /// quedó en «Después» y lo que casi no se vende. Hasta [limite].
+  Future<List<ConsejoConteo>> consejosDeConteo({int limite = 30}) async {
+    final despues = await _enDespues();
+    final todos = await _candidatos();
+    bool aconsejable(ConsejoConteo c) => c.vendidos30 > 0 || (c.stock != null && c.stock! < 0);
+    return [
+      ...todos.where((c) => !despues.contains(c.producto.id) && aconsejable(c)),
+      ...todos.where((c) => despues.contains(c.producto.id) && aconsejable(c)),
+      ...todos.where((c) => !aconsejable(c)),
+    ].take(limite).toList();
+  }
+
+  /// «Después»: no se vuelve a aconsejar ESTE producto hasta mañana a las 00:00 (hora del teléfono).
+  /// Se guarda en ajustes (no es historial).
+  Future<void> despuesContar(String productoId) async {
+    final d = DateTime.fromMillisecondsSinceEpoch(_reloj());
+    final manana = DateTime(d.year, d.month, d.day + 1).millisecondsSinceEpoch;
+    await db.customInsert(
+      'INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?, ?)',
+      variables: [Variable.withString('$_prefijoDespues$productoId'), Variable.withInt(manana)],
       updates: {db.ajustes},
     );
   }
