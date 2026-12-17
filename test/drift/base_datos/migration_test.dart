@@ -64,7 +64,7 @@ void main() {
     );
 
     final db = BaseDatos(schema.newConnection());
-    await verifier.migrateAndValidate(db, 2);
+    await verifier.migrateAndValidate(db, 9);
 
     expect(await db.saldoCuenta(c).getSingle(), 150);
     expect(await db.precioActual(p, 'venta', 10).getSingle(), 50);
@@ -161,7 +161,7 @@ void main() {
       "VALUES ('$m', 'venta', 2, 'abuela', '$p', 2, 50, 100, 2)",
     );
     final db = BaseDatos(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, 9);
     // La venta vieja sigue y entra en la caja de billetes.
     expect(await db.cajaEntre(0, 10).getSingle(), 100);
     final n = await db.customSelect('SELECT count(*) AS n FROM medios_pago').getSingle();

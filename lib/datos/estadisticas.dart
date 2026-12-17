@@ -65,9 +65,13 @@ class LineaHistorial {
     this.montoCentavos, {
     this.anulada = false,
     this.motivoAnulacion,
+    this.precioCentavos,
   });
   final String producto;
   final int? cantidad;
+
+  /// Precio de cada uno ese día. NULL en un cobro.
+  final int? precioCentavos;
   final int montoCentavos;
 
   /// Este renglón se anuló (se muestra tachado). Una venta puede tener solo un renglón anulado.
@@ -88,7 +92,17 @@ class VentaHistorial {
     this.cuenta,
     this.motivoAnulacion,
     this.deudaDeAntes = false,
+    this.numero,
+    this.recibidoCentavos,
   });
+
+  /// «Venta 12»: orden en que se anotaron todas las ventas y fiados. Se calcula y no cambia: nada se borra.
+  /// NULL en un cobro o una deuda vieja.
+  final int? numero;
+
+  /// Con cuánto pagó. NULL = no se sabe, o fue QR o fiado.
+  final int? recibidoCentavos;
+
   final String clave; // grupo_id, o el id si no tiene grupo
   final int fecha;
 
@@ -252,7 +266,7 @@ class Estadisticas {
   Future<List<VentaHistorial>> historialEntre(int desde, int hasta) async {
     final filas = await db
         .customSelect(
-          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.grupo_id, '
+          'SELECT m.id, m.tipo, m.fecha, m.monto_centavos, m.cantidad, m.grupo_id, m.precio_unitario_centavos AS precio, '
           'p.nombre AS producto, c.nombre AS cuenta, mp.medio AS medio, m.nota AS nota, m.revisar_fecha AS dudosa, '
           'EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id) AS anulado, '
           '(SELECT a.motivo FROM movimientos a WHERE a.anula_id = m.id) AS motivo '
@@ -266,6 +280,17 @@ class Estadisticas {
           readsFrom: {db.movimientos, db.productos, db.cuentas, db.mediosPago},
         )
         .get();
+    final numeros = filas.isEmpty ? const <String, int>{} : await _numeros();
+    final pagos = {
+      if (filas.isNotEmpty)
+        for (final f in await db
+            .customSelect(
+              'SELECT grupo_id AS g, recibido_centavos AS n FROM pagos_venta ORDER BY rowid',
+              readsFrom: {db.pagosVenta},
+            )
+            .get())
+          f.read<String>('g'): f.read<int>('n'), // vale la última
+    };
     final grupos = <String, List<QueryRow>>{};
     for (final f in filas) {
       final clave = f.read<String?>('grupo_id') ?? f.read<String>('id');
@@ -283,6 +308,8 @@ class Estadisticas {
               .fold<int>(0, (s, f) => s + f.read<int>('monto_centavos'));
           return VentaHistorial(
             clave: e.key,
+            numero: numeros[e.key],
+            recibidoCentavos: tipo == 'venta' ? pagos[e.key] : null,
             fecha: primera.read<int>('fecha'),
             totalCentavos: suma,
             forma: tipo == 'fiado'
@@ -306,11 +333,28 @@ class Estadisticas {
                   f.read<int>('monto_centavos'),
                   anulada: f.read<int>('anulado') == 1,
                   motivoAnulacion: f.read<String?>('motivo'),
+                  precioCentavos: f.read<int?>('precio'),
                 ),
             ],
           );
         }(),
     ];
+  }
+
+  /// Número de cada venta o fiado, por el orden en que se anotaron (las anuladas conservan el suyo).
+  Future<Map<String, int>> _numeros() async {
+    final filas = await db
+        .customSelect(
+          'SELECT coalesce(grupo_id, id) AS clave FROM movimientos '
+          "WHERE tipo IN ('venta', 'fiado') AND coalesce(nota, '') <> '$notaDeudaDeAntes' "
+          "AND coalesce(nota, '') NOT LIKE '$notaDelCuaderno%' "
+          'GROUP BY 1 ORDER BY min(creado_en), min(rowid)',
+          readsFrom: {db.movimientos},
+        )
+        .get();
+    return {
+      for (var i = 0; i < filas.length; i++) filas[i].read<String>('clave'): i + 1,
+    };
   }
 
   /// Total de cada filtro del historial (sin las anuladas): todo, billetes, qr, fiado.
@@ -524,13 +568,20 @@ class Estadisticas {
     if (c == null) return AnilloStock();
     final ev = await db
         .customSelect(
-          'SELECT tipo, cantidad FROM movimientos_vigentes WHERE producto_id = ? AND cantidad IS NOT NULL '
+          'SELECT tipo, cantidad, fecha, creado_en, id FROM movimientos_vigentes WHERE producto_id = ? AND cantidad IS NOT NULL '
           "AND tipo IN ('compra', 'venta', 'fiado', 'consumo_propio') AND fecha > ? "
           // La misma regla que `stockProducto`: una salida con fecha dudosa no baja nada hasta revisarla.
           "AND NOT (tipo <> 'compra' AND EXISTS (SELECT 1 FROM movimientos o WHERE o.id = movimientos_vigentes.id AND (o.revisar_fecha = 1 OR coalesce(o.nota, '') LIKE '$notaDelCuaderno%'))) "
+          // v9: lo que llegó en una llegada de varios productos juntos.
+          "UNION ALL SELECT 'compra', cantidad, fecha, creado_en, id FROM llegadas_vigentes WHERE producto_id = ? AND fecha > ? "
           'ORDER BY fecha, creado_en, id',
-          variables: [Variable.withString(productoId), Variable.withInt(c.read<int>('fecha'))],
-          readsFrom: {db.movimientos},
+          variables: [
+            for (var i = 0; i < 2; i++) ...[
+              Variable.withString(productoId),
+              Variable.withInt(c.read<int>('fecha')),
+            ],
+          ],
+          readsFrom: {db.movimientos, db.llegadas, db.llegadaLineas, db.llegadaAnulaciones},
         )
         .get();
     var corriente = c.read<int>('cantidad');

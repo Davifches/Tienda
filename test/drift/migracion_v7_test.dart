@@ -88,7 +88,7 @@ void main() {
     await restaurarRespaldo(actual, copiaV6, destino);
     final nueva = BaseDatos(NativeDatabase(destino));
     addTearDown(nueva.close);
-    expect((await nueva.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 8);
+    expect((await nueva.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 9);
     final c = await Libro(nueva).conteosCajaEntre(0, 1000);
     expect(c.single.centavos, 500);
     expect(c.single.momento, isNull);

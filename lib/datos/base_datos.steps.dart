@@ -3376,6 +3376,1148 @@ i1.GeneratedColumn<int> _column_62(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: 'NOT NULL CHECK (recibido_centavos > 0)',
     );
+
+final class Schema9 extends i0.VersionedSchema {
+  Schema9({required super.database}) : super(version: 9);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    productos,
+    productosCodigoOrigen,
+    productosPorNombre,
+    conteos,
+    conteosPorProducto,
+    cuentas,
+    unaSolaCuentaPropia,
+    precios,
+    preciosPorProducto,
+    movimientos,
+    mediosPago,
+    unMedioPorMovimiento,
+    mediosPagoSinUpdate,
+    mediosPagoSinDelete,
+    mediosPagoSinReemplazo,
+    cobroFiados,
+    cobroFiadosPorCobro,
+    cobroFiadosPorFiado,
+    cobroFiadosSinUpdate,
+    cobroFiadosSinDelete,
+    cobroFiadosSinReemplazo,
+    movimientosVigentes,
+    cobroFiadosValido,
+    ajustes,
+    conteosCaja,
+    conteosCajaPorFecha,
+    conteosCajaSinUpdate,
+    conteosCajaSinDelete,
+    conteosCajaSinReemplazo,
+    conteoBilletes,
+    conteoBilletesUnico,
+    conteoBilletesSinUpdate,
+    conteoBilletesSinDelete,
+    conteoBilletesSinReemplazo,
+    pagosVenta,
+    pagosVentaPorGrupo,
+    pagosVentaSinUpdate,
+    pagosVentaSinDelete,
+    pagosVentaSinReemplazo,
+    preciosReferencia,
+    preciosReferenciaPorProducto,
+    preciosReferenciaSinUpdate,
+    preciosReferenciaSinDelete,
+    preciosReferenciaSinReemplazo,
+    movimientosPorFecha,
+    movimientosPorCuenta,
+    unaAnulacionPorMovimiento,
+    movimientosSinUpdate,
+    movimientosSinDelete,
+    preciosSinUpdate,
+    preciosSinDelete,
+    movimientosSinReemplazo,
+    preciosSinReemplazo,
+    conteosSinUpdate,
+    conteosSinDelete,
+    conteosSinReemplazo,
+    productosSinDelete,
+    cuentasSinCambiarTipo,
+    cuentasSinDelete,
+    anulacionValida,
+    plataCajon,
+    plataCajonPorFecha,
+    plataCajonUnaAnulacion,
+    plataCajonSinUpdate,
+    plataCajonSinDelete,
+    plataCajonSinReemplazo,
+    plataCajonAnulacionValida,
+    plataCajonVigente,
+    plataCajonBilletes,
+    plataCajonBilletesUnico,
+    plataCajonBilletesSinUpdate,
+    plataCajonBilletesSinDelete,
+    plataCajonBilletesSinReemplazo,
+    pausas,
+    pausasPorFecha,
+    pausasSinUpdate,
+    pausasSinDelete,
+    pausasSinReemplazo,
+    pedidos,
+    pedidosSinUpdate,
+    pedidosSinDelete,
+    pedidosSinReemplazo,
+    pedidoLineas,
+    pedidoLineasUnico,
+    pedidoLineasSinUpdate,
+    pedidoLineasSinDelete,
+    pedidoLineasSinReemplazo,
+    pedidoCancelaciones,
+    pedidoCancelacionesSinUpdate,
+    pedidoCancelacionesSinDelete,
+    pedidoCancelacionesSinReemplazo,
+    llegadas,
+    llegadasPorFecha,
+    llegadasSinUpdate,
+    llegadasSinDelete,
+    llegadasSinReemplazo,
+    llegadaLineas,
+    llegadaLineasUnico,
+    llegadaLineasPorProducto,
+    llegadaLineasSinUpdate,
+    llegadaLineasSinDelete,
+    llegadaLineasSinReemplazo,
+    llegadaAnulaciones,
+    llegadaAnulacionesSinUpdate,
+    llegadaAnulacionesSinDelete,
+    llegadaAnulacionesSinReemplazo,
+    llegadasVigentes,
+  ];
+  late final Shape6 productos = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'productos',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_43,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index productosCodigoOrigen = i1.Index(
+    'productos_codigo_origen',
+    'CREATE UNIQUE INDEX productos_codigo_origen ON productos (codigo_origen) WHERE codigo_origen IS NOT NULL',
+  );
+  final i1.Index productosPorNombre = i1.Index(
+    'productos_por_nombre',
+    'CREATE INDEX productos_por_nombre ON productos (nombre)',
+  );
+  late final Shape1 conteos = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'conteos',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+        _column_12,
+        _column_7,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index conteosPorProducto = i1.Index(
+    'conteos_por_producto',
+    'CREATE INDEX conteos_por_producto ON conteos (producto_id, fecha)',
+  );
+  late final Shape2 cuentas = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'cuentas',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_2, _column_13, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index unaSolaCuentaPropia = i1.Index(
+    'una_sola_cuenta_propia',
+    'CREATE UNIQUE INDEX una_sola_cuenta_propia ON cuentas (tipo) WHERE tipo = \'propia\'',
+  );
+  late final Shape3 precios = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'precios',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_8,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_11,
+        _column_17,
+        _column_18,
+        _column_7,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index preciosPorProducto = i1.Index(
+    'precios_por_producto',
+    'CREATE INDEX precios_por_producto ON precios (producto_id, tipo, vigente_desde)',
+  );
+  late final Shape4 movimientos = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'movimientos',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [
+        'CHECK (fecha IS NOT NULL OR (usuario = \'importacion\' AND revisar_fecha = 1))',
+        'CHECK (tipo NOT IN (\'cobro\', \'compra\', \'gasto\') OR monto_centavos > 0)',
+        'CHECK ((tipo = \'anulacion\') = (anula_id IS NOT NULL))',
+        'CHECK (tipo <> \'anulacion\' OR length(trim(coalesce(motivo, \'\'))) > 0)',
+        'CHECK (tipo NOT IN (\'fiado\', \'consumo_propio\', \'cobro\') OR cuenta_id IS NOT NULL)',
+        'CHECK (tipo NOT IN (\'venta\', \'fiado\', \'consumo_propio\') OR (producto_id IS NOT NULL AND cantidad IS NOT NULL AND precio_unitario_centavos IS NOT NULL))',
+        'CHECK (cantidad IS NULL OR precio_unitario_centavos IS NULL OR monto_centavos = cantidad * precio_unitario_centavos)',
+      ],
+      columns: [
+        _column_0,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_11,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_30,
+        _column_12,
+        _column_7,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 mediosPago = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'medios_pago',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_50, _column_51, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index unMedioPorMovimiento = i1.Index(
+    'un_medio_por_movimiento',
+    'CREATE UNIQUE INDEX un_medio_por_movimiento ON medios_pago (movimiento_id)',
+  );
+  final i1.Trigger mediosPagoSinUpdate = i1.Trigger(
+    'CREATE TRIGGER medios_pago_sin_update BEFORE UPDATE ON medios_pago BEGIN SELECT RAISE (ABORT, \'medios_pago es solo-agregar: no se cambia cómo se pagó\'); END',
+    'medios_pago_sin_update',
+  );
+  final i1.Trigger mediosPagoSinDelete = i1.Trigger(
+    'CREATE TRIGGER medios_pago_sin_delete BEFORE DELETE ON medios_pago BEGIN SELECT RAISE (ABORT, \'medios_pago es solo-agregar: no se borra historial\'); END',
+    'medios_pago_sin_delete',
+  );
+  final i1.Trigger mediosPagoSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER medios_pago_sin_reemplazo BEFORE INSERT ON medios_pago WHEN EXISTS (SELECT 1 FROM medios_pago WHERE id = NEW.id OR movimiento_id = NEW.movimiento_id) BEGIN SELECT RAISE (ABORT, \'medios_pago es solo-agregar: ese id o ese movimiento ya tiene medio de pago\'); END',
+    'medios_pago_sin_reemplazo',
+  );
+  late final Shape11 cobroFiados = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'cobro_fiados',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_54, _column_55, _column_56, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index cobroFiadosPorCobro = i1.Index(
+    'cobro_fiados_por_cobro',
+    'CREATE INDEX cobro_fiados_por_cobro ON cobro_fiados (cobro_id)',
+  );
+  final i1.Index cobroFiadosPorFiado = i1.Index(
+    'cobro_fiados_por_fiado',
+    'CREATE INDEX cobro_fiados_por_fiado ON cobro_fiados (fiado_id)',
+  );
+  final i1.Trigger cobroFiadosSinUpdate = i1.Trigger(
+    'CREATE TRIGGER cobro_fiados_sin_update BEFORE UPDATE ON cobro_fiados BEGIN SELECT RAISE (ABORT, \'cobro_fiados es solo-agregar: para corregir, anular el pago\'); END',
+    'cobro_fiados_sin_update',
+  );
+  final i1.Trigger cobroFiadosSinDelete = i1.Trigger(
+    'CREATE TRIGGER cobro_fiados_sin_delete BEFORE DELETE ON cobro_fiados BEGIN SELECT RAISE (ABORT, \'cobro_fiados es solo-agregar: no se borra historial\'); END',
+    'cobro_fiados_sin_delete',
+  );
+  final i1.Trigger cobroFiadosSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER cobro_fiados_sin_reemplazo BEFORE INSERT ON cobro_fiados WHEN EXISTS (SELECT 1 FROM cobro_fiados WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'cobro_fiados es solo-agregar: ese id ya existe\'); END',
+    'cobro_fiados_sin_reemplazo',
+  );
+  late final Shape5 movimientosVigentes = Shape5(
+    source: i0.VersionedView(
+      entityName: 'movimientos_vigentes',
+      createViewStmt: 'CREATE VIEW movimientos_vigentes AS SELECT m.id, m.tipo, m.fecha, m.usuario, m.grupo_id, m.producto_id, m.cuenta_id, m.cantidad, m.precio_unitario_centavos, m.costo_unitario_centavos, m.monto_centavos, m.creado_en FROM movimientos AS m WHERE m.tipo <> \'anulacion\' AND NOT EXISTS (SELECT 1 FROM movimientos AS a WHERE a.anula_id = m.id);',
+      columns: [
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger cobroFiadosValido = i1.Trigger(
+    'CREATE TRIGGER cobro_fiados_valido BEFORE INSERT ON cobro_fiados BEGIN SELECT RAISE (ABORT, \'pago inválido: el cobro no existe, está anulado o no es un cobro\') WHERE NOT EXISTS (SELECT 1 FROM movimientos_vigentes AS c WHERE c.id = NEW.cobro_id AND c.tipo = \'cobro\'); SELECT RAISE (ABORT, \'pago inválido: el fiado no existe, está anulado o no es un fiado\') WHERE NOT EXISTS (SELECT 1 FROM movimientos_vigentes AS f WHERE f.id = NEW.fiado_id AND f.tipo IN (\'fiado\', \'consumo_propio\')); SELECT RAISE (ABORT, \'pago inválido: el pago y el fiado son de cuentas distintas\') WHERE (SELECT cuenta_id FROM movimientos WHERE id = NEW.cobro_id) IS NOT (SELECT cuenta_id FROM movimientos WHERE id = NEW.fiado_id); SELECT RAISE (ABORT, \'pago inválido: a ese fiado no le falta tanto\') WHERE NEW.monto_centavos + coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados AS l JOIN movimientos_vigentes AS c ON c.id = l.cobro_id WHERE l.fiado_id = NEW.fiado_id), 0) > (SELECT monto_centavos FROM movimientos WHERE id = NEW.fiado_id); SELECT RAISE (ABORT, \'pago inválido: se aplica más de lo que se pagó\') WHERE NEW.monto_centavos + coalesce((SELECT sum(l.monto_centavos) FROM cobro_fiados AS l WHERE l.cobro_id = NEW.cobro_id), 0) > (SELECT monto_centavos FROM movimientos WHERE id = NEW.cobro_id); END',
+    'cobro_fiados_valido',
+  );
+  late final Shape10 ajustes = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'ajustes',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_52, _column_53],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 conteosCaja = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'conteos_caja',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_15,
+        _column_10,
+        _column_49,
+        _column_12,
+        _column_7,
+        _column_57,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index conteosCajaPorFecha = i1.Index(
+    'conteos_caja_por_fecha',
+    'CREATE INDEX conteos_caja_por_fecha ON conteos_caja (fecha)',
+  );
+  final i1.Trigger conteosCajaSinUpdate = i1.Trigger(
+    'CREATE TRIGGER conteos_caja_sin_update BEFORE UPDATE ON conteos_caja BEGIN SELECT RAISE (ABORT, \'conteos_caja es solo-agregar: un conteo nuevo es una fila nueva\'); END',
+    'conteos_caja_sin_update',
+  );
+  final i1.Trigger conteosCajaSinDelete = i1.Trigger(
+    'CREATE TRIGGER conteos_caja_sin_delete BEFORE DELETE ON conteos_caja BEGIN SELECT RAISE (ABORT, \'conteos_caja es solo-agregar: no se borra historial\'); END',
+    'conteos_caja_sin_delete',
+  );
+  final i1.Trigger conteosCajaSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER conteos_caja_sin_reemplazo BEFORE INSERT ON conteos_caja WHEN EXISTS (SELECT 1 FROM conteos_caja WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'conteos_caja es solo-agregar: ese id ya existe\'); END',
+    'conteos_caja_sin_reemplazo',
+  );
+  late final Shape13 conteoBilletes = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'conteo_billetes',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_58, _column_59, _column_60, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index conteoBilletesUnico = i1.Index(
+    'conteo_billetes_unico',
+    'CREATE UNIQUE INDEX conteo_billetes_unico ON conteo_billetes (conteo_id, denominacion_centavos)',
+  );
+  final i1.Trigger conteoBilletesSinUpdate = i1.Trigger(
+    'CREATE TRIGGER conteo_billetes_sin_update BEFORE UPDATE ON conteo_billetes BEGIN SELECT RAISE (ABORT, \'conteo_billetes es solo-agregar: un conteo nuevo es una fila nueva\'); END',
+    'conteo_billetes_sin_update',
+  );
+  final i1.Trigger conteoBilletesSinDelete = i1.Trigger(
+    'CREATE TRIGGER conteo_billetes_sin_delete BEFORE DELETE ON conteo_billetes BEGIN SELECT RAISE (ABORT, \'conteo_billetes es solo-agregar: no se borra historial\'); END',
+    'conteo_billetes_sin_delete',
+  );
+  final i1.Trigger conteoBilletesSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER conteo_billetes_sin_reemplazo BEFORE INSERT ON conteo_billetes WHEN EXISTS (SELECT 1 FROM conteo_billetes WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'conteo_billetes es solo-agregar: ese id ya existe\'); END',
+    'conteo_billetes_sin_reemplazo',
+  );
+  late final Shape14 pagosVenta = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'pagos_venta',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_61, _column_62, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index pagosVentaPorGrupo = i1.Index(
+    'pagos_venta_por_grupo',
+    'CREATE INDEX pagos_venta_por_grupo ON pagos_venta (grupo_id)',
+  );
+  final i1.Trigger pagosVentaSinUpdate = i1.Trigger(
+    'CREATE TRIGGER pagos_venta_sin_update BEFORE UPDATE ON pagos_venta BEGIN SELECT RAISE (ABORT, \'pagos_venta es solo-agregar: si cambió, se agrega otra fila\'); END',
+    'pagos_venta_sin_update',
+  );
+  final i1.Trigger pagosVentaSinDelete = i1.Trigger(
+    'CREATE TRIGGER pagos_venta_sin_delete BEFORE DELETE ON pagos_venta BEGIN SELECT RAISE (ABORT, \'pagos_venta es solo-agregar: no se borra historial\'); END',
+    'pagos_venta_sin_delete',
+  );
+  final i1.Trigger pagosVentaSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER pagos_venta_sin_reemplazo BEFORE INSERT ON pagos_venta WHEN EXISTS (SELECT 1 FROM pagos_venta WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'pagos_venta es solo-agregar: ese id ya existe\'); END',
+    'pagos_venta_sin_reemplazo',
+  );
+  late final Shape7 preciosReferencia = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'precios_referencia',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_8,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_20,
+        _column_48,
+        _column_7,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index preciosReferenciaPorProducto = i1.Index(
+    'precios_referencia_por_producto',
+    'CREATE INDEX precios_referencia_por_producto ON precios_referencia (producto_id)',
+  );
+  final i1.Trigger preciosReferenciaSinUpdate = i1.Trigger(
+    'CREATE TRIGGER precios_referencia_sin_update BEFORE UPDATE ON precios_referencia BEGIN SELECT RAISE (ABORT, \'precios_referencia es solo-agregar: un dato nuevo es una fila nueva\'); END',
+    'precios_referencia_sin_update',
+  );
+  final i1.Trigger preciosReferenciaSinDelete = i1.Trigger(
+    'CREATE TRIGGER precios_referencia_sin_delete BEFORE DELETE ON precios_referencia BEGIN SELECT RAISE (ABORT, \'precios_referencia es solo-agregar: no se borra historial\'); END',
+    'precios_referencia_sin_delete',
+  );
+  final i1.Trigger preciosReferenciaSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER precios_referencia_sin_reemplazo BEFORE INSERT ON precios_referencia WHEN EXISTS (SELECT 1 FROM precios_referencia WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'precios_referencia es solo-agregar: ese id ya existe\'); END',
+    'precios_referencia_sin_reemplazo',
+  );
+  final i1.Index movimientosPorFecha = i1.Index(
+    'movimientos_por_fecha',
+    'CREATE INDEX movimientos_por_fecha ON movimientos (fecha)',
+  );
+  final i1.Index movimientosPorCuenta = i1.Index(
+    'movimientos_por_cuenta',
+    'CREATE INDEX movimientos_por_cuenta ON movimientos (cuenta_id)',
+  );
+  final i1.Index unaAnulacionPorMovimiento = i1.Index(
+    'una_anulacion_por_movimiento',
+    'CREATE UNIQUE INDEX una_anulacion_por_movimiento ON movimientos (anula_id) WHERE anula_id IS NOT NULL',
+  );
+  final i1.Trigger movimientosSinUpdate = i1.Trigger(
+    'CREATE TRIGGER movimientos_sin_update BEFORE UPDATE ON movimientos BEGIN SELECT RAISE (ABORT, \'movimientos es solo-agregar: para corregir, anular con motivo\'); END',
+    'movimientos_sin_update',
+  );
+  final i1.Trigger movimientosSinDelete = i1.Trigger(
+    'CREATE TRIGGER movimientos_sin_delete BEFORE DELETE ON movimientos BEGIN SELECT RAISE (ABORT, \'movimientos es solo-agregar: no se borra historial\'); END',
+    'movimientos_sin_delete',
+  );
+  final i1.Trigger preciosSinUpdate = i1.Trigger(
+    'CREATE TRIGGER precios_sin_update BEFORE UPDATE ON precios BEGIN SELECT RAISE (ABORT, \'precios es solo-agregar: un precio nuevo es una fila nueva\'); END',
+    'precios_sin_update',
+  );
+  final i1.Trigger preciosSinDelete = i1.Trigger(
+    'CREATE TRIGGER precios_sin_delete BEFORE DELETE ON precios BEGIN SELECT RAISE (ABORT, \'precios es solo-agregar: no se borra historial\'); END',
+    'precios_sin_delete',
+  );
+  final i1.Trigger movimientosSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER movimientos_sin_reemplazo BEFORE INSERT ON movimientos WHEN EXISTS (SELECT 1 FROM movimientos WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'movimientos es solo-agregar: ese id ya existe\'); END',
+    'movimientos_sin_reemplazo',
+  );
+  final i1.Trigger preciosSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER precios_sin_reemplazo BEFORE INSERT ON precios WHEN EXISTS (SELECT 1 FROM precios WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'precios es solo-agregar: ese id ya existe\'); END',
+    'precios_sin_reemplazo',
+  );
+  final i1.Trigger conteosSinUpdate = i1.Trigger(
+    'CREATE TRIGGER conteos_sin_update BEFORE UPDATE ON conteos BEGIN SELECT RAISE (ABORT, \'conteos es solo-agregar: un conteo nuevo es una fila nueva\'); END',
+    'conteos_sin_update',
+  );
+  final i1.Trigger conteosSinDelete = i1.Trigger(
+    'CREATE TRIGGER conteos_sin_delete BEFORE DELETE ON conteos BEGIN SELECT RAISE (ABORT, \'conteos es solo-agregar: no se borra historial\'); END',
+    'conteos_sin_delete',
+  );
+  final i1.Trigger conteosSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER conteos_sin_reemplazo BEFORE INSERT ON conteos WHEN EXISTS (SELECT 1 FROM conteos WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'conteos es solo-agregar: ese id ya existe\'); END',
+    'conteos_sin_reemplazo',
+  );
+  final i1.Trigger productosSinDelete = i1.Trigger(
+    'CREATE TRIGGER productos_sin_delete BEFORE DELETE ON productos BEGIN SELECT RAISE (ABORT, \'productos no se borran: se marcan inactivo o descontinuado\'); END',
+    'productos_sin_delete',
+  );
+  final i1.Trigger cuentasSinCambiarTipo = i1.Trigger(
+    'CREATE TRIGGER cuentas_sin_cambiar_tipo BEFORE UPDATE OF tipo ON cuentas WHEN NEW.tipo <> OLD.tipo BEGIN SELECT RAISE (ABORT, \'cuentas: el tipo no se cambia (cambiaría el sentido del historial)\'); END',
+    'cuentas_sin_cambiar_tipo',
+  );
+  final i1.Trigger cuentasSinDelete = i1.Trigger(
+    'CREATE TRIGGER cuentas_sin_delete BEFORE DELETE ON cuentas BEGIN SELECT RAISE (ABORT, \'cuentas no se borran: tienen historial\'); END',
+    'cuentas_sin_delete',
+  );
+  final i1.Trigger anulacionValida = i1.Trigger(
+    'CREATE TRIGGER anulacion_valida BEFORE INSERT ON movimientos WHEN NEW.tipo = \'anulacion\' BEGIN SELECT RAISE (ABORT, \'anulación inválida: el original no existe o es otra anulación\') WHERE NOT EXISTS (SELECT 1 FROM movimientos AS o WHERE o.id = NEW.anula_id AND o.tipo <> \'anulacion\'); SELECT RAISE (ABORT, \'anulación inválida: el monto debe ser igual al del original\') WHERE NEW.monto_centavos <> (SELECT o.monto_centavos FROM movimientos AS o WHERE o.id = NEW.anula_id); END',
+    'anulacion_valida',
+  );
+  late final Shape15 plataCajon = Shape15(
+    source: i0.VersionedTable(
+      entityName: 'plata_cajon',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [
+        'CHECK ((que IN (\'presto\', \'devolvio\')) = (cuenta_id IS NOT NULL))',
+        'CHECK ((que = \'anulacion\') = (anula_id IS NOT NULL))',
+        'CHECK (que <> \'anulacion\' OR length(trim(coalesce(motivo, \'\'))) > 0)',
+      ],
+      columns: [
+        _column_0,
+        _column_63,
+        _column_44,
+        _column_24,
+        _column_64,
+        _column_30,
+        _column_12,
+        _column_10,
+        _column_49,
+        _column_7,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index plataCajonPorFecha = i1.Index(
+    'plata_cajon_por_fecha',
+    'CREATE INDEX plata_cajon_por_fecha ON plata_cajon (fecha)',
+  );
+  final i1.Index plataCajonUnaAnulacion = i1.Index(
+    'plata_cajon_una_anulacion',
+    'CREATE UNIQUE INDEX plata_cajon_una_anulacion ON plata_cajon (anula_id) WHERE anula_id IS NOT NULL',
+  );
+  final i1.Trigger plataCajonSinUpdate = i1.Trigger(
+    'CREATE TRIGGER plata_cajon_sin_update BEFORE UPDATE ON plata_cajon BEGIN SELECT RAISE (ABORT, \'plata_cajon es solo-agregar: para corregir, anular\'); END',
+    'plata_cajon_sin_update',
+  );
+  final i1.Trigger plataCajonSinDelete = i1.Trigger(
+    'CREATE TRIGGER plata_cajon_sin_delete BEFORE DELETE ON plata_cajon BEGIN SELECT RAISE (ABORT, \'plata_cajon es solo-agregar: no se borra historial\'); END',
+    'plata_cajon_sin_delete',
+  );
+  final i1.Trigger plataCajonSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER plata_cajon_sin_reemplazo BEFORE INSERT ON plata_cajon WHEN EXISTS (SELECT 1 FROM plata_cajon WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'plata_cajon es solo-agregar: ese id ya existe\'); END',
+    'plata_cajon_sin_reemplazo',
+  );
+  final i1.Trigger plataCajonAnulacionValida = i1.Trigger(
+    'CREATE TRIGGER plata_cajon_anulacion_valida BEFORE INSERT ON plata_cajon WHEN NEW.que = \'anulacion\' BEGIN SELECT RAISE (ABORT, \'anulación inválida: el original no existe o es otra anulación\') WHERE NOT EXISTS (SELECT 1 FROM plata_cajon AS o WHERE o.id = NEW.anula_id AND o.que <> \'anulacion\'); SELECT RAISE (ABORT, \'anulación inválida: el monto debe ser igual al del original\') WHERE NEW.centavos <> (SELECT o.centavos FROM plata_cajon AS o WHERE o.id = NEW.anula_id); END',
+    'plata_cajon_anulacion_valida',
+  );
+  late final Shape16 plataCajonVigente = Shape16(
+    source: i0.VersionedView(
+      entityName: 'plata_cajon_vigente',
+      createViewStmt: 'CREATE VIEW plata_cajon_vigente AS SELECT c.id, c.que, c.centavos, c.cuenta_id, c.nota, c.fecha, c.creado_en FROM plata_cajon AS c WHERE c.que <> \'anulacion\' AND NOT EXISTS (SELECT 1 FROM plata_cajon AS a WHERE a.anula_id = c.id);',
+      columns: [
+        _column_31,
+        _column_65,
+        _column_66,
+        _column_37,
+        _column_67,
+        _column_68,
+        _column_42,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape17 plataCajonBilletes = Shape17(
+    source: i0.VersionedTable(
+      entityName: 'plata_cajon_billetes',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_69, _column_59, _column_60, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index plataCajonBilletesUnico = i1.Index(
+    'plata_cajon_billetes_unico',
+    'CREATE UNIQUE INDEX plata_cajon_billetes_unico ON plata_cajon_billetes (plata_id, denominacion_centavos)',
+  );
+  final i1.Trigger plataCajonBilletesSinUpdate = i1.Trigger(
+    'CREATE TRIGGER plata_cajon_billetes_sin_update BEFORE UPDATE ON plata_cajon_billetes BEGIN SELECT RAISE (ABORT, \'plata_cajon_billetes es solo-agregar: para corregir, anular\'); END',
+    'plata_cajon_billetes_sin_update',
+  );
+  final i1.Trigger plataCajonBilletesSinDelete = i1.Trigger(
+    'CREATE TRIGGER plata_cajon_billetes_sin_delete BEFORE DELETE ON plata_cajon_billetes BEGIN SELECT RAISE (ABORT, \'plata_cajon_billetes es solo-agregar: no se borra historial\'); END',
+    'plata_cajon_billetes_sin_delete',
+  );
+  final i1.Trigger plataCajonBilletesSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER plata_cajon_billetes_sin_reemplazo BEFORE INSERT ON plata_cajon_billetes WHEN EXISTS (SELECT 1 FROM plata_cajon_billetes WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'plata_cajon_billetes es solo-agregar: ese id ya existe\'); END',
+    'plata_cajon_billetes_sin_reemplazo',
+  );
+  late final Shape18 pausas = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'pausas',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_70, _column_10, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index pausasPorFecha = i1.Index(
+    'pausas_por_fecha',
+    'CREATE INDEX pausas_por_fecha ON pausas (fecha)',
+  );
+  final i1.Trigger pausasSinUpdate = i1.Trigger(
+    'CREATE TRIGGER pausas_sin_update BEFORE UPDATE ON pausas BEGIN SELECT RAISE (ABORT, \'pausas es solo-agregar: para corregir, anular\'); END',
+    'pausas_sin_update',
+  );
+  final i1.Trigger pausasSinDelete = i1.Trigger(
+    'CREATE TRIGGER pausas_sin_delete BEFORE DELETE ON pausas BEGIN SELECT RAISE (ABORT, \'pausas es solo-agregar: no se borra historial\'); END',
+    'pausas_sin_delete',
+  );
+  final i1.Trigger pausasSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER pausas_sin_reemplazo BEFORE INSERT ON pausas WHEN EXISTS (SELECT 1 FROM pausas WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'pausas es solo-agregar: ese id ya existe\'); END',
+    'pausas_sin_reemplazo',
+  );
+  late final Shape19 pedidos = Shape19(
+    source: i0.VersionedTable(
+      entityName: 'pedidos',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_71,
+        _column_10,
+        _column_72,
+        _column_12,
+        _column_7,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger pedidosSinUpdate = i1.Trigger(
+    'CREATE TRIGGER pedidos_sin_update BEFORE UPDATE ON pedidos BEGIN SELECT RAISE (ABORT, \'pedidos es solo-agregar: para corregir, anular\'); END',
+    'pedidos_sin_update',
+  );
+  final i1.Trigger pedidosSinDelete = i1.Trigger(
+    'CREATE TRIGGER pedidos_sin_delete BEFORE DELETE ON pedidos BEGIN SELECT RAISE (ABORT, \'pedidos es solo-agregar: no se borra historial\'); END',
+    'pedidos_sin_delete',
+  );
+  final i1.Trigger pedidosSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER pedidos_sin_reemplazo BEFORE INSERT ON pedidos WHEN EXISTS (SELECT 1 FROM pedidos WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'pedidos es solo-agregar: ese id ya existe\'); END',
+    'pedidos_sin_reemplazo',
+  );
+  late final Shape20 pedidoLineas = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'pedido_lineas',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_73, _column_8, _column_25, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index pedidoLineasUnico = i1.Index(
+    'pedido_lineas_unico',
+    'CREATE UNIQUE INDEX pedido_lineas_unico ON pedido_lineas (pedido_id, producto_id)',
+  );
+  final i1.Trigger pedidoLineasSinUpdate = i1.Trigger(
+    'CREATE TRIGGER pedido_lineas_sin_update BEFORE UPDATE ON pedido_lineas BEGIN SELECT RAISE (ABORT, \'pedido_lineas es solo-agregar: para corregir, anular\'); END',
+    'pedido_lineas_sin_update',
+  );
+  final i1.Trigger pedidoLineasSinDelete = i1.Trigger(
+    'CREATE TRIGGER pedido_lineas_sin_delete BEFORE DELETE ON pedido_lineas BEGIN SELECT RAISE (ABORT, \'pedido_lineas es solo-agregar: no se borra historial\'); END',
+    'pedido_lineas_sin_delete',
+  );
+  final i1.Trigger pedidoLineasSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER pedido_lineas_sin_reemplazo BEFORE INSERT ON pedido_lineas WHEN EXISTS (SELECT 1 FROM pedido_lineas WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'pedido_lineas es solo-agregar: ese id ya existe\'); END',
+    'pedido_lineas_sin_reemplazo',
+  );
+  late final Shape21 pedidoCancelaciones = Shape21(
+    source: i0.VersionedTable(
+      entityName: 'pedido_cancelaciones',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_74, _column_10, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger pedidoCancelacionesSinUpdate = i1.Trigger(
+    'CREATE TRIGGER pedido_cancelaciones_sin_update BEFORE UPDATE ON pedido_cancelaciones BEGIN SELECT RAISE (ABORT, \'pedido_cancelaciones es solo-agregar: para corregir, anular\'); END',
+    'pedido_cancelaciones_sin_update',
+  );
+  final i1.Trigger pedidoCancelacionesSinDelete = i1.Trigger(
+    'CREATE TRIGGER pedido_cancelaciones_sin_delete BEFORE DELETE ON pedido_cancelaciones BEGIN SELECT RAISE (ABORT, \'pedido_cancelaciones es solo-agregar: no se borra historial\'); END',
+    'pedido_cancelaciones_sin_delete',
+  );
+  final i1.Trigger pedidoCancelacionesSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER pedido_cancelaciones_sin_reemplazo BEFORE INSERT ON pedido_cancelaciones WHEN EXISTS (SELECT 1 FROM pedido_cancelaciones WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'pedido_cancelaciones es solo-agregar: ese id ya existe\'); END',
+    'pedido_cancelaciones_sin_reemplazo',
+  );
+  late final Shape22 llegadas = Shape22(
+    source: i0.VersionedTable(
+      entityName: 'llegadas',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_75,
+        _column_71,
+        _column_10,
+        _column_12,
+        _column_7,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index llegadasPorFecha = i1.Index(
+    'llegadas_por_fecha',
+    'CREATE INDEX llegadas_por_fecha ON llegadas (fecha)',
+  );
+  final i1.Trigger llegadasSinUpdate = i1.Trigger(
+    'CREATE TRIGGER llegadas_sin_update BEFORE UPDATE ON llegadas BEGIN SELECT RAISE (ABORT, \'llegadas es solo-agregar: para corregir, anular\'); END',
+    'llegadas_sin_update',
+  );
+  final i1.Trigger llegadasSinDelete = i1.Trigger(
+    'CREATE TRIGGER llegadas_sin_delete BEFORE DELETE ON llegadas BEGIN SELECT RAISE (ABORT, \'llegadas es solo-agregar: no se borra historial\'); END',
+    'llegadas_sin_delete',
+  );
+  final i1.Trigger llegadasSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER llegadas_sin_reemplazo BEFORE INSERT ON llegadas WHEN EXISTS (SELECT 1 FROM llegadas WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'llegadas es solo-agregar: ese id ya existe\'); END',
+    'llegadas_sin_reemplazo',
+  );
+  late final Shape23 llegadaLineas = Shape23(
+    source: i0.VersionedTable(
+      entityName: 'llegada_lineas',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_76, _column_8, _column_60, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index llegadaLineasUnico = i1.Index(
+    'llegada_lineas_unico',
+    'CREATE UNIQUE INDEX llegada_lineas_unico ON llegada_lineas (llegada_id, producto_id)',
+  );
+  final i1.Index llegadaLineasPorProducto = i1.Index(
+    'llegada_lineas_por_producto',
+    'CREATE INDEX llegada_lineas_por_producto ON llegada_lineas (producto_id)',
+  );
+  final i1.Trigger llegadaLineasSinUpdate = i1.Trigger(
+    'CREATE TRIGGER llegada_lineas_sin_update BEFORE UPDATE ON llegada_lineas BEGIN SELECT RAISE (ABORT, \'llegada_lineas es solo-agregar: para corregir, anular\'); END',
+    'llegada_lineas_sin_update',
+  );
+  final i1.Trigger llegadaLineasSinDelete = i1.Trigger(
+    'CREATE TRIGGER llegada_lineas_sin_delete BEFORE DELETE ON llegada_lineas BEGIN SELECT RAISE (ABORT, \'llegada_lineas es solo-agregar: no se borra historial\'); END',
+    'llegada_lineas_sin_delete',
+  );
+  final i1.Trigger llegadaLineasSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER llegada_lineas_sin_reemplazo BEFORE INSERT ON llegada_lineas WHEN EXISTS (SELECT 1 FROM llegada_lineas WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'llegada_lineas es solo-agregar: ese id ya existe\'); END',
+    'llegada_lineas_sin_reemplazo',
+  );
+  late final Shape24 llegadaAnulaciones = Shape24(
+    source: i0.VersionedTable(
+      entityName: 'llegada_anulaciones',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_0, _column_77, _column_78, _column_10, _column_7],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger llegadaAnulacionesSinUpdate = i1.Trigger(
+    'CREATE TRIGGER llegada_anulaciones_sin_update BEFORE UPDATE ON llegada_anulaciones BEGIN SELECT RAISE (ABORT, \'llegada_anulaciones es solo-agregar: para corregir, anular\'); END',
+    'llegada_anulaciones_sin_update',
+  );
+  final i1.Trigger llegadaAnulacionesSinDelete = i1.Trigger(
+    'CREATE TRIGGER llegada_anulaciones_sin_delete BEFORE DELETE ON llegada_anulaciones BEGIN SELECT RAISE (ABORT, \'llegada_anulaciones es solo-agregar: no se borra historial\'); END',
+    'llegada_anulaciones_sin_delete',
+  );
+  final i1.Trigger llegadaAnulacionesSinReemplazo = i1.Trigger(
+    'CREATE TRIGGER llegada_anulaciones_sin_reemplazo BEFORE INSERT ON llegada_anulaciones WHEN EXISTS (SELECT 1 FROM llegada_anulaciones WHERE id = NEW.id) BEGIN SELECT RAISE (ABORT, \'llegada_anulaciones es solo-agregar: ese id ya existe\'); END',
+    'llegada_anulaciones_sin_reemplazo',
+  );
+  late final Shape25 llegadasVigentes = Shape25(
+    source: i0.VersionedView(
+      entityName: 'llegadas_vigentes',
+      createViewStmt: 'CREATE VIEW llegadas_vigentes AS SELECT l.id, l.fecha, ll.producto_id, ll.cantidad, l.creado_en FROM llegadas AS l JOIN llegada_lineas AS ll ON ll.llegada_id = l.id WHERE NOT EXISTS (SELECT 1 FROM llegada_anulaciones AS a WHERE a.llegada_id = l.id);',
+      columns: [_column_31, _column_68, _column_79, _column_80, _column_42],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+}
+
+class Shape15 extends i0.VersionedTable {
+  Shape15({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get que =>
+      columnsByName['que']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get centavos =>
+      columnsByName['centavos']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get cuentaId =>
+      columnsByName['cuenta_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get anulaId =>
+      columnsByName['anula_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get motivo =>
+      columnsByName['motivo']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get nota =>
+      columnsByName['nota']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fecha =>
+      columnsByName['fecha']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get usuario =>
+      columnsByName['usuario']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_63(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'que',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL CHECK (que IN (\'puso\', \'saco\', \'presto\', \'devolvio\', \'anulacion\'))',
+    );
+i1.GeneratedColumn<String> _column_64(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'anula_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'REFERENCES plata_cajon(id)',
+    );
+
+class Shape16 extends i0.VersionedView {
+  Shape16({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get que =>
+      columnsByName['que']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get centavos =>
+      columnsByName['centavos']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get cuentaId =>
+      columnsByName['cuenta_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get nota =>
+      columnsByName['nota']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fecha =>
+      columnsByName['fecha']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_65(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'que',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+    );
+i1.GeneratedColumn<int> _column_66(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'centavos',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+    );
+i1.GeneratedColumn<String> _column_67(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'nota',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+    );
+i1.GeneratedColumn<int> _column_68(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'fecha',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+    );
+
+class Shape17 extends i0.VersionedTable {
+  Shape17({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get plataId =>
+      columnsByName['plata_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get denominacionCentavos =>
+      columnsByName['denominacion_centavos']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get cantidad =>
+      columnsByName['cantidad']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_69(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'plata_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL REFERENCES plata_cajon(id)',
+    );
+
+class Shape18 extends i0.VersionedTable {
+  Shape18({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get que =>
+      columnsByName['que']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fecha =>
+      columnsByName['fecha']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_70(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'que',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL CHECK (que IN (\'salio\', \'volvio\'))',
+    );
+
+class Shape19 extends i0.VersionedTable {
+  Shape19({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get proveedor =>
+      columnsByName['proveedor']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fecha =>
+      columnsByName['fecha']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get paraCuando =>
+      columnsByName['para_cuando']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get nota =>
+      columnsByName['nota']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_71(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'proveedor',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: '',
+    );
+i1.GeneratedColumn<int> _column_72(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'para_cuando',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: '',
+    );
+
+class Shape20 extends i0.VersionedTable {
+  Shape20({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get pedidoId =>
+      columnsByName['pedido_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get productoId =>
+      columnsByName['producto_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get cantidad =>
+      columnsByName['cantidad']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_73(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'pedido_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL REFERENCES pedidos(id)',
+    );
+
+class Shape21 extends i0.VersionedTable {
+  Shape21({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get pedidoId =>
+      columnsByName['pedido_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fecha =>
+      columnsByName['fecha']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_74(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'pedido_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL UNIQUE REFERENCES pedidos(id)',
+    );
+
+class Shape22 extends i0.VersionedTable {
+  Shape22({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get pedidoId =>
+      columnsByName['pedido_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get proveedor =>
+      columnsByName['proveedor']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fecha =>
+      columnsByName['fecha']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get nota =>
+      columnsByName['nota']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_75(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'pedido_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'REFERENCES pedidos(id)',
+    );
+
+class Shape23 extends i0.VersionedTable {
+  Shape23({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get llegadaId =>
+      columnsByName['llegada_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get productoId =>
+      columnsByName['producto_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get cantidad =>
+      columnsByName['cantidad']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_76(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'llegada_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL REFERENCES llegadas(id)',
+    );
+
+class Shape24 extends i0.VersionedTable {
+  Shape24({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get llegadaId =>
+      columnsByName['llegada_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get motivo =>
+      columnsByName['motivo']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fecha =>
+      columnsByName['fecha']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_77(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'llegada_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL UNIQUE REFERENCES llegadas(id)',
+    );
+i1.GeneratedColumn<String> _column_78(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'motivo',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL CHECK (length(trim(motivo)) > 0)',
+    );
+
+class Shape25 extends i0.VersionedView {
+  Shape25({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fecha =>
+      columnsByName['fecha']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get productoId =>
+      columnsByName['producto_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get cantidad =>
+      columnsByName['cantidad']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get creadoEn =>
+      columnsByName['creado_en']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_79(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'producto_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+    );
+i1.GeneratedColumn<int> _column_80(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'cantidad',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -3384,6 +4526,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
   required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
+  required Future<void> Function(i1.Migrator m, Schema9 schema) from8To9,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -3422,6 +4565,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from7To8(migrator, schema);
         return 8;
+      case 8:
+        final schema = Schema9(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from8To9(migrator, schema);
+        return 9;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -3436,6 +4584,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
   required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
+  required Future<void> Function(i1.Migrator m, Schema9 schema) from8To9,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -3445,5 +4594,6 @@ i1.OnUpgrade stepByStep({
     from5To6: from5To6,
     from6To7: from6To7,
     from7To8: from7To8,
+    from8To9: from8To9,
   ),
 );

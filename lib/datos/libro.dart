@@ -1,8 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../dinero/cajon.dart';
 import '../dinero/dinero.dart';
 import 'base_datos.dart';
+
+part 'cajon_libro.dart';
+part 'pedidos_libro.dart';
 
 /// Quién anota. 'familiar' no existe acá a propósito: el familiar solo lee (regla de roles).
 enum Usuario { abuela, importacion }
@@ -128,12 +132,15 @@ class ConteoCajaVista {
 /// - Cerró y volvió a abrir: el cierre anterior a la última apertura no vale → [cierre] NULL otra vez.
 /// - Un conteo sin momento (viejo) o «otro» no cuenta como apertura ni cierre; solo mueve [anterior] si fue de un día anterior.
 class EstadoCaja {
-  EstadoCaja({this.apertura, this.cierre, this.anterior});
+  EstadoCaja({this.apertura, this.cierre, this.anterior, this.afueraDesde});
   final ConteoCajaVista? apertura;
   final ConteoCajaVista? cierre;
 
   /// Último conteo (de cualquier momento) anterior a este día.
   final ConteoCajaVista? anterior;
+
+  /// Abrió y salió un rato: desde cuándo. NULL = está atendiendo, o no abrió, o ya cerró.
+  final int? afueraDesde;
 
   /// Falta abrir: todavía no hay apertura ni cierre hoy.
   bool get tocaAbrir => apertura == null && cierre == null;
@@ -267,14 +274,22 @@ class Resumen {
     required this.compras,
     required this.gastos,
     this.porQr = 0,
+    this.puso = 0,
+    this.saco = 0,
+    this.presto = 0,
+    this.devolvieron = 0,
   });
   final int ventas, fiado, consumoPropio, cobros, compras, gastos;
+
+  /// Plata de la caja que no es venta ni compra: cambio que trajo, lo que sacó, lo que prestó y le devolvieron.
+  final int puso, saco, presto, devolvieron;
 
   /// Lo cobrado por QR (ventas y cobros). Está dentro de [ventas] y [cobros], pero no es efectivo.
   final int porQr;
 
   /// Efectivo que entró menos el que salió. Lo cobrado por QR no está en la caja de billetes.
-  int get caja => ventas + cobros - porQr - compras - gastos;
+  int get caja =>
+      ventas + cobros - porQr - compras - gastos + puso + devolvieron - saco - presto;
 }
 
 class CuentaVista {
@@ -518,17 +533,23 @@ class Libro {
   Future<String> _anular(String movimientoId, String motivo) async {
     final original = await db
         .customSelect(
-          'SELECT monto_centavos FROM movimientos WHERE id = ?',
+          'SELECT monto_centavos, tipo, grupo_id FROM movimientos WHERE id = ?',
           variables: [Variable.withString(movimientoId)],
         )
         .getSingleOrNull();
     if (original == null) throw ReglaRota('Ese movimiento no existe.');
-    return _insertar(
+    final id = await _insertar(
       tipo: 'anulacion',
       monto: original.read<int>('monto_centavos'),
       anulaId: movimientoId,
       motivo: motivo.trim(),
     );
+    // El pago de una llegada de mercadería: lo que llegó deja de sumar stock también.
+    final grupo = original.read<String?>('grupo_id');
+    if (original.read<String>('tipo') == 'compra' && grupo != null) {
+      await _anularLlegadaSola(grupo, motivo);
+    }
+    return id;
   }
 
   Future<int> saldoCuenta(String cuentaId) async {
@@ -794,6 +815,9 @@ class Libro {
       apertura: apertura == null ? null : v[i++],
       cierre: cierre == null ? null : v[i++],
       anterior: previo == null ? null : v[i],
+      afueraDesde: apertura == null || cierre != null
+          ? null
+          : await _afueraDesde(apertura.read<int>('fecha') + 1, fin),
     );
   }
 
@@ -1443,7 +1467,25 @@ class Libro {
           readsFrom: {db.movimientos, db.mediosPago},
         )
         .getSingle();
+    var puso = 0, saco = 0, presto = 0, devolvieron = 0;
+    for (final p in await plataCajonEntre(desde, hasta)) {
+      if (p.anulada) continue;
+      switch (p.que) {
+        case QuePlata.puso:
+          puso += p.centavos;
+        case QuePlata.saco:
+          saco += p.centavos;
+        case QuePlata.presto:
+          presto += p.centavos;
+        case QuePlata.devolvio:
+          devolvieron += p.centavos;
+      }
+    }
     return Resumen(
+      puso: puso,
+      saco: saco,
+      presto: presto,
+      devolvieron: devolvieron,
       porQr: qr.read<int>('total'),
       ventas: t['venta'] ?? 0,
       fiado: t['fiado'] ?? 0,

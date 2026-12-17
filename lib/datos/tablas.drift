@@ -395,6 +395,283 @@ CREATE VIEW movimientos_vigentes AS
   WHERE m.tipo <> 'anulacion'
     AND NOT EXISTS (SELECT 1 FROM movimientos a WHERE a.anula_id = m.id);
 
+-- ===== v9 (beta 2.5) =====
+-- Plata que entra o sale del cajón y NO es venta, cobro, compra ni gasto (solo agregar):
+-- 'puso' (trajo cambio de otro lado), 'saco', 'presto' (a alguien de la casa) y 'devolvio'.
+-- Un préstamo no es fiado: tiene su propia cuenta y nunca se mezcla con `saldoCuenta`.
+CREATE TABLE plata_cajon (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  que TEXT NOT NULL CHECK (que IN ('puso', 'saco', 'presto', 'devolvio', 'anulacion')),
+  centavos INTEGER NOT NULL CHECK (centavos > 0),
+  cuenta_id TEXT REFERENCES cuentas (id),
+  anula_id TEXT REFERENCES plata_cajon (id),
+  motivo TEXT,
+  nota TEXT,
+  fecha INTEGER NOT NULL,
+  usuario TEXT NOT NULL CHECK (usuario IN ('abuela')),
+  creado_en INTEGER NOT NULL,
+  CHECK ((que IN ('presto', 'devolvio')) = (cuenta_id IS NOT NULL)),
+  CHECK ((que = 'anulacion') = (anula_id IS NOT NULL)),
+  CHECK (que <> 'anulacion' OR length(trim(coalesce(motivo, ''))) > 0)
+) STRICT;
+
+CREATE INDEX plata_cajon_por_fecha ON plata_cajon (fecha);
+CREATE UNIQUE INDEX plata_cajon_una_anulacion ON plata_cajon (anula_id) WHERE anula_id IS NOT NULL;
+
+CREATE TRIGGER plata_cajon_sin_update BEFORE UPDATE ON plata_cajon
+BEGIN
+  SELECT RAISE(ABORT, 'plata_cajon es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER plata_cajon_sin_delete BEFORE DELETE ON plata_cajon
+BEGIN
+  SELECT RAISE(ABORT, 'plata_cajon es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER plata_cajon_sin_reemplazo BEFORE INSERT ON plata_cajon
+WHEN EXISTS (SELECT 1 FROM plata_cajon WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'plata_cajon es solo-agregar: ese id ya existe');
+END;
+
+CREATE TRIGGER plata_cajon_anulacion_valida BEFORE INSERT ON plata_cajon
+WHEN NEW.que = 'anulacion'
+BEGIN
+  SELECT RAISE(ABORT, 'anulación inválida: el original no existe o es otra anulación')
+  WHERE NOT EXISTS (SELECT 1 FROM plata_cajon o WHERE o.id = NEW.anula_id AND o.que <> 'anulacion');
+  SELECT RAISE(ABORT, 'anulación inválida: el monto debe ser igual al del original')
+  WHERE NEW.centavos <> (SELECT o.centavos FROM plata_cajon o WHERE o.id = NEW.anula_id);
+END;
+
+CREATE VIEW plata_cajon_vigente AS
+  SELECT c.id, c.que, c.centavos, c.cuenta_id, c.nota, c.fecha, c.creado_en
+  FROM plata_cajon c
+  WHERE c.que <> 'anulacion' AND NOT EXISTS (SELECT 1 FROM plata_cajon a WHERE a.anula_id = c.id);
+
+-- Con qué billetes y monedas fue, si lo dijo (solo agregar). Sin filas = no se sabe.
+CREATE TABLE plata_cajon_billetes (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  plata_id TEXT NOT NULL REFERENCES plata_cajon (id),
+  denominacion_centavos INTEGER NOT NULL
+    CHECK (denominacion_centavos IN (20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10)),
+  cantidad INTEGER NOT NULL CHECK (cantidad > 0),
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX plata_cajon_billetes_unico ON plata_cajon_billetes (plata_id, denominacion_centavos);
+
+CREATE TRIGGER plata_cajon_billetes_sin_update BEFORE UPDATE ON plata_cajon_billetes
+BEGIN
+  SELECT RAISE(ABORT, 'plata_cajon_billetes es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER plata_cajon_billetes_sin_delete BEFORE DELETE ON plata_cajon_billetes
+BEGIN
+  SELECT RAISE(ABORT, 'plata_cajon_billetes es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER plata_cajon_billetes_sin_reemplazo BEFORE INSERT ON plata_cajon_billetes
+WHEN EXISTS (SELECT 1 FROM plata_cajon_billetes WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'plata_cajon_billetes es solo-agregar: ese id ya existe');
+END;
+
+-- Salió un rato y volvió, sin contar la caja (solo agregar). No toca la plata: solo dice si está atendiendo.
+CREATE TABLE pausas (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  que TEXT NOT NULL CHECK (que IN ('salio', 'volvio')),
+  fecha INTEGER NOT NULL,
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX pausas_por_fecha ON pausas (fecha);
+
+CREATE TRIGGER pausas_sin_update BEFORE UPDATE ON pausas
+BEGIN
+  SELECT RAISE(ABORT, 'pausas es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER pausas_sin_delete BEFORE DELETE ON pausas
+BEGIN
+  SELECT RAISE(ABORT, 'pausas es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER pausas_sin_reemplazo BEFORE INSERT ON pausas
+WHEN EXISTS (SELECT 1 FROM pausas WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'pausas es solo-agregar: ese id ya existe');
+END;
+
+-- Lo que pidió a un proveedor (solo agregar). Un pedido NO suma stock ni sale de la caja: eso pasa al llegar.
+CREATE TABLE pedidos (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  proveedor TEXT,
+  fecha INTEGER NOT NULL,
+  para_cuando INTEGER,                      -- NULL = no se sabe
+  nota TEXT,
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE TRIGGER pedidos_sin_update BEFORE UPDATE ON pedidos
+BEGIN
+  SELECT RAISE(ABORT, 'pedidos es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER pedidos_sin_delete BEFORE DELETE ON pedidos
+BEGIN
+  SELECT RAISE(ABORT, 'pedidos es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER pedidos_sin_reemplazo BEFORE INSERT ON pedidos
+WHEN EXISTS (SELECT 1 FROM pedidos WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'pedidos es solo-agregar: ese id ya existe');
+END;
+
+CREATE TABLE pedido_lineas (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  pedido_id TEXT NOT NULL REFERENCES pedidos (id),
+  producto_id TEXT NOT NULL REFERENCES productos (id),
+  cantidad INTEGER CHECK (cantidad > 0),    -- NULL = lo pidió, no dijo cuántos
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX pedido_lineas_unico ON pedido_lineas (pedido_id, producto_id);
+
+CREATE TRIGGER pedido_lineas_sin_update BEFORE UPDATE ON pedido_lineas
+BEGIN
+  SELECT RAISE(ABORT, 'pedido_lineas es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER pedido_lineas_sin_delete BEFORE DELETE ON pedido_lineas
+BEGIN
+  SELECT RAISE(ABORT, 'pedido_lineas es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER pedido_lineas_sin_reemplazo BEFORE INSERT ON pedido_lineas
+WHEN EXISTS (SELECT 1 FROM pedido_lineas WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'pedido_lineas es solo-agregar: ese id ya existe');
+END;
+
+-- El pedido se cerró sin llegar («ya no viene»). Si llegó, lo dice `llegadas.pedido_id`.
+CREATE TABLE pedido_cancelaciones (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  pedido_id TEXT NOT NULL UNIQUE REFERENCES pedidos (id),
+  fecha INTEGER NOT NULL,
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE TRIGGER pedido_cancelaciones_sin_update BEFORE UPDATE ON pedido_cancelaciones
+BEGIN
+  SELECT RAISE(ABORT, 'pedido_cancelaciones es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER pedido_cancelaciones_sin_delete BEFORE DELETE ON pedido_cancelaciones
+BEGIN
+  SELECT RAISE(ABORT, 'pedido_cancelaciones es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER pedido_cancelaciones_sin_reemplazo BEFORE INSERT ON pedido_cancelaciones
+WHEN EXISTS (SELECT 1 FROM pedido_cancelaciones WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'pedido_cancelaciones es solo-agregar: ese id ya existe');
+END;
+
+-- Mercadería que llegó, varios productos juntos (solo agregar). La plata, si pagó, es UN movimiento 'compra'
+-- con grupo_id = llegadas.id y sin producto. Las cantidades suman al stock desde acá.
+CREATE TABLE llegadas (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  pedido_id TEXT REFERENCES pedidos (id),
+  proveedor TEXT,
+  fecha INTEGER NOT NULL,
+  nota TEXT,
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX llegadas_por_fecha ON llegadas (fecha);
+
+CREATE TRIGGER llegadas_sin_update BEFORE UPDATE ON llegadas
+BEGIN
+  SELECT RAISE(ABORT, 'llegadas es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER llegadas_sin_delete BEFORE DELETE ON llegadas
+BEGIN
+  SELECT RAISE(ABORT, 'llegadas es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER llegadas_sin_reemplazo BEFORE INSERT ON llegadas
+WHEN EXISTS (SELECT 1 FROM llegadas WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'llegadas es solo-agregar: ese id ya existe');
+END;
+
+CREATE TABLE llegada_lineas (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  llegada_id TEXT NOT NULL REFERENCES llegadas (id),
+  producto_id TEXT NOT NULL REFERENCES productos (id),
+  cantidad INTEGER NOT NULL CHECK (cantidad > 0),
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE UNIQUE INDEX llegada_lineas_unico ON llegada_lineas (llegada_id, producto_id);
+CREATE INDEX llegada_lineas_por_producto ON llegada_lineas (producto_id);
+
+CREATE TRIGGER llegada_lineas_sin_update BEFORE UPDATE ON llegada_lineas
+BEGIN
+  SELECT RAISE(ABORT, 'llegada_lineas es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER llegada_lineas_sin_delete BEFORE DELETE ON llegada_lineas
+BEGIN
+  SELECT RAISE(ABORT, 'llegada_lineas es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER llegada_lineas_sin_reemplazo BEFORE INSERT ON llegada_lineas
+WHEN EXISTS (SELECT 1 FROM llegada_lineas WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'llegada_lineas es solo-agregar: ese id ya existe');
+END;
+
+CREATE TABLE llegada_anulaciones (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  llegada_id TEXT NOT NULL UNIQUE REFERENCES llegadas (id),
+  motivo TEXT NOT NULL CHECK (length(trim(motivo)) > 0),
+  fecha INTEGER NOT NULL,
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE TRIGGER llegada_anulaciones_sin_update BEFORE UPDATE ON llegada_anulaciones
+BEGIN
+  SELECT RAISE(ABORT, 'llegada_anulaciones es solo-agregar: para corregir, anular');
+END;
+
+CREATE TRIGGER llegada_anulaciones_sin_delete BEFORE DELETE ON llegada_anulaciones
+BEGIN
+  SELECT RAISE(ABORT, 'llegada_anulaciones es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER llegada_anulaciones_sin_reemplazo BEFORE INSERT ON llegada_anulaciones
+WHEN EXISTS (SELECT 1 FROM llegada_anulaciones WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'llegada_anulaciones es solo-agregar: ese id ya existe');
+END;
+
+CREATE VIEW llegadas_vigentes AS
+  SELECT l.id, l.fecha, ll.producto_id, ll.cantidad, l.creado_en
+  FROM llegadas l JOIN llegada_lineas ll ON ll.llegada_id = l.id
+  WHERE NOT EXISTS (SELECT 1 FROM llegada_anulaciones a WHERE a.llegada_id = l.id);
+
 -- ===== Consultas =====
 -- Saldo pendiente de una cuenta (fiado o consumo propio menos cobros).
 saldoCuenta: SELECT coalesce(sum(CASE
@@ -412,7 +689,10 @@ precioActual: SELECT centavos FROM precios
 cajaEntre: SELECT coalesce(sum(CASE
     WHEN v.tipo IN ('venta', 'cobro') THEN v.monto_centavos
     WHEN v.tipo IN ('compra', 'gasto') THEN -v.monto_centavos
-    ELSE 0 END), 0) AS caja
+    ELSE 0 END), 0)
+    -- v9: lo que puso, sacó, prestó o le devolvieron.
+    + coalesce((SELECT sum(CASE WHEN c.que IN ('puso', 'devolvio') THEN c.centavos ELSE -c.centavos END)
+        FROM plata_cajon_vigente c WHERE c.fecha >= :desde AND c.fecha < :hasta), 0) AS caja
   FROM movimientos_vigentes v JOIN movimientos m ON m.id = v.id
   WHERE m.revisar_fecha = 0 AND v.fecha >= :desde AND v.fecha < :hasta
     AND NOT EXISTS (SELECT 1 FROM medios_pago mp WHERE mp.movimiento_id = v.id AND mp.medio = 'qr');
@@ -430,6 +710,8 @@ stockProducto: SELECT CASE WHEN c.cantidad IS NULL THEN NULL ELSE c.cantidad
     + coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes m
         WHERE m.producto_id = :producto AND m.tipo = 'compra' AND m.cantidad IS NOT NULL
           AND m.fecha > c.fecha), 0)
+    + coalesce((SELECT sum(l.cantidad) FROM llegadas_vigentes l
+        WHERE l.producto_id = :producto AND l.fecha > c.fecha), 0)
     - coalesce((SELECT sum(m.cantidad) FROM movimientos_vigentes m
         WHERE m.producto_id = :producto AND m.tipo IN ('venta', 'fiado', 'consumo_propio')
           AND m.fecha > c.fecha

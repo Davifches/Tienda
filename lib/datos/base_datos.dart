@@ -15,7 +15,7 @@ class BaseDatos extends _$BaseDatos {
     : super(executor ?? driftDatabase(name: 'tienda'));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -83,6 +83,56 @@ class BaseDatos extends _$BaseDatos {
         await m.create(schema.pagosVentaSinUpdate);
         await m.create(schema.pagosVentaSinDelete);
         await m.create(schema.pagosVentaSinReemplazo);
+      },
+      // v9: plata puesta, sacada y prestada; salidas cortas; pedidos y llegadas con varios productos.
+      from8To9: (m, schema) async {
+        await m.create(schema.plataCajon);
+        await m.create(schema.plataCajonPorFecha);
+        await m.create(schema.plataCajonUnaAnulacion);
+        await m.create(schema.plataCajonSinUpdate);
+        await m.create(schema.plataCajonSinDelete);
+        await m.create(schema.plataCajonSinReemplazo);
+        await m.create(schema.plataCajonAnulacionValida);
+        await m.create(schema.plataCajonVigente);
+        await m.create(schema.plataCajonBilletes);
+        await m.create(schema.plataCajonBilletesUnico);
+        await m.create(schema.plataCajonBilletesSinUpdate);
+        await m.create(schema.plataCajonBilletesSinDelete);
+        await m.create(schema.plataCajonBilletesSinReemplazo);
+        await m.create(schema.pausas);
+        await m.create(schema.pausasPorFecha);
+        await m.create(schema.pausasSinUpdate);
+        await m.create(schema.pausasSinDelete);
+        await m.create(schema.pausasSinReemplazo);
+        await m.create(schema.pedidos);
+        await m.create(schema.pedidosSinUpdate);
+        await m.create(schema.pedidosSinDelete);
+        await m.create(schema.pedidosSinReemplazo);
+        await m.create(schema.pedidoLineas);
+        await m.create(schema.pedidoLineasUnico);
+        await m.create(schema.pedidoLineasSinUpdate);
+        await m.create(schema.pedidoLineasSinDelete);
+        await m.create(schema.pedidoLineasSinReemplazo);
+        await m.create(schema.pedidoCancelaciones);
+        await m.create(schema.pedidoCancelacionesSinUpdate);
+        await m.create(schema.pedidoCancelacionesSinDelete);
+        await m.create(schema.pedidoCancelacionesSinReemplazo);
+        await m.create(schema.llegadas);
+        await m.create(schema.llegadasPorFecha);
+        await m.create(schema.llegadasSinUpdate);
+        await m.create(schema.llegadasSinDelete);
+        await m.create(schema.llegadasSinReemplazo);
+        await m.create(schema.llegadaLineas);
+        await m.create(schema.llegadaLineasUnico);
+        await m.create(schema.llegadaLineasPorProducto);
+        await m.create(schema.llegadaLineasSinUpdate);
+        await m.create(schema.llegadaLineasSinDelete);
+        await m.create(schema.llegadaLineasSinReemplazo);
+        await m.create(schema.llegadaAnulaciones);
+        await m.create(schema.llegadaAnulacionesSinUpdate);
+        await m.create(schema.llegadaAnulacionesSinDelete);
+        await m.create(schema.llegadaAnulacionesSinReemplazo);
+        await m.create(schema.llegadasVigentes);
       },
     ),
     beforeOpen: (details) async {

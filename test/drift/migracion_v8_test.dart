@@ -24,7 +24,7 @@ void main() {
       "VALUES ('44444444-4444-4444-8444-444444444444', 'venta', 5, 'abuela', '$g', '$p', 1, 5300, 5300, 5)",
     );
     final db = BaseDatos(schema.newConnection());
-    await verifier.migrateAndValidate(db, 8);
+    await verifier.migrateAndValidate(db, 9);
     final libro = Libro(db, reloj: () => 100);
     expect(await libro.cajaEsperada(), 15300);
     expect(await libro.pagoDeVenta(g), null);
