@@ -58,7 +58,7 @@ void main() {
       of: find.ancestor(of: find.text(titulo), matching: find.byType(ListTile)),
       matching: find.text('Anular'),
     );
-    await tester.ensureVisible(boton);
+    await tester.scrollUntilVisible(boton, 200);
     await tester.pumpAndSettle();
     await tester.tap(boton);
     await tester.pumpAndSettle();
@@ -69,7 +69,7 @@ void main() {
 
   testWidgets('si nunca contó, pide contar y no asume 0', (tester) async {
     await abrir(tester);
-    expect(caja(tester), 'No contaste a la mañana');
+    expect(caja(tester), 'Todavía no contaste. No sé cuánto hay.');
     expect(find.text('Bs 0,00'), findsNothing);
     final antes = await tester.runAsync(movimientos);
     await tester.tap(find.byKey(const Key('abrir_caja')));
@@ -120,7 +120,11 @@ void main() {
     expect(caja(tester), 'Bs 50,00');
 
     Future<void> contar(List<String> teclas) async {
-      await tester.tap(find.byKey(const Key('contar_ahora')));
+      final contar = find.byKey(const Key('contar_ahora'));
+      await tester.scrollUntilVisible(contar, 200);
+      await tester.ensureVisible(contar);
+      await tester.pumpAndSettle();
+      await tester.tap(contar);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Escribir el total nomás'));
       await tester.pumpAndSettle();
@@ -202,7 +206,7 @@ void main() {
 
   testWidgets('caja al 130 % en 360×800 no se corta', (tester) async {
     await abrir(tester, tamano: const Size(360, 800), pixel: 1, escala: 1.3);
-    expect(find.text('No contaste a la mañana'), findsOneWidget);
+    expect(find.text('Todavía no contaste. No sé cuánto hay.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

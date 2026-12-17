@@ -10,6 +10,7 @@ import 'copia.dart';
 import 'fiado.dart';
 import 'gasto.dart';
 import 'piezas/avisos.dart';
+import 'piezas/estado_tienda.dart';
 import 'piezas/estilo.dart';
 import 'piezas/paso_caja.dart';
 import 'mercaderia.dart';
@@ -58,6 +59,9 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
   /// NULL hasta que se pudo leer. No anota nada: solo muestra.
   int? _hoyCentavos;
   var _hoyListo = false;
+  String? _fraseTienda;
+  Color _fondoTienda = Estilo.cartelito;
+  Color _tintaTienda = Estilo.textoOscuro;
 
   ConsejoConteo? _consejo;
 
@@ -88,6 +92,22 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
     });
     _leerHoy();
     _leerConsejo();
+    _leerEstado();
+  }
+
+  Future<void> _leerEstado() async {
+    try {
+      final estado = await ref.read(libroProvider).cajaDelDia();
+      if (!mounted) return;
+      final (fondo, tinta) = coloresEstadoTienda(estado);
+      setState(() {
+        _fraseTienda = fraseEstadoTienda(estado);
+        _fondoTienda = fondo;
+        _tintaTienda = tinta;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _fraseTienda = null);
+    }
   }
 
   Future<void> _leerHoy() async {
@@ -202,6 +222,16 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       ),
                     ],
                   ),
+                  if (_fraseTienda != null) ...[
+                    const SizedBox(height: 8),
+                    FranjaEstadoTienda(
+                      key: const Key('estado_tienda'),
+                      texto: _fraseTienda!,
+                      fondo: _fondoTienda,
+                      tinta: _tintaTienda,
+                      alTocar: () => _ir(const PantallaCajaHoy()),
+                    ),
+                  ],
                   if (_hoyListo) ...[
                     const SizedBox(height: 6),
                     Text(
