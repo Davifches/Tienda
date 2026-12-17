@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/estadisticas.dart';
+import '../datos/orden.dart';
 import '../dinero/dinero.dart';
 import 'mercaderia.dart';
 import 'piezas/estilo.dart';
+import 'piezas/ordenar.dart';
 import 'piezas/foto_producto.dart';
 import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
@@ -13,9 +15,17 @@ const _gris = Color(0xFF4A5068);
 
 /// Todo lo vendido, con foto, cantidad y plata. El total es el de «Cómo va».
 class PantallaTodoVendido extends ConsumerStatefulWidget {
-  const PantallaTodoVendido({super.key, this.periodo = Periodo.semana});
+  const PantallaTodoVendido({
+    super.key,
+    this.periodo = Periodo.semana,
+    this.desde,
+    this.hasta,
+  });
 
   final Periodo periodo;
+
+  /// Tramo del registro, si se abrió desde ahí. Si no, vale [periodo].
+  final int? desde, hasta;
 
   @override
   ConsumerState<PantallaTodoVendido> createState() =>
@@ -24,17 +34,31 @@ class PantallaTodoVendido extends ConsumerStatefulWidget {
 
 class _PantallaTodoVendidoState extends ConsumerState<PantallaTodoVendido> {
   late Periodo _periodo = widget.periodo;
+  late int? _desde = widget.desde;
+  late int? _hasta = widget.hasta;
   late Future<List<VendidoDetalle>> _datos = _leer();
 
-  Future<List<VendidoDetalle>> _leer() =>
-      ref.read(estadisticasProvider).vendidoEn(_periodo);
+  Future<List<VendidoDetalle>> _leer() {
+    final est = ref.read(estadisticasProvider);
+    final desde = _desde;
+    final hasta = _hasta;
+    if (desde != null && hasta != null) return est.vendidoEntre(desde, hasta);
+    return est.vendidoEn(_periodo);
+  }
 
   void _elegir(Periodo p) {
-    if (p == _periodo) return;
+    if (p == _periodo && _desde == null) return;
     setState(() {
       _periodo = p;
+      _desde = null;
+      _hasta = null;
       _datos = _leer();
     });
+  }
+
+  OrdenVendido get _orden {
+    final id = ordenRecordado('vendido') ?? OrdenVendido.ultimo.name;
+    return OrdenVendido.values.byName(id);
   }
 
   @override
@@ -60,9 +84,10 @@ class _PantallaTodoVendidoState extends ConsumerState<PantallaTodoVendido> {
                     ),
                   );
                 }
-                final lista = snap.connectionState == ConnectionState.done
+                final cruda = snap.connectionState == ConnectionState.done
                     ? snap.data
                     : null;
+                final lista = cruda == null ? null : ordenarVendido(cruda, _orden);
                 return _cuerpo(lista);
               },
             ),
@@ -75,6 +100,7 @@ class _PantallaTodoVendidoState extends ConsumerState<PantallaTodoVendido> {
   Widget _cuerpo(List<VendidoDetalle>? lista) {
     final total = lista?.fold<int>(0, (s, e) => s + e.centavos);
     return CustomScrollView(
+      primary: false,
       slivers: [
         SliverToBoxAdapter(child: _encabezado(total)),
         if (lista != null && lista.isEmpty)
@@ -92,9 +118,10 @@ class _PantallaTodoVendidoState extends ConsumerState<PantallaTodoVendido> {
         else if (lista != null)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-            sliver: SliverList.builder(
-              itemCount: lista.length,
-              itemBuilder: (_, i) => _renglon(lista[i]),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                children: [for (final d in lista) _renglon(d)],
+              ),
             ),
           ),
       ],
@@ -160,6 +187,13 @@ class _PantallaTodoVendidoState extends ConsumerState<PantallaTodoVendido> {
           const Text(
             'Con lo fiado. Sin lo de la casa.',
             style: TextStyle(fontSize: 18, color: _gris),
+          ),
+          const SizedBox(height: 12),
+          BotonOrdenar(
+            pantalla: 'vendido',
+            opciones: opcionesVendido,
+            porDefecto: OrdenVendido.ultimo.name,
+            alElegir: (_) => setState(() {}),
           ),
         ],
       ),

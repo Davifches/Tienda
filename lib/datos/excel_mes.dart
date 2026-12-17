@@ -378,6 +378,138 @@ Future<Hoja> _anotaciones(Estadisticas est, int desde, int hasta) async {
   );
 }
 
+String _hora(int ms) {
+  final d = _fecha(ms);
+  return '${_dos(d.hour)}:${_dos(d.minute)}';
+}
+
+String _formaVenta(String forma) => switch (forma) {
+  'qr' => 'QR',
+  'fiado' => 'Fiado',
+  _ => 'Billetes',
+};
+
+String _estadoAnulada(String? motivo) {
+  final m = motivo?.trim();
+  if (m == null || m.isEmpty) return 'ANULADA';
+  return 'ANULADA: $m';
+}
+
+/// Un renglón por producto, agrupado por venta. Lo anulado se ve y no suma.
+Hoja _hojaVentas(List<VentaHistorial> ventas) {
+  final suma = _Suma();
+  for (final v in ventas) {
+    suma.sumar(v);
+  }
+  final lineas = <List<Object>>[];
+  for (final v in ventas.reversed) {
+    if (v.esCobro || v.deudaDeAntes || v.lineas.isEmpty) continue;
+    final vuelto = v.recibidoCentavos == null
+        ? null
+        : v.recibidoCentavos! - v.lineas.fold<int>(0, (s, l) => s + l.montoCentavos);
+    for (var i = 0; i < v.lineas.length; i++) {
+      final l = v.lineas[i];
+      final primero = i == 0;
+      final anulada = v.anulada || l.anulada;
+      lineas.add([
+        v.numero ?? '',
+        _dia(_fecha(v.fecha)),
+        _hora(v.fecha),
+        l.producto == 'Varios' ? 'Otra cosa' : l.producto,
+        l.cantidad ?? '',
+        if (l.precioCentavos case final precio?) Plata(precio) else '',
+        Plata(l.montoCentavos),
+        primero && !v.anulada ? Plata(v.totalCentavos) : '',
+        _formaVenta(v.forma),
+        primero && v.recibidoCentavos != null ? Plata(v.recibidoCentavos!) : '',
+        primero && vuelto != null ? Plata(vuelto) : '',
+        v.cuenta ?? '',
+        anulada ? _estadoAnulada(l.motivoAnulacion ?? v.motivoAnulacion) : '',
+      ]);
+    }
+  }
+  return Hoja(
+    'Ventas',
+    [14, 12, 8, 28, 10, 12, 14, 20, 12, 14, 12, 18, 28],
+    [
+      [
+        'N.º de venta',
+        'Día',
+        'Hora',
+        'Producto',
+        'Cantidad',
+        'Precio (Bs)',
+        'Subtotal (Bs)',
+        'Total de la venta (Bs)',
+        'Forma',
+        'Pagó con (Bs)',
+        'Vuelto (Bs)',
+        'Quién',
+        'Estado',
+      ],
+      ...lineas,
+      ['Total', '', '', '', '', '', '', Plata(suma.vendido), '', '', '', '', ''],
+    ],
+  );
+}
+
+Future<Hoja> _plataCaja(Estadisticas est, int desde, int hasta) async {
+  final lineas = <List<Object>>[];
+  for (final p in (await est.libro.plataCajonEntre(desde, hasta)).reversed) {
+    final entra = p.que == QuePlata.puso || p.que == QuePlata.devolvio;
+    lineas.add([
+      _dia(_fecha(p.fecha)),
+      _hora(p.fecha),
+      switch (p.que) {
+        QuePlata.puso => 'Puso',
+        QuePlata.saco => 'Sacó',
+        QuePlata.presto => 'Prestó',
+        QuePlata.devolvio => 'Le devolvieron',
+      },
+      entra ? Plata(p.centavos) : '',
+      entra ? '' : Plata(p.centavos),
+      p.cuenta ?? '',
+      p.nota ?? '',
+      p.anulada ? 'ANULADA' : '',
+    ]);
+  }
+  return Hoja(
+    'Plata de la caja',
+    [12, 8, 16, 12, 12, 18, 24, 14],
+    [
+      ['Día', 'Hora', 'Qué', 'Entra (Bs)', 'Sale (Bs)', 'Quién', 'Nota', 'Estado'],
+      ...lineas,
+    ],
+  );
+}
+
+Future<Hoja> _mercaderia(Estadisticas est, int desde, int hasta) async {
+  final lineas = <List<Object>>[];
+  for (final l in (await est.libro.llegadasEntre(desde, hasta)).reversed) {
+    final renglones = l.renglones.isEmpty ? [null] : l.renglones;
+    for (var i = 0; i < renglones.length; i++) {
+      final r = renglones[i];
+      lineas.add([
+        _dia(_fecha(l.fecha)),
+        _hora(l.fecha),
+        l.proveedor ?? '',
+        r == null ? '' : r.nombre,
+        r?.cantidad ?? '',
+        i == 0 && l.pagadoCentavos != null ? Plata(l.pagadoCentavos!) : '',
+        l.anulada ? 'ANULADA' : '',
+      ]);
+    }
+  }
+  return Hoja(
+    'Mercadería',
+    [12, 8, 22, 28, 12, 14, 14],
+    [
+      ['Día', 'Hora', 'Proveedor', 'Producto', 'Cantidad', 'Pagado (Bs)', 'Estado'],
+      ...lineas,
+    ],
+  );
+}
+
 /// Los bytes del `.xlsx` de ese mes (hora del teléfono, igual que «Cómo va»).
 Future<List<int>> armarExcelMes(Estadisticas est, int anio, int mes) async {
   final desde = DateTime(anio, mes).millisecondsSinceEpoch;
@@ -386,6 +518,7 @@ Future<List<int>> armarExcelMes(Estadisticas est, int anio, int mes) async {
   return est.db.transaction(() async {
     final ventas = await est.historialEntre(desde, hasta);
     return armarXlsx([
+      _hojaVentas(ventas),
       _porTramo('Por día', 'Día', ventas, _dia),
       _porTramo('Por semana', 'Semana', ventas, (d) {
         // De lunes a domingo, sin salirse del mes.
@@ -398,6 +531,8 @@ Future<List<int>> armarExcelMes(Estadisticas est, int anio, int mes) async {
       await _productos(est, desde, hasta),
       await _vendidoPorDia(est, anio, mes),
       await _caja(est, desde, hasta),
+      await _plataCaja(est, desde, hasta),
+      await _mercaderia(est, desde, hasta),
       await _fiado(est, hasta),
       await _anotaciones(est, desde, hasta),
     ]);

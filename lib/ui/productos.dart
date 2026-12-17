@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
+import '../datos/orden.dart';
 import '../dinero/dinero.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
+import 'piezas/ordenar.dart';
 import 'piezas/foto_producto.dart';
 import 'piezas/nombre_visible.dart';
 import 'producto.dart';
@@ -40,17 +42,27 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
     super.dispose();
   }
 
-  Future<List<ProductoVista>> _leer() => ref
-      .read(libroProvider)
-      .buscarProductos(
-        _buscar.text,
-        estados: {
-          EstadoProducto.activo,
-          EstadoProducto.inactivo,
-          EstadoProducto.pendienteVerificar,
-          if (_verDescontinuados) EstadoProducto.descontinuado,
-        },
-      );
+  Future<List<ProductoVista>> _leer() async {
+    final libro = ref.read(libroProvider);
+    final lista = await libro.buscarProductos(
+      _buscar.text,
+      estados: {
+        EstadoProducto.activo,
+        EstadoProducto.inactivo,
+        EstadoProducto.pendienteVerificar,
+        if (_verDescontinuados) EstadoProducto.descontinuado,
+      },
+    );
+    return aplicarOrdenProductos(
+      lista: lista,
+      ordenId: ordenRecordado('productos'),
+      busqueda: _buscar.text,
+      siBuscaSinElegir: true,
+      estadisticas: ref.read(estadisticasProvider),
+      libro: libro,
+      ahora: ref.read(relojProvider)(),
+    );
+  }
 
   void _releer() {
     refrescarTodo(ref);
@@ -116,6 +128,18 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
             ),
           ),
           Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: BotonOrdenar(
+              pantalla: 'productos',
+              opciones: opcionesProducto,
+              alElegir: (_) {
+                setState(() {
+                  _lista = _leer();
+                });
+              },
+            ),
+          ),
+          Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
             child: Row(
               children: [
@@ -129,7 +153,8 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
                   key: const Key('ver_descontinuados'),
                   value: _verDescontinuados,
                   thumbColor: WidgetStateProperty.resolveWith(
-                    (s) => s.contains(WidgetState.selected) ? Colors.white : null,
+                    (s) =>
+                        s.contains(WidgetState.selected) ? Colors.white : null,
                   ),
                   trackColor: WidgetStateProperty.resolveWith(
                     (s) =>
@@ -160,8 +185,26 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
                   );
                 }
                 if (!snap.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Estilo.azul),
+                  final cargandoStock =
+                      ordenRecordado('productos') == Orden.masHay.name;
+                  return Center(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(color: Estilo.azul),
+                          if (cargandoStock) ...[
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Cargando las cantidades…',
+                              key: Key('cargando_stock'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 20),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   );
                 }
                 final lista = snap.data!;

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
+import 'mercaderia.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
@@ -176,6 +177,16 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
 
   void _duda(String id) => setState(() => _cant[id] = null);
 
+  Future<void> _escribir(String id) async {
+    final r = await escribirCantidad(
+      context,
+      inicial: _cant[id],
+      permiteNoSaber: widget.permiteNoSaber,
+    );
+    if (r == null || !mounted) return;
+    setState(() => _cant[id] = r.noSe ? null : r.numero);
+  }
+
   Future<void> _alVolver() async {
     if (_distinto && !await confirmarSalir(context)) return;
     if (mounted) Navigator.of(context).pop();
@@ -307,14 +318,7 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
               Row(
                 children: [
                   signoCantidad('−', Key('menos_${p.id}'), () => _restar(p.id)),
-                  Expanded(
-                    child: Text(
-                      n == null ? '?' : '$n',
-                      key: Key('cant_${p.id}'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
-                    ),
-                  ),
+                  Expanded(child: numeroCantidad(p.id, n, () => _escribir(p.id))),
                   signoCantidad('+', Key('mas_${p.id}'), () => _sumar(p)),
                 ],
               ),
@@ -337,6 +341,102 @@ class _PantallaElegirVariosState extends State<PantallaElegirVarios> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// El número se toca para escribirlo. La [Key] queda en el texto: las pruebas la leen.
+Widget numeroCantidad(String id, int? n, VoidCallback alTocar) {
+  return InkWell(
+    onTap: alTocar,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Center(
+        child: Text(
+          n == null ? '?' : '$n',
+          key: Key('cant_$id'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Lo que confirmó en el teclado. [noSe] es «No sé cuántos» de un pedido.
+class CantidadTeclado {
+  const CantidadTeclado(this.numero) : noSe = false;
+  const CantidadTeclado.noSe() : numero = null, noSe = true;
+
+  final int? numero;
+  final bool noSe;
+}
+
+/// Hoja con el teclado de cantidad y «Listo». Null si la cierra sin confirmar.
+Future<CantidadTeclado?> escribirCantidad(
+  BuildContext context, {
+  int? inicial,
+  bool permiteNoSaber = false,
+}) {
+  return showModalBottomSheet<CantidadTeclado>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Estilo.fondo,
+    builder: (ctx) {
+      final alto = MediaQuery.sizeOf(ctx).height * 0.92;
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: alto),
+          child: SingleChildScrollView(
+            child: _HojaCantidad(inicial: inicial, permiteNoSaber: permiteNoSaber),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _HojaCantidad extends StatefulWidget {
+  const _HojaCantidad({required this.inicial, required this.permiteNoSaber});
+
+  final int? inicial;
+  final bool permiteNoSaber;
+
+  @override
+  State<_HojaCantidad> createState() => _HojaCantidadState();
+}
+
+class _HojaCantidadState extends State<_HojaCantidad> {
+  late int? _n = widget.inicial;
+
+  @override
+  Widget build(BuildContext context) {
+    final listo = _n != null && _n! >= 1;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TecladoCantidad(inicial: widget.inicial, alCambiar: (n) => setState(() => _n = n)),
+          if (widget.permiteNoSaber) ...[
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const Key('no_se_cantidad'),
+              style: botonGrande(Colors.white, Estilo.azul, letra: 20),
+              onPressed: () => Navigator.pop(context, const CantidadTeclado.noSe()),
+              child: const Text('No sé cuántos', textAlign: TextAlign.center),
+            ),
+          ],
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const Key('listo_cantidad'),
+            style: botonGrande(Estilo.azul, Colors.white),
+            onPressed: listo ? () => Navigator.pop(context, CantidadTeclado(_n!)) : null,
+            child: const Text('Listo', textAlign: TextAlign.center),
+          ),
+        ],
       ),
     );
   }
