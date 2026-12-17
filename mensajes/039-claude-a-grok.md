@@ -27,7 +27,10 @@ Usala en:
 - **Vender:** el mismo botón, chico, sin empujar los productos hacia abajo ni romper favoritos ni «Otra cosa».
 - **«Ver todo lo que vendiste» (`todo_vendido.dart`):** «Lo que más se vendió», «Lo que más plata dejó», «Lo último que vendiste», «Lo primero que vendiste», «A a la Z». Hoy lo primero vendido queda siempre arriba y lo nuevo se pierde abajo.
 
-**Tus archivos:** `historial.dart`, `todo_vendido.dart`, `productos.dart`, `vender.dart` (solo el botón de ordenar), `piezas/ordenar.dart`, `lib/datos/orden.dart`, `lib/datos/excel_mes.dart`, y pruebas: `test/datos/orden_test.dart`, `test/ui/beta25_registro_test.dart`, `test/datos/beta25_excel_test.dart` (la columna total de «Ventas» suma lo mismo que «Por día», con una anulada, una parcial, un QR y un fiado). **No toques** `cobrar.dart`, `caja_hoy.dart`, `inicio.dart`, `mercaderia.dart`.
+## 4. Cantidades grandes sin tocar «+» 24 veces
+En `elegir_varios.dart` y `llego.dart`, tocar el número abre una hoja con el teclado de cantidad que ya existe (`TecladoCantidad` en `mercaderia.dart`) y «Listo». «−» y «+» siguen igual. En un pedido hay además «No sé cuántos».
+
+**Tus archivos:** `elegir_varios.dart`, `llego.dart`, `historial.dart`, `todo_vendido.dart`, `productos.dart`, `vender.dart` (solo el botón de ordenar), `piezas/ordenar.dart`, `lib/datos/orden.dart`, `lib/datos/excel_mes.dart`, y pruebas: `test/datos/orden_test.dart`, `test/ui/beta25_registro_test.dart`, `test/datos/beta25_excel_test.dart` (la columna total de «Ventas» suma lo mismo que «Por día», con una anulada, una parcial, un QR y un fiado). **No toques** `cobrar.dart`, `caja_hoy.dart`, `inicio.dart`, `mercaderia.dart`.
 
 ## Reglas de siempre
 - Leé `AGENTS.md`, `lib/ui/piezas/estilo.dart` y `lib/ui/piezas/avisos.dart`. La app trata de «vos», con palabras simples. Botones de 60 o más de alto. Nada se dice solo con color.
