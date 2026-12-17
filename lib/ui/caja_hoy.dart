@@ -9,6 +9,7 @@ import 'fiado_piezas.dart' show avisoNoPudeLeer, dos;
 import 'monto.dart';
 import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
+import 'piezas/estado_tienda.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
 import 'vender.dart' show pedirTexto;
@@ -23,48 +24,65 @@ class PantallaCajaHoy extends ConsumerStatefulWidget {
 }
 
 class _Renglon {
-  const _Renglon(this.nombre, this.monto, {this.key, this.color, this.fuerte = false})
-    : nota = false;
+  const _Renglon(
+    this.nombre,
+    this.monto, {
+    this.key,
+    this.color,
+    this.aclaracion,
+  }) : nota = false;
   const _Renglon.nota(this.nombre, {this.key})
     : monto = null,
       color = null,
-      fuerte = false,
-      nota = true;
+      nota = true,
+      aclaracion = null;
 
   final String nombre;
   final String? monto;
   final Key? key;
   final Color? color;
-  final bool fuerte;
   final bool nota;
+
+  /// Aclaración que no suma ni resta (el vuelto).
+  final String? aclaracion;
 }
 
 class _CajaVista {
   const _CajaVista({
     required this.estado,
-    required this.tocaAbrir,
     required this.esperada,
     required this.lineas,
     required this.desde,
-    required this.noContaste,
     required this.conteo,
     required this.movimientos,
     required this.enQr,
     required this.porQr,
+    required this.antesDeVender,
+    required this.tocaCerrar,
+    required this.congelada,
+    this.fraseCierre,
+    this.avisoDespues,
   });
 
   final EstadoCaja estado;
-
-  /// El mismo paso que muestra Inicio. De noche, si se olvidó de abrir, toca cerrar.
-  final bool tocaAbrir;
   final int? esperada;
   final List<_Renglon> lineas;
   final String? desde;
-  final bool noContaste;
   final ({int centavos, int fecha})? conteo;
   final List<MovimientoVista> movimientos;
   final Set<String> enQr;
   final int porQr;
+
+  /// Contó al abrir, antes de vender algo hoy (ni al contado ni fiado).
+  final bool antesDeVender;
+
+  /// El mismo paso que muestra Inicio.
+  final bool tocaCerrar;
+
+  /// Abrió y cerró: la columna queda en el cierre y no sigue sumando.
+  final bool congelada;
+  final String? fraseCierre;
+  final String? avisoDespues;
 
   bool esQr(MovimientoVista m) => enQr.contains(m.grupoId ?? m.id);
 
@@ -86,11 +104,23 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
   int _token = 0;
   bool _anulando = false;
   bool _contando = false;
+  late final AppLifecycleListener _alVolver;
 
   @override
   void initState() {
     super.initState();
+    _alVolver = AppLifecycleListener(
+      onResume: () {
+        if (mounted) _cargar();
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _cargar());
+  }
+
+  @override
+  void dispose() {
+    _alVolver.dispose();
+    super.dispose();
   }
 
   Future<void> _cargar() async {
@@ -102,8 +132,12 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       final (ini, _) = rangoDeHoy(ahora);
       final conteosHoy = await libro.conteosCajaEntre(ini, ahora + 1);
       final ultimo = await libro.ultimoConteoCaja();
-      final esperada = await libro.cajaEsperada();
-      final armado = await _armar(libro, ahora, estado, conteosHoy);
+      final enVivo = await libro.cajaEsperada();
+      // Cerró después de abrir: se muestra lo contado al cierre, no lo de después.
+      // Cerró sin abrir: ese conteo es el arranque y lo de después sigue sumando.
+      final congelada = estado.apertura != null && estado.cierre != null;
+      final armado = await _armar(libro, ahora, estado, conteosHoy, congelada);
+      final tope = congelada ? estado.cierre!.fecha + 1 : ahora + 1;
       final desdeLista = ultimo == null ? 0 : ultimo.fecha + 1;
       final movimientos = await libro.movimientosEntre(desdeLista, ahora + 1);
       final qr = (await ref
@@ -111,23 +145,55 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
               .historialEntre(desdeLista, ahora + 1))
           .where((v) => v.forma == 'qr')
           .toList();
-      final porQr = (await libro.resumenEntre(armado.desdeQr, ahora + 1)).porQr;
+      final porQr = (await libro.resumenEntre(armado.desdeQr, tope)).porQr;
+      // Lo contado al abrir es de antes de la primera venta, salvo que ya hubiera vendido algo hoy.
+      var antesDeVender = false;
+      if (estado.apertura case final a?) {
+        final previo = await libro.resumenEntre(ini, a.fecha + 1);
+        antesDeVender = previo.ventas == 0 && previo.fiado == 0;
+      }
+      // De noche, si se olvidó de abrir, le toca cerrar: lo mismo que ofrece Inicio.
+      final tocaCerrar =
+          estado.tocaCerrar ||
+          (estado.tocaAbrir &&
+              estado.anterior != null &&
+              DateTime.fromMillisecondsSinceEpoch(ahora).hour >= 18);
+      String? fraseCierre;
+      String? aviso;
+      if (congelada) {
+        final d = estado.cierre!.diferencia;
+        if (d == null) {
+          fraseCierre = null;
+        } else if (d == 0) {
+          fraseCierre = 'Está justo';
+        } else if (d < 0) {
+          fraseCierre = 'Faltaba ${textoDesdeCentavos(-d)}';
+        } else {
+          fraseCierre = 'Sobraba ${textoDesdeCentavos(d)}';
+        }
+        final neto = await libro.cajaEntre(estado.cierre!.fecha + 1, ahora + 1);
+        if (neto != 0) {
+          aviso =
+              'Después de cerrar anotaste ${textoDesdeCentavos(neto.abs())}. '
+              'Si seguís atendiendo, tocá Abrir otra vez.';
+        }
+      }
       if (!mounted || token != _token) return;
       setState(() {
         _vista = _CajaVista(
           estado: estado,
-          tocaAbrir:
-              estado.tocaAbrir &&
-              (estado.anterior == null ||
-                  DateTime.fromMillisecondsSinceEpoch(ahora).hour < 18),
-          esperada: esperada,
+          esperada: congelada ? estado.cierre!.centavos : enVivo,
           lineas: armado.lineas,
           desde: armado.desde,
-          noContaste: estado.tocaAbrir,
           conteo: ultimo,
           movimientos: movimientos,
           enQr: {for (final v in qr) v.clave},
           porQr: porQr,
+          antesDeVender: antesDeVender,
+          tocaCerrar: tocaCerrar,
+          congelada: congelada,
+          fraseCierre: fraseCierre,
+          avisoDespues: aviso,
         );
         _error = null;
       });
@@ -142,6 +208,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     int ahora,
     EstadoCaja estado,
     List<ConteoCajaVista> conteosHoy,
+    bool congelada,
   ) async {
     final lineas = <_Renglon>[];
     final claves = <String>{};
@@ -160,18 +227,18 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     } else {
       inicio = estado.anterior;
     }
+    if (congelada) {
+      final cierre = estado.cierre!;
+      posteriores = [
+        for (final c in posteriores)
+          if (c.fecha < cierre.fecha || c.id == cierre.id) c,
+      ];
+    }
 
     final esAnterior =
         inicio != null && !conteosHoy.any((c) => c.id == inicio!.id);
-    if (empezoHoy && inicio != null) {
-      lineas.add(
-        _Renglon(
-          'Empezaste con',
-          textoDesdeCentavos(inicio.centavos),
-          key: const Key('empece'),
-        ),
-      );
-    } else if (inicio != null && !esAnterior) {
+    // «Había» al abrir va en su tarjeta, con la clave empece. No entra otra vez acá.
+    if (!empezoHoy && inicio != null && !esAnterior) {
       final d = DateTime.fromMillisecondsSinceEpoch(inicio.fecha);
       claves.add('conteo_medio');
       lineas.add(
@@ -181,7 +248,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           key: const Key('conteo_medio'),
         ),
       );
-    } else if (inicio != null) {
+    } else if (!empezoHoy && inicio != null) {
       lineas.add(
         _Renglon(
           'Había',
@@ -195,7 +262,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     for (final c in posteriores) {
       await _efectivo(libro, cursor, c.fecha + 1, lineas, claves);
       _nota(lineas, claves, _contaste(c));
-      // Si no cuadró, la diferencia va a la vista: así la columna suma lo mismo que «Debería haber».
+      // Si no cuadró, la diferencia va a la vista: así la columna suma lo mismo que «debería haber».
       final dif = c.diferencia ?? 0;
       if (dif != 0) {
         lineas.add(
@@ -209,7 +276,8 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       }
       cursor = c.fecha + 1;
     }
-    await _efectivo(libro, cursor, ahora + 1, lineas, claves);
+    final tope = congelada ? estado.cierre!.fecha + 1 : ahora + 1;
+    await _efectivo(libro, cursor, tope, lineas, claves);
     return (
       lineas: lineas,
       desde: esAnterior ? _desdeCuando(inicio.fecha) : null,
@@ -241,7 +309,15 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
         .fold<int>(0, (s, v) => s + v.totalCentavos);
     final ventasB = m.ventas - (m.porQr - cobrosQr);
     final cobrosB = m.cobros - cobrosQr;
-    void poner(String nombre, int centavos, String clave, String texto, Color color) {
+    final vuelto = await libro.vueltoEntre(desde, hasta);
+    void poner(
+      String nombre,
+      int centavos,
+      String clave,
+      String texto,
+      Color color, {
+      String? aclaracion,
+    }) {
       if (centavos <= 0) return;
       lineas.add(
         _Renglon(
@@ -249,6 +325,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           texto,
           key: claves.add(clave) ? Key(clave) : null,
           color: color,
+          aclaracion: aclaracion,
         ),
       );
     }
@@ -259,6 +336,10 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       'vendi',
       '+ ${textoDesdeCentavos(ventasB)}',
       Estilo.cobrar,
+      aclaracion: vuelto > 0
+          ? 'Te dieron ${textoDesdeCentavos(ventasB + vuelto)} '
+                'y diste ${textoDesdeCentavos(vuelto)} de vuelto'
+          : null,
     );
     poner(
       'Te pagaron fiado',
@@ -298,8 +379,8 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           builder: (_) => PantallaContarCaja(momento: momento),
         ),
       );
-      if (!mounted || r == null) return;
-      if (r.frase != null) setState(() => _resultado = r.frase);
+      if (!mounted) return;
+      if (r?.frase != null) setState(() => _resultado = r!.frase);
       refrescarTodo(ref);
       await _cargar();
     } finally {
@@ -392,57 +473,45 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
-                      if (v.noContaste)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: Text(
-                            'No contaste a la mañana',
-                            key: v.esperada == null
-                                ? const Key('caja_esperada')
-                                : const Key('no_contaste'),
-                            style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: Estilo.textoOscuro,
-                            ),
-                          ),
-                        ),
+                      _fecha(),
+                      _franja(v.estado),
+                      if (v.estado.apertura != null) _alAbrir(v),
                       if (v.desde != null)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                           child: Text(
                             v.desde!,
                             key: const Key('desde_conteo'),
                             style: const TextStyle(
                               fontSize: 19,
+                              height: 1.2,
                               color: Estilo.textoOscuro,
                             ),
                           ),
                         ),
                       if (v.lineas.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                          child: Column(
-                            children: [for (final r in v.lineas) _renglon(r)],
-                          ),
+                        _tarjeta(
+                          v.estado.apertura != null
+                              ? 'Desde que abriste'
+                              : 'Desde que contaste',
+                          [for (final r in v.lineas) _renglon(r)],
                         ),
-                      if (v.esperada != null) ...[
+                      if (v.esperada == null)
                         const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: Divider(color: Estilo.azul, thickness: 3),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                          child: _renglon(
-                            _Renglon(
-                              'Debería haber',
-                              textoDesdeCentavos(v.esperada!),
-                              key: const Key('caja_esperada'),
-                              fuerte: true,
+                          padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+                          child: Text(
+                            'Todavía no contaste. No sé cuánto hay.',
+                            key: Key('caja_esperada'),
+                            style: TextStyle(
+                              fontSize: 26,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: Estilo.textoOscuro,
                             ),
                           ),
-                        ),
-                      ],
+                        )
+                      else
+                        _grande(v),
                       if (v.porQr > 0)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -451,6 +520,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             key: const Key('por_qr'),
                             style: const TextStyle(
                               fontSize: 18,
+                              height: 1.2,
                               color: Estilo.textoOscuro,
                             ),
                           ),
@@ -463,70 +533,14 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             key: const Key('resultado_conteo'),
                             style: const TextStyle(
                               fontSize: 28,
+                              height: 1.15,
                               fontWeight: FontWeight.w800,
                               color: Estilo.textoOscuro,
                             ),
                           ),
                         ),
-                      if (!v.estado.cerrada)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                          child: FilledButton(
-                            key: Key(
-                              v.tocaAbrir ? 'abrir_caja' : 'cerrar_caja',
-                            ),
-                            style: botonGrande(Estilo.azul, Colors.white, letra: 26),
-                            onPressed: () => _ir(
-                              v.tocaAbrir
-                                  ? MomentoCaja.abrir
-                                  : MomentoCaja.cerrar,
-                            ),
-                            child: Text(
-                              v.tocaAbrir
-                                  ? 'Abrir la caja'
-                                  : 'Cerrar la caja',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                        child: OutlinedButton(
-                          key: const Key('contar_ahora'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Estilo.azul,
-                            minimumSize: Size.fromHeight(altoConLetra(context, 60)),
-                            side: const BorderSide(color: Estilo.azul, width: 2),
-                            textStyle: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          onPressed: () => _ir(MomentoCaja.otro),
-                          child: const Text('Contar ahora', textAlign: TextAlign.center),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                        child: OutlinedButton(
-                          key: const Key('ver_historial'),
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: Estilo.azul,
-                            minimumSize: Size.fromHeight(altoConLetra(context, 60)),
-                            side: const BorderSide(color: Estilo.azul, width: 2),
-                            textStyle: const TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          onPressed: _abrirHistorial,
-                          child: const Text(
-                            'Ver lo que anoté',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
+                      _boton(v),
+                      _atajos(),
                       _tituloLista(
                         v.conteo == null
                             ? 'Lo anotado'
@@ -556,6 +570,219 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     );
   }
 
+  Widget _fecha() {
+    final d = DateTime.fromMillisecondsSinceEpoch(ref.read(relojProvider)());
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Text(
+        fechaEntera(d),
+        key: const Key('fecha_caja'),
+        style: const TextStyle(
+          fontSize: 22,
+          height: 1.15,
+          fontWeight: FontWeight.w800,
+          color: Estilo.textoOscuro,
+        ),
+      ),
+    );
+  }
+
+  Widget _franja(EstadoCaja estado) {
+    final (fondo, tinta) = coloresEstadoTienda(estado);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: FranjaEstadoTienda(
+        key: estado.tocaAbrir ? const Key('no_contaste') : const Key('estado_caja'),
+        texto: fraseEstadoTienda(estado, grito: true),
+        fondo: fondo,
+        tinta: tinta,
+      ),
+    );
+  }
+
+  Widget _alAbrir(_CajaVista v) {
+    final a = v.estado.apertura!;
+    final d = DateTime.fromMillisecondsSinceEpoch(a.fecha);
+    final billetes = textoBilletes(a.billetes);
+    return _tarjeta('Al abrir · ${dos(d.hour)}:${dos(d.minute)}', [
+      Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Había',
+              style: TextStyle(fontSize: 21, height: 1.2, color: Estilo.textoOscuro),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              textoDesdeCentavos(a.centavos),
+              key: const Key('empece'),
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: Estilo.textoOscuro,
+              ),
+            ),
+          ),
+        ],
+      ),
+      if (billetes != null) ...[
+        const SizedBox(height: 4),
+        Text(
+          billetes,
+          key: const Key('billetes_apertura'),
+          style: const TextStyle(fontSize: 18, height: 1.25, color: Estilo.textoOscuro),
+        ),
+      ],
+      if (v.antesDeVender) ...[
+        const SizedBox(height: 6),
+        const Text(
+          'Antes de la primera venta',
+          key: Key('antes_de_vender'),
+          style: TextStyle(fontSize: 18, height: 1.25, color: Estilo.textoOscuro),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _tarjeta(String titulo, List<Widget> hijos) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              titulo,
+              style: const TextStyle(
+                fontSize: 20,
+                height: 1.2,
+                fontWeight: FontWeight.w800,
+                color: Estilo.azul,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...hijos,
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _grande(_CajaVista v) {
+    final cierre = v.estado.cierre;
+    final billetes = v.congelada && cierre != null ? textoBilletes(cierre.billetes) : null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            v.congelada ? 'Contaste' : 'Ahora debería haber',
+            style: const TextStyle(
+              fontSize: 22,
+              height: 1.15,
+              fontWeight: FontWeight.w800,
+              color: Estilo.textoOscuro,
+            ),
+          ),
+          Text(
+            textoDesdeCentavos(v.esperada!),
+            key: const Key('caja_esperada'),
+            style: const TextStyle(
+              fontSize: 36,
+              height: 1.05,
+              fontWeight: FontWeight.w800,
+              color: Estilo.textoOscuro,
+            ),
+          ),
+          if (billetes != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              billetes,
+              key: const Key('billetes_cierre'),
+              style: const TextStyle(fontSize: 18, height: 1.25, color: Estilo.textoOscuro),
+            ),
+          ],
+          if (v.fraseCierre != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              v.fraseCierre!,
+              key: const Key('frase_cierre'),
+              style: const TextStyle(
+                fontSize: 22,
+                height: 1.2,
+                fontWeight: FontWeight.w800,
+                color: Estilo.textoOscuro,
+              ),
+            ),
+          ],
+          if (v.avisoDespues != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              v.avisoDespues!,
+              key: const Key('despues_de_cerrar'),
+              style: const TextStyle(fontSize: 18, height: 1.25, color: Estilo.textoOscuro),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _boton(_CajaVista v) {
+    final cerrar = v.tocaCerrar;
+    final texto = v.estado.cerrada
+        ? 'Abrir otra vez'
+        : cerrar
+        ? 'Cerrar'
+        : 'Abrir';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: FilledButton(
+        key: Key(cerrar ? 'cerrar_caja' : 'abrir_caja'),
+        style: botonGrande(Estilo.azul, Colors.white, letra: 26),
+        onPressed: () => _ir(cerrar ? MomentoCaja.cerrar : MomentoCaja.abrir),
+        child: Text(texto, textAlign: TextAlign.center),
+      ),
+    );
+  }
+
+  Widget _atajos() => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+    child: Row(
+      children: [
+        Expanded(
+          child: TextButton(
+            key: const Key('contar_ahora'),
+            style: TextButton.styleFrom(
+              foregroundColor: Estilo.azul,
+              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            onPressed: () => _ir(MomentoCaja.otro),
+            child: const Text('Contar sin cerrar', textAlign: TextAlign.center),
+          ),
+        ),
+        Expanded(
+          child: TextButton(
+            key: const Key('ver_historial'),
+            style: TextButton.styleFrom(
+              foregroundColor: Estilo.azul,
+              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            onPressed: _abrirHistorial,
+            child: const Text('Ver lo que anoté', textAlign: TextAlign.center),
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _renglon(_Renglon r) {
     if (r.nota) {
       return Padding(
@@ -565,6 +792,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           key: r.key,
           style: const TextStyle(
             fontSize: 20,
+            height: 1.2,
             fontWeight: FontWeight.w800,
             color: Estilo.textoOscuro,
           ),
@@ -572,18 +800,19 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       );
     }
     final estilo = TextStyle(
-      fontSize: r.fuerte ? 22 : 21,
+      fontSize: 21,
       fontWeight: FontWeight.w800,
+      height: 1.15,
       color: r.color ?? Estilo.textoOscuro,
     );
-    return Padding(
+    final fila = Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
           Expanded(
             child: Text(
               r.nombre,
-              style: const TextStyle(fontSize: 21, color: Estilo.textoOscuro),
+              style: const TextStyle(fontSize: 21, height: 1.2, color: Estilo.textoOscuro),
             ),
           ),
           const SizedBox(width: 8),
@@ -597,6 +826,17 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           ),
         ],
       ),
+    );
+    if (r.aclaracion == null) return fila;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        fila,
+        Text(
+          r.aclaracion!,
+          style: const TextStyle(fontSize: 18, height: 1.25, color: Estilo.textoOscuro),
+        ),
+      ],
     );
   }
 

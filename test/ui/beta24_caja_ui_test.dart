@@ -322,7 +322,7 @@ void main() {
     ahora = DateTime(2026, 12, 16, 10).millisecondsSinceEpoch;
     libro = Libro(db, reloj: () => ahora);
     await montar(tester, const PantallaCajaHoy());
-    expect(find.text('No contaste a la mañana'), findsOneWidget);
+    expect(find.text('TODAVÍA NO ABRISTE'), findsOneWidget);
     expect(find.byKey(const Key('empece')), findsNothing);
     expect(find.textContaining('Desde que contaste el'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('base_conteo'))).data, 'Bs 110,00');
