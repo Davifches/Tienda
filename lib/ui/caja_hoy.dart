@@ -41,6 +41,7 @@ class _Renglon {
 class _CajaVista {
   const _CajaVista({
     required this.estado,
+    required this.tocaAbrir,
     required this.esperada,
     required this.lineas,
     required this.desde,
@@ -52,6 +53,9 @@ class _CajaVista {
   });
 
   final EstadoCaja estado;
+
+  /// El mismo paso que muestra Inicio. De noche, si se olvidó de abrir, toca cerrar.
+  final bool tocaAbrir;
   final int? esperada;
   final List<_Renglon> lineas;
   final String? desde;
@@ -111,6 +115,9 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       setState(() {
         _vista = _CajaVista(
           estado: estado,
+          tocaAbrir:
+              estado.tocaAbrir &&
+              DateTime.fromMillisecondsSinceEpoch(ahora).hour < 18,
           esperada: esperada,
           lineas: armado.lineas,
           desde: armado.desde,
@@ -439,21 +446,21 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             ),
                           ),
                         ),
-                      if (v.estado.tocaAbrir || v.estado.tocaCerrar)
+                      if (!v.estado.cerrada)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                           child: FilledButton(
                             key: Key(
-                              v.estado.tocaAbrir ? 'abrir_caja' : 'cerrar_caja',
+                              v.tocaAbrir ? 'abrir_caja' : 'cerrar_caja',
                             ),
                             style: botonGrande(Estilo.azul, Colors.white, letra: 26),
                             onPressed: () => _ir(
-                              v.estado.tocaAbrir
+                              v.tocaAbrir
                                   ? MomentoCaja.abrir
                                   : MomentoCaja.cerrar,
                             ),
                             child: Text(
-                              v.estado.tocaAbrir
+                              v.tocaAbrir
                                   ? 'Abrir la caja'
                                   : 'Cerrar la caja',
                               textAlign: TextAlign.center,
