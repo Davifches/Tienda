@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'elegir_varios.dart';
 import 'fiado_piezas.dart';
-import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
+import 'piezas/foto_producto.dart';
+import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
 
 /// Lo que se guardó del cuaderno, para poder deshacerlo de un toque.
@@ -16,18 +18,21 @@ class CuadernoGuardado {
   final int centavos;
 }
 
-class _Renglon {
-  _Renglon() : monto = TextEditingController();
-  final TextEditingController monto;
-  var soloMonto = true;
-  ProductoVista? producto;
-  var cantidad = 1;
-  void dispose() => monto.dispose();
+class _Linea {
+  _Linea(this.producto, this.cantidad);
+  final ProductoVista producto;
+  int cantidad;
 }
 
-enum _Monto { vacio, mal, bien }
+class _Monto {
+  _Monto() : texto = TextEditingController();
+  final TextEditingController texto;
+  void dispose() => texto.dispose();
+}
 
-/// Deudas viejas de una persona. Varios renglones, un solo Guardar.
+enum _MontoEstado { vacio, mal, bien }
+
+/// Deuda vieja de una persona, como una factura: productos juntos y montos sueltos.
 class PantallaDelCuaderno extends ConsumerStatefulWidget {
   const PantallaDelCuaderno({super.key, required this.cuenta});
   final CuentaVista cuenta;
@@ -37,45 +42,50 @@ class PantallaDelCuaderno extends ConsumerStatefulWidget {
 }
 
 class _DelCuadernoState extends ConsumerState<PantallaDelCuaderno> {
-  final _renglones = <_Renglon>[_Renglon()];
+  final _lineas = <_Linea>[];
+  final _montos = <_Monto>[];
   var _guardando = false;
 
   @override
   void dispose() {
-    for (final r in _renglones) {
-      r.dispose();
+    for (final m in _montos) {
+      m.dispose();
     }
     super.dispose();
   }
 
-  bool _tieneAlgo(_Renglon r) =>
-      r.monto.text.trim().isNotEmpty || r.producto != null || !r.soloMonto;
+  bool get _sucio =>
+      _lineas.isNotEmpty || _montos.any((m) => m.texto.text.trim().isNotEmpty);
 
-  bool get _sucio => _renglones.any(_tieneAlgo);
-
-  ({_Monto estado, int centavos}) _leer(String t) {
+  ({_MontoEstado estado, int centavos}) _leer(String t) {
     final s = t.trim();
-    if (s.isEmpty) return (estado: _Monto.vacio, centavos: 0);
+    if (s.isEmpty) return (estado: _MontoEstado.vacio, centavos: 0);
     try {
       final c = centavosDesdeTexto(s);
-      if (c <= 0) return (estado: _Monto.mal, centavos: 0);
-      return (estado: _Monto.bien, centavos: c);
+      if (c <= 0) return (estado: _MontoEstado.mal, centavos: 0);
+      return (estado: _MontoEstado.bien, centavos: c);
     } on MontoInvalido {
-      return (estado: _Monto.mal, centavos: 0);
+      return (estado: _MontoEstado.mal, centavos: 0);
     }
   }
 
-  int? _centavosDe(_Renglon r) {
-    if (r.soloMonto) {
-      final m = _leer(r.monto.text);
-      return m.estado == _Monto.bien ? m.centavos : null;
-    }
-    final p = r.producto;
-    if (p?.precioVenta == null) return null;
-    return montoLinea(p!.precioVenta!, r.cantidad);
+  int _lineaCentavos(_Linea l) {
+    final precio = l.producto.precioVenta;
+    if (precio == null || l.cantidad <= 0) return 0;
+    return montoLinea(precio, l.cantidad);
   }
 
-  int get _total => _renglones.fold(0, (s, r) => s + (_centavosDe(r) ?? 0));
+  int get _total {
+    var t = 0;
+    for (final l in _lineas) {
+      t += _lineaCentavos(l);
+    }
+    for (final m in _montos) {
+      final leido = _leer(m.texto.text);
+      if (leido.estado == _MontoEstado.bien) t += leido.centavos;
+    }
+    return t;
+  }
 
   void _avisar(String t) => avisar(context, t, tipo: TipoAviso.atencion);
 
@@ -85,10 +95,35 @@ class _DelCuadernoState extends ConsumerState<PantallaDelCuaderno> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _elegir(_Renglon r) async {
-    final p = await elegirProducto(context, ref.read(libroProvider));
-    if (p == null || !mounted) return;
-    setState(() => r.producto = p);
+  Future<void> _agregarProductos() async {
+    final actual = {for (final l in _lineas) l.producto: l.cantidad};
+    final r = await elegirVarios(
+      context,
+      ref.read(libroProvider),
+      elegidos: actual,
+    );
+    if (r == null || !mounted) return;
+    setState(() {
+      _lineas
+        ..clear()
+        ..addAll([
+          for (final e in r.entries)
+            if (e.value > 0 && e.key.precioVenta != null) _Linea(e.key, e.value),
+        ]);
+    });
+  }
+
+  void _sumar(_Linea l) => setState(() => l.cantidad += 1);
+
+  void _restar(int i) {
+    setState(() {
+      final l = _lineas[i];
+      if (l.cantidad <= 1) {
+        _lineas.removeAt(i);
+      } else {
+        l.cantidad -= 1;
+      }
+    });
   }
 
   Future<void> _guardar() async {
@@ -96,44 +131,42 @@ class _DelCuadernoState extends ConsumerState<PantallaDelCuaderno> {
     setState(() => _guardando = true);
     try {
       final montos = <int>[];
-      final productos = <(String, int)>[];
-      for (final r in _renglones) {
-        if (r.soloMonto) {
-          final m = _leer(r.monto.text);
-          if (m.estado == _Monto.vacio) continue;
-          if (m.estado == _Monto.mal) {
-            _avisar('No entendí un monto.');
-            return;
-          }
-          montos.add(m.centavos);
-        } else if (r.producto == null) {
-          _avisar('Elegí el producto.');
+      for (final m in _montos) {
+        final leido = _leer(m.texto.text);
+        if (leido.estado == _MontoEstado.vacio) continue;
+        if (leido.estado == _MontoEstado.mal) {
+          _avisar('No entendí un monto.');
           return;
-        } else {
-          productos.add((r.producto!.id, r.cantidad));
         }
+        montos.add(leido.centavos);
       }
-      if (montos.isEmpty && productos.isEmpty) {
-        _avisar('Agregá aunque sea un renglón.');
+      final cantidades = <String, int>{
+        for (final l in _lineas)
+          if (l.cantidad > 0 && l.producto.precioVenta != null) l.producto.id: l.cantidad,
+      };
+      if (montos.isEmpty && cantidades.isEmpty) {
+        _avisar('Agregá un producto o un monto.');
         return;
       }
       final libro = ref.read(libroProvider);
       final grupos = <String>[];
+      var centavos = 0;
       await libro.db.transaction(() async {
+        if (cantidades.isNotEmpty) {
+          grupos.add(
+            await libro.registrarDelCuaderno(widget.cuenta.id, cantidades: cantidades),
+          );
+          for (final l in _lineas) {
+            centavos += _lineaCentavos(l);
+          }
+        }
         for (final m in montos) {
           grupos.add(await libro.registrarDelCuaderno(widget.cuenta.id, montoSuelto: m));
-        }
-        for (final (id, n) in productos) {
-          grupos.add(
-            await libro.registrarDelCuaderno(widget.cuenta.id, cantidades: {id: n}),
-          );
+          centavos += m;
         }
       });
       if (!mounted) return;
-      Navigator.of(context).pop(
-        CuadernoGuardado(grupos: grupos, centavos: montos.fold(0, (s, n) => s + n) +
-            _renglones.fold(0, (s, r) => s + (r.soloMonto ? 0 : (_centavosDe(r) ?? 0)))),
-      );
+      Navigator.of(context).pop(CuadernoGuardado(grupos: grupos, centavos: centavos));
     } on ReglaRota catch (e) {
       _avisar(e.mensaje);
     } catch (_) {
@@ -180,18 +213,27 @@ class _DelCuadernoState extends ConsumerState<PantallaDelCuaderno> {
               style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
-            for (var i = 0; i < _renglones.length; i++) _fila(i),
-            OutlinedButton(
-              key: const Key('otro_renglon'),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(60)),
-              onPressed: () => setState(() => _renglones.add(_Renglon())),
-              child: const Text('Agregar otro renglón', style: TextStyle(fontSize: 20)),
+            FilledButton(
+              key: const Key('agregar_productos'),
+              style: botonGrande(Estilo.azul, Colors.white),
+              onPressed: _guardando ? null : _agregarProductos,
+              child: const Text('Agregar productos', textAlign: TextAlign.center),
             ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < _lineas.length; i++) _producto(i),
+            OutlinedButton(
+              key: const Key('agregar_monto'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+              onPressed: _guardando ? null : () => setState(() => _montos.add(_Monto())),
+              child: const Text('Agregar un monto', textAlign: TextAlign.center, style: TextStyle(fontSize: 22)),
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < _montos.length; i++) _monto(i),
             const SizedBox(height: 16),
             Text(
               'Total: ${textoDesdeCentavos(_total)}',
               key: const Key('total_cuaderno'),
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             FilledButton(
@@ -206,103 +248,96 @@ class _DelCuadernoState extends ConsumerState<PantallaDelCuaderno> {
     );
   }
 
-  Widget _fila(int i) {
-    final r = _renglones[i];
-    final mal = r.soloMonto && _leer(r.monto.text).estado == _Monto.mal;
+  Widget _producto(int i) {
+    final l = _lineas[i];
+    final p = l.producto;
+    final precio = p.precioVenta ?? 0;
     return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FotoProducto(
+                  fotoRuta: p.fotoRuta,
+                  codigoOrigen: p.codigoOrigen,
+                  estante: p.estante,
+                  lado: 56,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    nombreVisible(p.nombre),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.15),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${textoDesdeCentavos(precio)} × ${l.cantidad}',
+              style: const TextStyle(fontSize: 18),
+            ),
+            Text(
+              textoDesdeCentavos(_lineaCentavos(l)),
+              key: Key('linea_${p.id}'),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                signoCantidad('−', Key('cuaderno_menos_${p.id}'), () => _restar(i)),
+                Expanded(
+                  child: Text(
+                    '${l.cantidad}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                signoCantidad('+', Key('cuaderno_mas_${p.id}'), () => _sumar(l)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _monto(int i) {
+    final m = _montos[i];
+    final mal = _leer(m.texto.text).estado == _MontoEstado.mal;
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Renglón ${i + 1}', style: const TextStyle(fontSize: 20)),
-                ),
-                if (_renglones.length > 1)
-                  TextButton(
-                    key: Key('quitar_renglon_$i'),
-                    onPressed: () => setState(() {
-                      _renglones.removeAt(i).dispose();
-                    }),
-                    child: const Text('Quitar', style: TextStyle(fontSize: 18)),
-                  ),
-              ],
-            ),
-            FilledButton(
-              key: Key('modo_monto_$i'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-                backgroundColor: r.soloMonto ? null : Theme.of(context).colorScheme.surfaceContainerHighest,
-                foregroundColor: r.soloMonto ? null : Estilo.textoOscuro,
+            TextField(
+              key: Key('monto_$i'),
+              controller: m.texto,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: const TextStyle(fontSize: 26),
+              decoration: InputDecoration(
+                labelText: '¿Cuánto? (Bs)',
+                errorText: mal ? 'No entendí ese monto' : null,
               ),
-              onPressed: () => setState(() => r.soloMonto = true),
-              child: const Text('Solo un monto', textAlign: TextAlign.center),
+              onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 8),
-            FilledButton(
-              key: Key('modo_producto_$i'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(56),
-                backgroundColor: r.soloMonto ? Theme.of(context).colorScheme.surfaceContainerHighest : null,
-                foregroundColor: r.soloMonto ? Estilo.textoOscuro : null,
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: Key('quitar_monto_$i'),
+                onPressed: () => setState(() => _montos.removeAt(i).dispose()),
+                child: const Text('Quitar', style: TextStyle(fontSize: 20)),
               ),
-              onPressed: () => setState(() => r.soloMonto = false),
-              child: const Text('Un producto', textAlign: TextAlign.center),
             ),
-            const SizedBox(height: 12),
-            if (r.soloMonto)
-              TextField(
-                key: Key('monto_renglon_$i'),
-                controller: r.monto,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(fontSize: 26),
-                decoration: InputDecoration(
-                  labelText: '¿Cuánto? (Bs)',
-                  errorText: mal ? 'No entendí ese monto' : null,
-                ),
-                onChanged: (_) => setState(() {}),
-              )
-            else ...[
-              OutlinedButton(
-                key: Key('elegir_producto_$i'),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(60)),
-                onPressed: () => _elegir(r),
-                child: Text(
-                  r.producto == null ? 'Elegir producto' : nombreVisible(r.producto!.nombre),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 20),
-                ),
-              ),
-              if (r.producto != null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    IconButton(
-                      key: Key('menos_$i'),
-                      onPressed: r.cantidad <= 1
-                          ? null
-                          : () => setState(() => r.cantidad -= 1),
-                      icon: const Icon(Icons.remove_circle_outline),
-                    ),
-                    Text('${r.cantidad}', style: const TextStyle(fontSize: 26)),
-                    IconButton(
-                      key: Key('mas_$i'),
-                      onPressed: () => setState(() => r.cantidad += 1),
-                      icon: const Icon(Icons.add_circle_outline),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        textoDesdeCentavos(_centavosDe(r) ?? 0),
-                        style: const TextStyle(fontSize: 20),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
           ],
         ),
       ),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'elegir_varios.dart';
 import 'fiado_piezas.dart';
 import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
@@ -205,10 +206,17 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
   }
 
   Future<void> _agregarProducto() async {
-    final p = await elegirProducto(context, ref.read(libroProvider));
-    if (p == null || !mounted) return;
-    final ya = _productos.keys.where((k) => k.id == p.id).firstOrNull ?? p;
-    setState(() => _productos[ya] = (_productos[ya] ?? 0) + 1);
+    final elegidos = await elegirVarios(
+      context,
+      ref.read(libroProvider),
+      elegidos: Map<ProductoVista, int>.from(_productos),
+    );
+    if (elegidos == null || !mounted) return;
+    setState(() {
+      _productos
+        ..clear()
+        ..addAll(elegidos);
+    });
   }
 
   Widget _pasoCuanto() {
@@ -289,7 +297,7 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
             key: const Key('agregar_producto'),
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(64)),
             onPressed: _agregarProducto,
-            child: const Text('Agregar un producto', style: TextStyle(fontSize: 22)),
+            child: const Text('Agregar productos', style: TextStyle(fontSize: 22)),
           ),
         ],
         const SizedBox(height: 16),

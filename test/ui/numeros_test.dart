@@ -375,8 +375,14 @@ void main() {
     await tocar(tester, 'despues_contar');
     expect(await tester.runAsync(() => libro.stock(ids[3])), isNull);
 
-    // P3: no queda ninguno. Es un 0 que dijo ella.
+    // P3: «−» con «?» no inventa un 0. Ella baja de 1 a ninguno.
     await tocar(tester, 'contar_este');
+    expect(texto(tester, 'cantidad'), '?');
+    await tocar(tester, 'uno_menos');
+    expect(texto(tester, 'cantidad'), '?');
+    expect(await tester.runAsync(() => libro.stock(ids[2])), isNull);
+    await tocar(tester, 'uno_mas');
+    expect(texto(tester, 'cantidad'), '1');
     await tocar(tester, 'uno_menos');
     expect(find.text('No queda ninguno'), findsOneWidget);
     await tocar(tester, 'anotar_conteo');

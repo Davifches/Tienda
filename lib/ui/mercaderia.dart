@@ -779,7 +779,7 @@ class _TecladoMontoState extends State<TecladoMonto> {
           padding: const EdgeInsets.all(12),
           color: Colors.white,
           child: Text(
-            'Bs ${_texto.isEmpty ? '0' : _texto}',
+            _texto.isEmpty ? '—' : 'Bs $_texto',
             key: const Key('monto_escrito'),
             textAlign: TextAlign.end,
             style: const TextStyle(

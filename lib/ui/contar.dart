@@ -108,6 +108,8 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
   }
 
   void _mover(int delta) {
+    // Con «?» el «−» no inventa un 0: todavía no dijo cuántos quedan.
+    if (_cantidad == null && delta < 0) return;
     final n = (_cantidad ?? 0) + delta;
     setState(() {
       _cantidad = n.clamp(0, _maximo);
