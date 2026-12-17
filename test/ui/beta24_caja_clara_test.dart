@@ -122,6 +122,10 @@ void main() {
     expect(find.text('Cerrar'), findsNothing);
     await tester.tap(find.byKey(const Key('abrir_caja')));
     await tester.pumpAndSettle();
+    // Beta 2.5: la caja no cambió desde el cierre, así que primero pregunta si hay lo mismo.
+    expect(find.text('Al cerrar contaste Bs 100. ¿Hay lo mismo?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('contar_de_nuevo')));
+    await tester.pumpAndSettle();
     expect(find.byType(PantallaContarCaja), findsOneWidget);
     expect(find.text('¿Con cuánto empezás hoy?'), findsOneWidget);
   });

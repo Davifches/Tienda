@@ -118,6 +118,7 @@ void main() {
       () => libro.movimientosEntre(0, ahora + 1),
     ))!.first.id;
     await tester.ensureVisible(find.text('Anular'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Anular'));
     await tester.pumpAndSettle();
     await tester.runAsync(() => libro.anular(id, 'ya'));

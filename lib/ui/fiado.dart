@@ -7,6 +7,7 @@ import 'anotar_fiado.dart';
 import 'del_cuaderno.dart';
 import 'fiado_piezas.dart';
 import 'me_pago.dart';
+import 'piezas/aviso_caja.dart';
 import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
@@ -282,18 +283,19 @@ class PantallaCuenta extends ConsumerStatefulWidget {
 }
 
 class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
-  late Future<(int, List<MovimientoVista>, Set<String>)> _datos = _leer();
+  late Future<(int, List<MovimientoVista>, Set<String>, int)> _datos = _leer();
   bool _anulando = false;
 
-  Future<(int, List<MovimientoVista>, Set<String>)> _leer() async {
+  Future<(int, List<MovimientoVista>, Set<String>, int)> _leer() async {
     final libro = ref.read(libroProvider);
     final saldo = await libro.saldoCuenta(widget.cuenta.id);
     final movs = await libro.movimientosDeCuenta(widget.cuenta.id);
+    final prestado = await libro.prestadoA(widget.cuenta.id);
     final enQr = <String>{
       for (final m in movs)
         if (m.tipo == 'cobro' && await libro.medioDe(m.id) == MedioPago.qr) m.id,
     };
-    return (saldo, movs, enQr);
+    return (saldo, movs, enQr, prestado);
   }
 
   void _recargar() {
@@ -530,7 +532,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
             );
           }
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          final (saldo, movs, enQr) = snap.data!;
+          final (saldo, movs, enQr, prestado) = snap.data!;
           return Column(
             children: [
               Expanded(
@@ -572,6 +574,18 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
+                            if (prestado > 0) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Además le prestaste ${textoBs(prestado)}',
+                                key: const Key('prestamo_aparte'),
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  height: 1.25,
+                                  color: Estilo.textoOscuro,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

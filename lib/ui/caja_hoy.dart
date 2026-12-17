@@ -2,15 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
+import '../dinero/cajon.dart';
 import '../dinero/dinero.dart';
 import 'contar_caja.dart';
 import 'historial.dart';
 import 'fiado_piezas.dart' show avisoNoPudeLeer, dos;
 import 'monto.dart';
+import 'piezas/aviso_caja.dart';
+import 'piezas/cajita.dart';
 import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estado_tienda.dart';
 import 'piezas/estilo.dart';
+import 'plata_caja.dart';
 import 'proveedores.dart';
 import 'vender.dart' show pedirTexto;
 
@@ -62,6 +66,10 @@ class _CajaVista {
     required this.congelada,
     this.fraseCierre,
     this.avisoDespues,
+    this.cajon,
+    this.avisoCaja,
+    this.horarios = '',
+    this.plata = const [],
   });
 
   final EstadoCaja estado;
@@ -83,6 +91,10 @@ class _CajaVista {
   final bool congelada;
   final String? fraseCierre;
   final String? avisoDespues;
+  final Cajon? cajon;
+  final String? avisoCaja;
+  final String horarios;
+  final List<PlataCajonVista> plata;
 
   bool esQr(MovimientoVista m) => enQr.contains(m.grupoId ?? m.id);
 
@@ -146,6 +158,10 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           .where((v) => v.forma == 'qr')
           .toList();
       final porQr = (await libro.resumenEntre(armado.desdeQr, tope)).porQr;
+      final cajon = congelada ? null : await libro.cajonEstimado();
+      final avisoCaja = estado.tocaCerrar ? avisoDeCaja(enVivo, cajon) : null;
+      final horarios = fraseHorarios(await libro.horariosDelDia());
+      final plata = await libro.plataCajonEntre(desdeLista, ahora + 1);
       // Lo contado al abrir es de antes de la primera venta, salvo que ya hubiera vendido algo hoy.
       var antesDeVender = false;
       if (estado.apertura case final a?) {
@@ -194,6 +210,10 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
           congelada: congelada,
           fraseCierre: fraseCierre,
           avisoDespues: aviso,
+          cajon: cajon,
+          avisoCaja: avisoCaja,
+          horarios: horarios,
+          plata: plata,
         );
         _error = null;
       });
@@ -362,6 +382,34 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       '− ${textoDesdeCentavos(m.gastos)}',
       Estilo.deuda,
     );
+    poner(
+      'Pusiste plata',
+      m.puso,
+      'puso',
+      '+ ${textoDesdeCentavos(m.puso)}',
+      Estilo.cobrar,
+    );
+    poner(
+      'Te devolvieron',
+      m.devolvieron,
+      'devolvieron',
+      '+ ${textoDesdeCentavos(m.devolvieron)}',
+      Estilo.cobrar,
+    );
+    poner(
+      'Sacaste plata',
+      m.saco,
+      'saco',
+      '− ${textoDesdeCentavos(m.saco)}',
+      Estilo.deuda,
+    );
+    poner(
+      'Prestaste',
+      m.presto,
+      'presto',
+      '− ${textoDesdeCentavos(m.presto)}',
+      Estilo.deuda,
+    );
   }
 
   String _contaste(ConteoCajaVista c) {
@@ -373,6 +421,20 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     if (_contando) return;
     _contando = true;
     try {
+      if (momento == MomentoCaja.abrir) {
+        final decision = await decidirApertura(
+          context,
+          ref.read(libroProvider),
+          ref.read(relojProvider)(),
+        );
+        if (!mounted) return;
+        if (decision == DecisionApertura.misma) {
+          refrescarTodo(ref);
+          await _cargar();
+          return;
+        }
+        if (decision == DecisionApertura.cancelar) return;
+      }
       final r = await Navigator.push<ResultadoConteo>(
         context,
         MaterialPageRoute<ResultadoConteo>(
@@ -445,6 +507,60 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     }
   }
 
+  Future<void> _pausa({required bool salio}) async {
+    try {
+      await ref.read(libroProvider).registrarPausa(salio: salio);
+    } catch (_) {
+      if (mounted) avisar(context, avisoNoPudeLeer, tipo: TipoAviso.error);
+      return;
+    }
+    if (!mounted) return;
+    refrescarTodo(ref);
+    await _cargar();
+  }
+
+  Future<void> _irPlata() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const PantallaPlataCaja()),
+    );
+    if (!mounted) return;
+    refrescarTodo(ref);
+    await _cargar();
+  }
+
+  Future<void> _anularPlata(PlataCajonVista p) async {
+    if (_anulando || p.anulada) return;
+    _anulando = true;
+    try {
+      final conteo = _vista?.conteo;
+      final anterior = conteo != null && p.fecha <= conteo.fecha;
+      final motivo = await pedirTexto(context, '¿Por qué se anula?', 'Anular');
+      if (motivo == null || motivo.trim().isEmpty || !mounted) return;
+      try {
+        await ref.read(libroProvider).anularPlataCajon(p.id, motivo);
+        refrescarTodo(ref);
+        await _cargar();
+        if (!mounted) return;
+        if (!anterior) {
+          avisar(context, 'Anulado. Queda en el historial.');
+          return;
+        }
+        final contar = await preguntarSiContarDeNuevo(context);
+        if (contar && mounted) await _ir(MomentoCaja.otro);
+      } on ReglaRota catch (e) {
+        if (mounted) avisar(context, e.mensaje, tipo: TipoAviso.error);
+      } catch (_) {
+        if (mounted) {
+          avisar(context, 'Eso ya está anulado.', tipo: TipoAviso.atencion);
+          await _cargar();
+        }
+      }
+    } finally {
+      _anulando = false;
+    }
+  }
+
   Future<void> _abrirHistorial() async {
     final contar = await Navigator.push<bool>(
       context,
@@ -475,6 +591,26 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                     children: [
                       _fecha(),
                       _franja(v.estado),
+                      if (v.horarios.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                          child: Text(
+                            v.horarios,
+                            key: const Key('horarios_hoy'),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              height: 1.25,
+                              fontWeight: FontWeight.w700,
+                              color: Estilo.textoOscuro,
+                            ),
+                          ),
+                        ),
+                      if (v.avisoCaja != null)
+                        Padding(
+                          key: const Key('aviso_caja'),
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                          child: AvisoCaja(texto: v.avisoCaja!),
+                        ),
                       if (v.estado.apertura != null) _alAbrir(v),
                       if (v.desde != null)
                         Padding(
@@ -546,7 +682,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             ? 'Lo anotado'
                             : 'Lo anotado desde que contaste',
                       ),
-                      if (v.movimientos.isEmpty)
+                      if (v.movimientos.isEmpty && v.plata.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 16),
                           child: Text(
@@ -554,6 +690,10 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
                             style: TextStyle(fontSize: 20),
                           ),
                         ),
+                      if (v.plata.isNotEmpty) ...[
+                        _subtitulo('Pusiste, sacaste o prestaste'),
+                        for (final p in v.plata) _filaPlata(p),
+                      ],
                       if (v.conBilletes.isNotEmpty) ...[
                         _subtitulo('Entró o salió plata del cajón'),
                         for (final m in v.conBilletes) _fila(m),
@@ -730,6 +870,17 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
               style: const TextStyle(fontSize: 18, height: 1.25, color: Estilo.textoOscuro),
             ),
           ],
+          if (!v.congelada && v.esperada != null) ...[
+            const SizedBox(height: 12),
+            Cajita(cajon: v.cajon),
+            const SizedBox(height: 6),
+            const Text(
+              'Más o menos: si no coincide, contá la caja.',
+              key: Key('cajita_aclaracion'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, height: 1.25, color: Estilo.textoOscuro),
+            ),
+          ],
         ],
       ),
     );
@@ -737,18 +888,72 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
 
   Widget _boton(_CajaVista v) {
     final cerrar = v.tocaCerrar;
+    final abierta = v.estado.tocaCerrar;
+    final afuera = v.estado.afueraDesde != null;
     final texto = v.estado.cerrada
         ? 'Abrir otra vez'
         : cerrar
         ? 'Cerrar'
         : 'Abrir';
+    final principal = FilledButton(
+      key: Key(afuera ? 'ya_volvi' : cerrar ? 'cerrar_caja' : 'abrir_caja'),
+      style: botonGrande(Estilo.azul, Colors.white, letra: 26),
+      onPressed: afuera
+          ? () => _pausa(salio: false)
+          : () => _ir(cerrar ? MomentoCaja.cerrar : MomentoCaja.abrir),
+      child: Text(afuera ? 'Ya volví' : texto, textAlign: TextAlign.center),
+    );
+    final poner = FilledButton(
+      key: const Key('poner_sacar'),
+      style: botonGrande(Colors.white, Estilo.azul, letra: 22).copyWith(
+        side: const WidgetStatePropertyAll(BorderSide(color: Estilo.azul, width: 2)),
+      ),
+      onPressed: _irPlata,
+      child: const Text('Poner o sacar plata', textAlign: TextAlign.center),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: FilledButton(
-        key: Key(cerrar ? 'cerrar_caja' : 'abrir_caja'),
-        style: botonGrande(Estilo.azul, Colors.white, letra: 26),
-        onPressed: () => _ir(cerrar ? MomentoCaja.cerrar : MomentoCaja.abrir),
-        child: Text(texto, textAlign: TextAlign.center),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          poner,
+          const SizedBox(height: 10),
+          if (afuera) ...[
+            principal,
+            const SizedBox(height: 8),
+            const Text(
+              'No hace falta contar la plata.',
+              key: Key('sin_contar'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, height: 1.25, color: Estilo.textoOscuro),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const Key('cerrar_caja'),
+              style: botonGrande(Colors.white, Estilo.azul, letra: 22).copyWith(
+                side: const WidgetStatePropertyAll(
+                  BorderSide(color: Estilo.azul, width: 2),
+                ),
+              ),
+              onPressed: () => _ir(MomentoCaja.cerrar),
+              child: const Text('Cerrar', textAlign: TextAlign.center),
+            ),
+          ] else if (abierta) ...[
+            principal,
+            const SizedBox(height: 10),
+            FilledButton(
+              key: const Key('salgo_un_rato'),
+              style: botonGrande(Colors.white, Estilo.azul, letra: 22).copyWith(
+                side: const WidgetStatePropertyAll(
+                  BorderSide(color: Estilo.azul, width: 2),
+                ),
+              ),
+              onPressed: () => _pausa(salio: true),
+              child: const Text('Salgo un rato', textAlign: TextAlign.center),
+            ),
+          ] else
+            principal,
+        ],
       ),
     );
   }
@@ -907,6 +1112,50 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     if (ms == null) return 'sin día';
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
     return '${_dias[d.weekday - 1]} ${d.day} · ${_hora(d)}';
+  }
+
+  String _tituloPlata(PlataCajonVista p) {
+    final base = switch (p.que) {
+      QuePlata.puso => 'Pusiste plata',
+      QuePlata.saco => 'Sacaste plata',
+      QuePlata.presto => 'Prestaste',
+      QuePlata.devolvio => 'Te devolvieron',
+    };
+    final extra = p.cuenta ?? (p.nota != null && p.nota!.trim().isNotEmpty ? p.nota!.trim() : null);
+    if (extra == null) return base;
+    return '$base · $extra';
+  }
+
+  Widget _filaPlata(PlataCajonVista p) {
+    final hora = _hora(DateTime.fromMillisecondsSinceEpoch(p.fecha));
+    return ListTile(
+      key: Key('plata_${p.id}'),
+      title: Text(
+        _tituloPlata(p),
+        style: TextStyle(
+          fontSize: 20,
+          decoration: p.anulada ? TextDecoration.lineThrough : null,
+          color: Estilo.textoOscuro,
+        ),
+      ),
+      subtitle: Text(
+        p.anulada
+            ? '$hora · anulado'
+            : '$hora · ${textoDesdeCentavos(p.centavos)}',
+        style: const TextStyle(fontSize: 18),
+      ),
+      trailing: p.anulada
+          ? null
+          : TextButton(
+              key: Key('anular_${p.id}'),
+              style: TextButton.styleFrom(minimumSize: const Size(60, 60)),
+              onPressed: () => _anularPlata(p),
+              child: const Text(
+                'Anular',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+            ),
+    );
   }
 
   Widget _fila(MovimientoVista m) {

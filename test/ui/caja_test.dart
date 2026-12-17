@@ -171,6 +171,8 @@ void main() {
     await abrir(tester);
     expect(caja(tester), 'Bs 100,00');
     expect(find.text('Venta · 1 Coca'), findsNothing); // es de antes del conteo: no está en el tramo
+    await tester.ensureVisible(find.byKey(const Key('ver_historial')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ver_historial')));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Coca').first);

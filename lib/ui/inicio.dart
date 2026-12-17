@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/estadisticas.dart';
+import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'caja_hoy.dart';
 import 'cambiar_foto.dart';
@@ -9,10 +10,12 @@ import 'contar.dart';
 import 'copia.dart';
 import 'fiado.dart';
 import 'gasto.dart';
+import 'piezas/aviso_caja.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estado_tienda.dart';
 import 'piezas/estilo.dart';
 import 'piezas/paso_caja.dart';
+import 'plata_caja.dart';
 import 'mercaderia.dart';
 import 'numeros.dart';
 import 'productos.dart';
@@ -62,6 +65,8 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
   String? _fraseTienda;
   Color _fondoTienda = Estilo.cartelito;
   Color _tintaTienda = Estilo.textoOscuro;
+  int? _afueraDesde;
+  String? _avisoCaja;
 
   ConsejoConteo? _consejo;
 
@@ -97,17 +102,42 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
 
   Future<void> _leerEstado() async {
     try {
-      final estado = await ref.read(libroProvider).cajaDelDia();
+      final libro = ref.read(libroProvider);
+      final estado = await libro.cajaDelDia();
+      String? aviso;
+      if (estado.tocaCerrar) {
+        final esperada = await libro.cajaEsperada();
+        final cajon = await libro.cajonEstimado();
+        aviso = avisoDeCaja(esperada, cajon);
+      }
       if (!mounted) return;
       final (fondo, tinta) = coloresEstadoTienda(estado);
       setState(() {
         _fraseTienda = fraseEstadoTienda(estado);
         _fondoTienda = fondo;
         _tintaTienda = tinta;
+        _afueraDesde = estado.afueraDesde;
+        _avisoCaja = aviso;
       });
     } catch (_) {
-      if (mounted) setState(() => _fraseTienda = null);
+      if (mounted) {
+        setState(() {
+          _fraseTienda = null;
+          _avisoCaja = null;
+          _afueraDesde = null;
+        });
+      }
     }
+  }
+
+  Future<void> _volvi() async {
+    try {
+      await ref.read(libroProvider).registrarPausa(salio: false);
+    } catch (_) {
+      if (mounted) avisar(context, 'No se anotó. Probá otra vez.', tipo: TipoAviso.error);
+      return;
+    }
+    _recargar();
   }
 
   Future<void> _leerHoy() async {
@@ -230,6 +260,22 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                       fondo: _fondoTienda,
                       tinta: _tintaTienda,
                       alTocar: () => _ir(const PantallaCajaHoy()),
+                      accion: _afueraDesde == null ? null : 'Ya volví',
+                      claveAccion: const Key('ya_volvi'),
+                      alAccion: _volvi,
+                    ),
+                  ],
+                  if (_avisoCaja != null) ...[
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      key: const Key('aviso_caja'),
+                      onTap: () => _ir(const PantallaCajaHoy()),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: altoConLetra(context, Estilo.botonAlto),
+                        ),
+                        child: AvisoCaja(texto: _avisoCaja!),
+                      ),
                     ),
                   ],
                   if (_hoyListo) ...[
@@ -272,6 +318,20 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
                   TarjetaPasoCaja(
                     key: ValueKey('paso_caja_$_vuelta'),
                     alVolver: _recargar,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('poner_sacar'),
+                    style: botonGrande(Colors.white, Estilo.azul, letra: 22).copyWith(
+                      side: const WidgetStatePropertyAll(
+                        BorderSide(color: Estilo.azul, width: 2),
+                      ),
+                    ),
+                    onPressed: () => _ir(const PantallaPlataCaja()),
+                    child: const Text(
+                      'Poner o sacar plata',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                   if (_consejo != null) ...[
                     const SizedBox(height: 12),

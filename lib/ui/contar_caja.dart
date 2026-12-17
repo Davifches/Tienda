@@ -6,6 +6,7 @@ import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
 import 'historial.dart';
 import 'monto.dart';
+import 'piezas/aviso_caja.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -267,72 +268,6 @@ class _PantallaContarCajaState extends ConsumerState<PantallaContarCaja> {
     );
   }
 
-  void _sumar(int d, int delta) {
-    final n = (_cantidades[d] ?? 0) + delta;
-    if (n < 0 || n > 999) return;
-    setState(() {
-      _cantidades[d] = n;
-      _toco = true;
-    });
-  }
-
-  Future<void> _escribirCantidad(int d) async {
-    final actual = _cantidades[d] ?? 0;
-    final ctrl = TextEditingController(text: actual == 0 ? '' : '$actual');
-    final n = await showDialog<int>(
-      context: context,
-      builder: (ctx) => Dialog(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '¿Cuántos de ${textoDesdeCentavos(d)}?',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: Estilo.textoOscuro,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('campo_cantidad'),
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
-                decoration: const InputDecoration(hintText: '0'),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                key: const Key('listo_cantidad'),
-                style: botonGrande(Estilo.azul, Colors.white),
-                onPressed: () {
-                  final t = ctrl.text.trim();
-                  if (t.isEmpty) {
-                    Navigator.pop(ctx, 0);
-                    return;
-                  }
-                  final v = int.tryParse(t);
-                  if (v == null || v < 0) return;
-                  Navigator.pop(ctx, v > 999 ? 999 : v);
-                },
-                child: const Text('Listo'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (n == null || !mounted) return;
-    setState(() {
-      _cantidades[d] = n;
-      _toco = true;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -399,134 +334,15 @@ class _PantallaContarCajaState extends ConsumerState<PantallaContarCaja> {
               if (c != null) _toco = true;
             }),
           )
-        else ...[
-          _grupo('Billetes', denominacionesCentavos.where((d) => d >= 1000)),
-          _grupo('Monedas', denominacionesCentavos.where((d) => d < 1000)),
-        ],
+        else
+          SelectorDeBilletes(
+            cantidades: _cantidades,
+            alCambiar: (d, n) => setState(() {
+              _cantidades[d] = n;
+              _toco = true;
+            }),
+          ),
       ],
-    );
-  }
-
-  Widget _grupo(String titulo, Iterable<int> dens) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 4),
-        child: Text(
-          titulo,
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: Estilo.azul,
-          ),
-        ),
-      ),
-      for (final d in dens) _renglon(d),
-    ],
-  );
-
-  Widget _renglon(int d) {
-    final n = _cantidades[d] ?? 0;
-    final alto = altoConLetra(context, 60);
-    final boton = FilledButton.styleFrom(
-      minimumSize: Size(60, alto),
-      padding: EdgeInsets.zero,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      backgroundColor: Estilo.azul,
-      foregroundColor: Colors.white,
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              _dibujo(d),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  textoDesdeCentavos(d),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: Estilo.textoOscuro,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  textoDesdeCentavos(d * n),
-                  key: Key('subtotal_$d'),
-                  textAlign: TextAlign.end,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Estilo.textoOscuro,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              FilledButton(
-                key: Key('menos_$d'),
-                style: boton,
-                onPressed: () => _sumar(d, -1),
-                child: const FittedBox(
-                  child: Icon(Icons.remove, size: 32),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  key: Key('cantidad_$d'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: Size(0, alto),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    side: const BorderSide(color: Estilo.azul, width: 2),
-                    foregroundColor: Estilo.textoOscuro,
-                  ),
-                  onPressed: () => _escribirCantidad(d),
-                  child: FittedBox(
-                    child: Text(
-                      '$n',
-                      style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                key: Key('mas_$d'),
-                style: boton,
-                onPressed: () => _sumar(d, 1),
-                child: const FittedBox(
-                  child: Icon(Icons.add, size: 32),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _dibujo(int d) {
-    final billete = d >= 1000;
-    return Container(
-      key: Key('dibujo_$d'),
-      width: billete ? 56 : 40,
-      height: billete ? 32 : 40,
-      decoration: BoxDecoration(
-        color: _color(d),
-        shape: billete ? BoxShape.rectangle : BoxShape.circle,
-        borderRadius: billete ? BorderRadius.circular(4) : null,
-        border: Border.all(color: Estilo.textoOscuro, width: 2),
-      ),
     );
   }
 
@@ -673,6 +489,11 @@ class _PantallaContarCajaState extends ConsumerState<PantallaContarCaja> {
           _res('Te fiaron', r.fiado, 'resumen_fiado'),
           _res('Te pagaron', r.cobros, 'resumen_pagaron'),
           _res('Gastaste', r.gastos, 'resumen_gastos'),
+          if (r.puso > 0) _res('Pusiste plata', r.puso, 'resumen_puso'),
+          if (r.devolvieron > 0)
+            _res('Te devolvieron', r.devolvieron, 'resumen_devolvieron'),
+          if (r.saco > 0) _res('Sacaste plata', r.saco, 'resumen_saco'),
+          if (r.presto > 0) _res('Prestaste', r.presto, 'resumen_presto'),
           if (r.compras > 0) _res('Compraste', r.compras, 'resumen_compras'),
         ],
       ],
@@ -721,6 +542,289 @@ class _PantallaContarCajaState extends ConsumerState<PantallaContarCaja> {
       ),
     ),
   );
+}
+
+/// Billetes y monedas para contar o para anotar plata. Arranca en las cantidades que le pasen.
+class SelectorDeBilletes extends StatelessWidget {
+  const SelectorDeBilletes({
+    super.key,
+    required this.cantidades,
+    required this.alCambiar,
+  });
+
+  final Map<int, int> cantidades;
+  final void Function(int denominacion, int cantidad) alCambiar;
+
+  void _poner(int d, int n) {
+    if (n < 0 || n > 999) return;
+    alCambiar(d, n);
+  }
+
+  Future<void> _escribir(BuildContext context, int d) async {
+    final actual = cantidades[d] ?? 0;
+    final ctrl = TextEditingController(text: actual == 0 ? '' : '$actual');
+    final n = await showDialog<int>(
+      context: context,
+      builder: (ctx) => Dialog(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '¿Cuántos de ${textoDesdeCentavos(d)}?',
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: Estilo.textoOscuro,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('campo_cantidad'),
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800),
+                decoration: const InputDecoration(hintText: '0'),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                key: const Key('listo_cantidad'),
+                style: botonGrande(Estilo.azul, Colors.white),
+                onPressed: () {
+                  final t = ctrl.text.trim();
+                  if (t.isEmpty) {
+                    Navigator.pop(ctx, 0);
+                    return;
+                  }
+                  final v = int.tryParse(t);
+                  if (v == null || v < 0) return;
+                  Navigator.pop(ctx, v > 999 ? 999 : v);
+                },
+                child: const Text('Listo'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (n == null || !context.mounted) return;
+    _poner(d, n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _grupo(context, 'Billetes', denominacionesCentavos.where((d) => d >= 1000)),
+        _grupo(context, 'Monedas', denominacionesCentavos.where((d) => d < 1000)),
+      ],
+    );
+  }
+
+  Widget _grupo(BuildContext context, String titulo, Iterable<int> dens) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(
+            titulo,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: Estilo.azul,
+            ),
+          ),
+        ),
+        for (final d in dens) _renglon(context, d),
+      ],
+    );
+  }
+
+  Widget _renglon(BuildContext context, int d) {
+    final n = cantidades[d] ?? 0;
+    final alto = altoConLetra(context, 60);
+    final boton = FilledButton.styleFrom(
+      minimumSize: Size(60, alto),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: Estilo.azul,
+      foregroundColor: Colors.white,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _dibujo(d),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  textoDesdeCentavos(d),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Estilo.textoOscuro,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  textoDesdeCentavos(d * n),
+                  key: Key('subtotal_$d'),
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: Estilo.textoOscuro,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              FilledButton(
+                key: Key('menos_$d'),
+                style: boton,
+                onPressed: () => _poner(d, n - 1),
+                child: const FittedBox(child: Icon(Icons.remove, size: 32)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  key: Key('cantidad_$d'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: Size(0, alto),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    side: const BorderSide(color: Estilo.azul, width: 2),
+                    foregroundColor: Estilo.textoOscuro,
+                  ),
+                  onPressed: () => _escribir(context, d),
+                  child: FittedBox(
+                    child: Text(
+                      '$n',
+                      style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                key: Key('mas_$d'),
+                style: boton,
+                onPressed: () => _poner(d, n + 1),
+                child: const FittedBox(child: Icon(Icons.add, size: 32)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dibujo(int d) {
+    final billete = d >= 1000;
+    return Container(
+      key: Key('dibujo_$d'),
+      width: billete ? 56 : 40,
+      height: billete ? 32 : 40,
+      decoration: BoxDecoration(
+        color: _color(d),
+        shape: billete ? BoxShape.rectangle : BoxShape.circle,
+        borderRadius: billete ? BorderRadius.circular(4) : null,
+        border: Border.all(color: Estilo.textoOscuro, width: 2),
+      ),
+    );
+  }
+}
+
+/// Qué hacer al abrir si el último conteo fue un cierre.
+enum DecisionApertura { contar, misma, cancelar }
+
+/// Si el último conteo fue un cierre y la caja no cambió, pregunta si hay lo mismo.
+/// Si cambió, o el último conteo no fue un cierre, hay que contar.
+Future<DecisionApertura> decidirApertura(
+  BuildContext context,
+  Libro libro,
+  int ahora,
+) async {
+  final lista = await libro.conteosCajaEntre(0, ahora + 1);
+  if (lista.isEmpty) return DecisionApertura.contar;
+  final ultimo = lista.last;
+  if (ultimo.momento != MomentoCaja.cerrar) return DecisionApertura.contar;
+  final esperada = await libro.cajaEsperada();
+  if (esperada == null || esperada != ultimo.centavos) {
+    return DecisionApertura.contar;
+  }
+  if (!context.mounted) return DecisionApertura.cancelar;
+  final seguir = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Al cerrar contaste ${textoBs(ultimo.centavos)}. ¿Hay lo mismo?',
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: Estilo.textoOscuro,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              key: const Key('hay_lo_mismo'),
+              style: botonGrande(Estilo.azul, Colors.white, letra: 20),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Sí, hay lo mismo', textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              key: const Key('contar_de_nuevo'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: Size.fromHeight(altoConLetra(ctx, 60)),
+                foregroundColor: Estilo.azul,
+                side: const BorderSide(color: Estilo.azul, width: 2),
+                textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Contar de nuevo', textAlign: TextAlign.center),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (seguir != true) {
+    return seguir == false ? DecisionApertura.contar : DecisionApertura.cancelar;
+  }
+  if (!context.mounted) return DecisionApertura.cancelar;
+  try {
+    await libro.registrarConteoCaja(
+      ultimo.centavos,
+      momento: MomentoCaja.abrir,
+      billetes: ultimo.billetes.isEmpty ? null : ultimo.billetes,
+    );
+  } on ReglaRota catch (e) {
+    if (context.mounted) avisar(context, e.mensaje, tipo: TipoAviso.error);
+    return DecisionApertura.cancelar;
+  }
+  if (context.mounted) {
+    avisar(context, 'Caja abierta con ${textoBs(ultimo.centavos)}');
+  }
+  return DecisionApertura.misma;
 }
 
 Color _color(int centavos) => switch (centavos) {

@@ -43,6 +43,10 @@ String fraseEstadoTienda(EstadoCaja estado, {bool grito = false}) {
     final h = _hora(estado.cierre!.fecha);
     return grito ? 'CERRADO a las $h' : 'Cerrado a las $h';
   }
+  if (estado.afueraDesde != null) {
+    final h = _hora(estado.afueraDesde!);
+    return grito ? 'CERRADO UN RATO desde las $h' : 'Cerrado un rato desde las $h';
+  }
   if (estado.apertura != null) {
     final h = _hora(estado.apertura!.fecha);
     return grito ? 'ABIERTO desde las $h' : 'Abierto desde las $h';
@@ -52,8 +56,21 @@ String fraseEstadoTienda(EstadoCaja estado, {bool grito = false}) {
 
 (Color, Color) coloresEstadoTienda(EstadoCaja estado) {
   if (estado.cerrada) return (const Color(0xFF3A3A3A), Colors.white);
+  if (estado.afueraDesde != null) return (Estilo.cartelito, Estilo.textoOscuro);
   if (estado.apertura != null) return (Estilo.cobrar, Colors.white);
   return (Estilo.cartelito, Estilo.textoOscuro);
+}
+
+/// «Abriste 08:10 · Saliste 12:30 · Volviste 15:00 · Cerraste 20:15».
+String fraseHorarios(List<MomentoTienda> momentos) {
+  String nombre(MomentoTienda m) {
+    if (!m.conConteo) return m.abre ? 'Volviste' : 'Saliste';
+    return m.abre ? 'Abriste' : 'Cerraste';
+  }
+
+  return [
+    for (final m in momentos) '${nombre(m)} ${_hora(m.fecha)}',
+  ].join(' · ');
 }
 
 /// «1 de 50 · 2 de 20 · 2 de 5». NULL si no contó por billete.
@@ -83,6 +100,9 @@ class FranjaEstadoTienda extends StatelessWidget {
     required this.fondo,
     required this.tinta,
     this.alTocar,
+    this.accion,
+    this.alAccion,
+    this.claveAccion,
   });
 
   final String texto;
@@ -90,10 +110,15 @@ class FranjaEstadoTienda extends StatelessWidget {
   final Color tinta;
   final VoidCallback? alTocar;
 
+  /// Un botón dentro de la franja, por ejemplo «Ya volví».
+  final String? accion;
+  final VoidCallback? alAccion;
+  final Key? claveAccion;
+
   @override
   Widget build(BuildContext context) {
     final alto = altoConLetra(context, Estilo.botonAlto);
-    final child = ConstrainedBox(
+    final frase = ConstrainedBox(
       constraints: BoxConstraints(minHeight: alto),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -112,13 +137,28 @@ class FranjaEstadoTienda extends StatelessWidget {
         ),
       ),
     );
+    final cuerpo = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        alTocar == null ? frase : InkWell(onTap: alTocar, child: frase),
+        if (accion != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: FilledButton(
+              key: claveAccion,
+              style: botonGrande(Estilo.azul, Colors.white, letra: 20),
+              onPressed: alAccion,
+              child: Text(accion!, textAlign: TextAlign.center),
+            ),
+          ),
+      ],
+    );
     return Material(
       color: fondo,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
-      child: alTocar == null
-          ? child
-          : InkWell(onTap: alTocar, child: child),
+      child: cuerpo,
     );
   }
 }

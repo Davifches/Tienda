@@ -61,6 +61,20 @@ class _TarjetaPasoCajaState extends ConsumerState<TarjetaPasoCaja> {
     if (_ocupado || momento == null) return;
     _ocupado = true;
     try {
+      if (momento == MomentoCaja.abrir) {
+        final decision = await decidirApertura(
+          context,
+          ref.read(libroProvider),
+          ref.read(relojProvider)(),
+        );
+        if (!mounted) return;
+        if (decision == DecisionApertura.misma) {
+          widget.alVolver?.call();
+          await _cargar();
+          return;
+        }
+        if (decision == DecisionApertura.cancelar) return;
+      }
       final r = await Navigator.of(context).push<ResultadoConteo>(
         MaterialPageRoute<ResultadoConteo>(
           builder: (_) => PantallaContarCaja(momento: momento),
