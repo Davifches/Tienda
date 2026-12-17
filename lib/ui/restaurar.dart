@@ -5,11 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/respaldo.dart';
 import 'copia.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
 
-/// «Restaurar una copia»: las guardadas en este teléfono, o una que llegó de afuera.
-/// Antes de reemplazar todo lo anotado muestra de cuándo es la copia y cuánto trae.
+/// «Volver a una copia vieja»: las guardadas en este teléfono, o una que llegó de afuera.
+/// Antes muestra de cuándo es la copia y cuánto trae. Lo de ahora queda en una copia «de antes».
 class PantallaRestaurar extends ConsumerStatefulWidget {
   const PantallaRestaurar({super.key});
 
@@ -22,7 +23,8 @@ String _cuando(DateTime t) {
   return '${dos(t.day)}/${dos(t.month)}/${t.year}  ${dos(t.hour)}:${dos(t.minute)}';
 }
 
-String _anotaciones(int n) => n == 1 ? '1 anotación' : '$n anotaciones';
+String _apuntes(int n) =>
+    n == 1 ? '1 apunte de la tienda' : '$n apuntes de la tienda';
 
 String _clase(File f) {
   final n = f.uri.pathSegments.last;
@@ -39,15 +41,14 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
   }
 
   Future<void> _buscar() async {
-    final messenger = ScaffoldMessenger.of(context);
     final File? f;
-    _ocupar(true); // copiar desde Drive puede tardar
+    _ocupar(true); // copiar desde el celular puede tardar
     try {
       f = await ref.read(elegirArchivoProvider)();
     } catch (_) {
       _decir(
-        messenger,
-        'No pude abrir ese archivo. Probá guardarlo en Descargas.',
+        'No pude abrir eso. Dejalo en el celular y probá otra vez.',
+        tipo: TipoAviso.error,
       );
       return;
     } finally {
@@ -56,12 +57,12 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
     if (f != null && mounted) await _elegir(f);
   }
 
-  void _decir(ScaffoldMessengerState m, String texto) => m.showSnackBar(
-    SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-  );
+  void _decir(String texto, {TipoAviso tipo = TipoAviso.atencion}) {
+    if (!mounted) return;
+    avisar(context, texto, tipo: tipo);
+  }
 
   Future<void> _elegir(File f) async {
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final CopiaRevisada copia;
     final int ahora;
@@ -73,10 +74,10 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
       ahora = await contarAnotaciones(db);
     } catch (e) {
       _decir(
-        messenger,
         e is RespaldoInvalido || e is CopiaFallo
             ? '$e'
             : 'No pude leer esa copia.',
+        tipo: TipoAviso.error,
       );
       return;
     } finally {
@@ -89,47 +90,70 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         title: Text(
           fecha == null ? 'Copia sin fecha' : 'Copia del ${_cuando(fecha)}',
+          style: const TextStyle(fontSize: 22, height: 1.15),
         ),
         content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'La copia trae ${_anotaciones(copia.anotaciones)}.\n'
-              'Ahora tenés ${_anotaciones(ahora)}.',
-              style: const TextStyle(fontSize: 22),
+              'La copia trae ${_apuntes(copia.anotaciones)}.\n'
+              'Ahora tenés ${_apuntes(ahora)}.',
+              style: const TextStyle(fontSize: 22, height: 1.2),
             ),
             if (menos > 0) ...[
               const SizedBox(height: 12),
               Text(
-                '¡CUIDADO! La copia tiene menos: vas a dejar de ver ${_anotaciones(menos)}.',
+                '¡CUIDADO! La copia tiene menos: vas a dejar de ver ${_apuntes(menos)}.',
                 key: const Key('copia_con_menos'),
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                   color: Estilo.deuda,
+                  height: 1.2,
                 ),
               ),
             ],
             const SizedBox(height: 12),
             const Text(
-              'Esto reemplaza TODO lo anotado después de esa copia: '
-              'ventas, fiados, caja y precios. '
+              'Vas a ver la tienda de ese día. '
               'Lo de ahora queda guardado, para poder volver atrás.',
-              style: TextStyle(fontSize: 20),
+              style: TextStyle(fontSize: 20, height: 1.2),
             ),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('No, cancelar'),
-          ),
-          FilledButton(
-            key: const Key('confirmar_restaurar'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Sí, restaurar'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton(
+                key: const Key('confirmar_restaurar'),
+                style: botonGrande(Estilo.azul, Colors.white, letra: 20),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text(
+                  'Sí, restaurar',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: Estilo.azul,
+                  minimumSize: const Size.fromHeight(60),
+                  textStyle: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text(
+                  'No, cancelar',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -145,14 +169,12 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
         destino,
         ahora: DateTime.fromMillisecondsSinceEpoch(ref.read(relojProvider)()),
       );
+      _decir('Listo: copia restaurada');
       navigator.pop();
-      _decir(messenger, 'Listo: copia restaurada');
     } catch (e) {
       _decir(
-        messenger,
-        e is RespaldoInvalido || e is CopiaFallo
-            ? '$e'
-            : 'No se pudo restaurar.',
+        e is RespaldoInvalido || e is CopiaFallo ? '$e' : 'No se pudo restaurar.',
+        tipo: TipoAviso.error,
       );
     } finally {
       // Pudo quedar cerrada: se vuelve a abrir y todas las pantallas leen de nuevo.
@@ -167,25 +189,28 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
     return PopScope(
       canPop: !_ocupado,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Restaurar una copia')),
-        body: Stack(
+        backgroundColor: Estilo.fondo,
+        body: Column(
           children: [
-            ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                FilledButton.icon(
+            const _Barra('Volver a una copia vieja'),
+            Expanded(
+              child: Stack(
+                children: [
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                FilledButton(
                   key: const Key('buscar_copia'),
-                  style: botonGrande(Estilo.azul, Colors.white, letra: 24),
+                  style: botonGrande(Estilo.azul, Colors.white, letra: 22),
                   onPressed: _ocupado ? null : _buscar,
-                  icon: const Icon(Icons.folder_open, size: 32),
-                  label: const Text(
+                  child: const Text(
                     'Buscar la copia',
                     textAlign: TextAlign.center,
                   ),
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'La que mandaste por WhatsApp, o está en Drive o en Descargas.',
+                  'La que mandaste por WhatsApp, o ya está en el celular.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 18),
                 ),
@@ -197,7 +222,7 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
                 const SizedBox(height: 8),
                 ...carpeta.when(
                   loading: () => const [
-                    Center(child: CircularProgressIndicator()),
+                    Center(child: CircularProgressIndicator(color: Estilo.azul)),
                   ],
                   error: (e, _) => const [
                     Text(
@@ -207,13 +232,18 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
                   ],
                   data: (dir) => [_Lista(dir, _ocupado ? null : _elegir)],
                 ),
-              ],
-            ),
-            if (_ocupado)
-              const ColoredBox(
-                color: Color(0x66000000),
-                child: Center(child: CircularProgressIndicator()),
+                    ],
+                  ),
+                  if (_ocupado)
+                    const ColoredBox(
+                      color: Color(0x66000000),
+                      child: Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),
@@ -244,20 +274,95 @@ class _Lista extends StatelessWidget {
       return Column(
         children: [
           for (final f in lista)
-            Card(
-              child: ListTile(
-                minVerticalPadding: 16,
-                leading: const Icon(Icons.restore, size: 36),
-                title: Text(switch (fechaDeNombre(f)) {
-                  final t? => _cuando(t),
-                  null => f.uri.pathSegments.last,
-                }, style: const TextStyle(fontSize: 22)),
-                subtitle: Text(_clase(f), style: const TextStyle(fontSize: 18)),
-                onTap: elegir == null ? null : () => elegir!(f),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: elegir == null ? null : () => elegir!(f),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.restore, size: 36, color: Estilo.azul),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                switch (fechaDeNombre(f)) {
+                                  final t? => _cuando(t),
+                                  null => f.uri.pathSegments.last,
+                                },
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.15,
+                                ),
+                              ),
+                              Text(
+                                _clase(f),
+                                style: const TextStyle(fontSize: 18, height: 1.15),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
       );
     },
   );
+}
+
+class _Barra extends StatelessWidget {
+  const _Barra(this.titulo);
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Estilo.azul,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Volver',
+                iconSize: 32,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(60, 60),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+              ),
+              Expanded(
+                child: Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

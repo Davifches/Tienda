@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
+import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/productos.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
@@ -85,6 +86,7 @@ void main() {
       () => libro.buscarProductos('fideo').then((l) => l.length),
     );
     expect(n, 1);
+    quitarAviso(tester.element(find.byType(MaterialApp)));
   });
 
   testWidgets('cambiar precio: fila nueva, el anterior queda en el historial', (
@@ -116,10 +118,10 @@ void main() {
     await abrir(tester, const PantallaProductos());
     await tester.tap(find.text('Arroz 1 kg'));
     await esperar(tester);
-    expect(find.text('Marcar favorito'), findsOneWidget);
+    expect(find.text('Ponerlo arriba'), findsOneWidget);
     await tester.tap(find.byKey(const Key('favorito')));
     await esperar(tester);
-    expect(find.text('Favorito'), findsOneWidget);
+    expect(find.text('Está arriba'), findsOneWidget);
     final p = await tester.runAsync(
       () => libro.buscarProductos('arroz').then((l) => l.single),
     );
@@ -147,6 +149,7 @@ void main() {
     await esperar(tester);
     expect(tester.widget<Text>(find.byKey(const Key('stock'))).data, '24');
     expect(await tester.runAsync(() => libro.stock(arroz)), 24);
+    quitarAviso(tester.element(find.byType(MaterialApp)));
   });
 
   testWidgets('accesibilidad: lista y producto', (tester) async {

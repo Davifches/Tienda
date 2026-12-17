@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'piezas/avisos.dart';
+import 'piezas/estilo.dart';
+import 'piezas/foto_producto.dart';
+import 'piezas/nombre_visible.dart';
 import 'producto.dart';
 import 'proveedores.dart';
 import 'vender.dart' show pedirTexto;
@@ -12,18 +16,10 @@ export 'producto.dart';
 /// Nombre claro de cada estado (regla 7). El valor de la base no cambia.
 String nombreEstado(EstadoProducto e) => switch (e) {
   EstadoProducto.activo => 'Lo vendo',
-  EstadoProducto.inactivo => 'Ahora no',
+  EstadoProducto.inactivo => 'Por ahora no lo vendo',
   EstadoProducto.pendienteVerificar => 'Falta mirar',
   EstadoProducto.descontinuado => 'Ya no lo traigo',
 };
-
-void _avisar(BuildContext context, String texto) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-    );
-}
 
 /// «Productos»: buscar, agregar y abrir un producto para cambiarle precio, estado o stock.
 class PantallaProductos extends ConsumerStatefulWidget {
@@ -71,7 +67,11 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
     );
     if (nombre == null || !mounted) return;
     if (nombre.trim().isEmpty) {
-      _avisar(context, 'Escribí el nombre del producto.');
+      avisar(
+        context,
+        'Escribí el nombre del producto.',
+        tipo: TipoAviso.atencion,
+      );
       return;
     }
     try {
@@ -80,31 +80,25 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
           .crearProducto(nombre, estado: EstadoProducto.activo);
       _releer();
       if (!mounted) return;
-      _avisar(context, 'Producto agregado. Ahora ponele el precio.');
+      avisar(context, 'Producto agregado. Ahora ponele el precio.');
       await Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => PantallaProducto(id: id)));
       _releer();
     } on ReglaRota catch (e) {
-      if (mounted) _avisar(context, e.mensaje);
+      if (mounted) avisar(context, e.mensaje, tipo: TipoAviso.error);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final estilo = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Productos')),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('agregar_producto'),
-        onPressed: _agregar,
-        icon: const Icon(Icons.add, size: 32),
-        label: const Text('Agregar producto', style: TextStyle(fontSize: 20)),
-      ),
+      backgroundColor: Estilo.fondo,
       body: Column(
         children: [
+          const _Barra('Productos'),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: TextField(
               key: const Key('buscar'),
               controller: _buscar,
@@ -112,24 +106,42 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
               decoration: const InputDecoration(
                 labelText: 'Buscar producto',
                 floatingLabelStyle: TextStyle(fontSize: 18),
-                prefixIcon: Icon(Icons.search, size: 32),
+                filled: true,
+                fillColor: Colors.white,
+                prefixIcon: Icon(Icons.search, size: 32, color: Estilo.azul),
               ),
               onChanged: (_) => setState(() {
                 _lista = _leer();
               }),
             ),
           ),
-          SwitchListTile(
-            key: const Key('ver_descontinuados'),
-            title: const Text(
-              'Ver también los que ya no traigo',
-              style: TextStyle(fontSize: 18),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Ver también los que ya no traigo',
+                    style: TextStyle(fontSize: 18),
+                  ),
+                ),
+                Switch(
+                  key: const Key('ver_descontinuados'),
+                  value: _verDescontinuados,
+                  thumbColor: WidgetStateProperty.resolveWith(
+                    (s) => s.contains(WidgetState.selected) ? Colors.white : null,
+                  ),
+                  trackColor: WidgetStateProperty.resolveWith(
+                    (s) =>
+                        s.contains(WidgetState.selected) ? Estilo.azul : null,
+                  ),
+                  onChanged: (v) => setState(() {
+                    _verDescontinuados = v;
+                    _lista = _leer();
+                  }),
+                ),
+              ],
             ),
-            value: _verDescontinuados,
-            onChanged: (v) => setState(() {
-              _verDescontinuados = v;
-              _lista = _leer();
-            }),
           ),
           Expanded(
             child: FutureBuilder(
@@ -148,7 +160,9 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
                   );
                 }
                 if (!snap.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(
+                    child: CircularProgressIndicator(color: Estilo.azul),
+                  );
                 }
                 final lista = snap.data!;
                 if (lista.isEmpty) {
@@ -167,51 +181,181 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
                     ),
                   );
                 }
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                  children: [
-                    for (final p in lista)
-                      Card(
-                        child: ListTile(
-                          minVerticalPadding: 12,
-                          title: Text(p.nombre, style: estilo.titleMedium),
-                          subtitle: Text(
-                            '${p.precioVenta == null ? 'Sin precio' : textoDesdeCentavos(p.precioVenta!)}'
-                            ' · ${nombreEstado(p.estado)}',
-                            style: const TextStyle(fontSize: 18),
-                          ),
-                          leading: IconButton(
-                            tooltip: p.favorito
-                                ? 'Quitar de favoritos'
-                                : 'Marcar favorito',
-                            iconSize: 36,
-                            icon: Icon(
-                              p.favorito ? Icons.star : Icons.star_border,
-                              color: p.favorito ? Colors.amber.shade800 : null,
-                            ),
-                            onPressed: () async {
-                              await ref
-                                  .read(libroProvider)
-                                  .marcarFavorito(p.id, !p.favorito);
-                              _releer();
-                            },
-                          ),
-                          onTap: () async {
-                            await Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => PantallaProducto(id: p.id),
-                              ),
-                            );
-                            _releer();
-                          },
+                // builder: con 600 productos solo se arman las filas a la vista.
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  itemCount: lista.length,
+                  itemBuilder: (context, i) => _Fila(
+                    producto: lista[i],
+                    onFavorito: () async {
+                      final p = lista[i];
+                      await ref
+                          .read(libroProvider)
+                          .marcarFavorito(p.id, !p.favorito);
+                      _releer();
+                    },
+                    onAbrir: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PantallaProducto(id: lista[i].id),
                         ),
-                      ),
-                  ],
+                      );
+                      _releer();
+                    },
+                  ),
                 );
               },
             ),
           ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: FilledButton(
+                key: const Key('agregar_producto'),
+                style: botonGrande(Estilo.azul, Colors.white, letra: 20),
+                onPressed: _agregar,
+                child: const Text(
+                  'Agregar producto',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _Fila extends StatelessWidget {
+  const _Fila({
+    required this.producto,
+    required this.onFavorito,
+    required this.onAbrir,
+  });
+
+  final ProductoVista producto;
+  final VoidCallback onFavorito;
+  final VoidCallback onAbrir;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = producto;
+    final arriba = p.favorito;
+    return Padding(
+      key: Key('fila_${p.id}'),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onAbrir,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 0, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                FotoProducto(
+                  fotoRuta: p.fotoRuta,
+                  codigoOrigen: p.codigoOrigen,
+                  estante: p.estante,
+                  lado: 72,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nombreVisible(p.nombre),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        p.precioVenta == null
+                            ? 'Sin precio'
+                            : textoDesdeCentavos(p.precioVenta!),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          color: Estilo.textoOscuro,
+                        ),
+                      ),
+                      if (p.estado != EstadoProducto.activo)
+                        Text(
+                          nombreEstado(p.estado),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: Estilo.azul,
+                            height: 1.15,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  key: Key('estrella_${p.id}'),
+                  tooltip: arriba ? 'Está arriba' : 'Ponerlo arriba',
+                  iconSize: 36,
+                  onPressed: onFavorito,
+                  icon: Icon(
+                    arriba ? Icons.star : Icons.star_border,
+                    color: arriba ? const Color(0xFF8A5A00) : Estilo.azul,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Barra extends StatelessWidget {
+  const _Barra(this.titulo);
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Estilo.azul,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Volver',
+                iconSize: 32,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(60, 60),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+              ),
+              Expanded(
+                child: Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

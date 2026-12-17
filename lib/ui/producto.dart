@@ -13,6 +13,7 @@ import 'piezas/anillo_stock.dart';
 import 'piezas/cartelito_precio.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
+import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
 
 const _pasoCentavos = 50;
@@ -270,7 +271,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
                 if (ficha.hayCatalogo && p.fotoRuta != null)
                   opcion(
                     'catalogo',
-                    'Poner la foto del catálogo',
+                    'Poner la foto que ya venía',
                     Colors.white,
                     Estilo.azul,
                   ),
@@ -310,7 +311,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
     }
     return FilledButton(
       key: const Key('foto_volver_a_poner'),
-      style: _relleno(Estilo.cobrar, Colors.white),
+      style: _relleno(Estilo.azul, Colors.white),
       onPressed: () => _decidirFoto(
         (f) => ficha.hayCatalogo
             ? f.usarCatalogo(p.id)
@@ -318,7 +319,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
       ),
       child: Text(
         ficha.hayCatalogo
-            ? 'Poner la foto del catálogo'
+            ? 'Poner la foto que ya venía'
             : 'Volver a poner mi foto',
         textAlign: TextAlign.center,
       ),
@@ -359,7 +360,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const BarraVolver('Producto'),
+          const _Barra('Producto'),
           Expanded(
             child: FutureBuilder(
               future: _datos,
@@ -423,22 +424,20 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
+                child: FilledButton(
                   key: const Key('camara'),
                   style: _relleno(Estilo.azul, Colors.white),
                   onPressed: () => _foto(true),
-                  icon: const Icon(Icons.photo_camera),
-                  label: const Text('Sacar foto', textAlign: TextAlign.center),
+                  child: const Text('Sacar foto', textAlign: TextAlign.center),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: FilledButton.icon(
+                child: FilledButton(
                   key: const Key('galeria'),
                   style: _relleno(Colors.white, Estilo.azul),
                   onPressed: () => _foto(false),
-                  icon: const Icon(Icons.photo_library),
-                  label: const Text(
+                  child: const Text(
                     'Elegir del celular',
                     textAlign: TextAlign.center,
                   ),
@@ -451,6 +450,20 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
             boton,
           ],
           const SizedBox(height: 12),
+          if (nombreVisible(p.nombre) != p.nombre.trimRight()) ...[
+            const Text(
+              'Falta revisar el nombre',
+              key: Key('falta_revisar_nombre'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: Estilo.deuda,
+                height: 1.15,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           TextField(
             key: const Key('nombre'),
             controller: _nombre,
@@ -467,22 +480,35 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
           const SizedBox(height: 8),
           FilledButton(
             key: const Key('guardar_nombre'),
-            style: _relleno(Colors.white, Estilo.azul),
+            style: _relleno(Estilo.azul, Colors.white),
             onPressed: _guardarNombre,
-            child: const Text('Guardar nombre', textAlign: TextAlign.center),
+            child: Text(
+              nombreVisible(p.nombre) != p.nombre.trimRight()
+                  ? 'Corregir el nombre'
+                  : 'Guardar nombre',
+              textAlign: TextAlign.center,
+            ),
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(
+          FilledButton(
             key: const Key('favorito'),
             style: _relleno(Colors.white, Estilo.textoOscuro),
             onPressed: () => _favorito(p),
-            icon: Icon(
-              p.favorito ? Icons.star : Icons.star_border,
-              color: Estilo.azul,
-            ),
-            label: Text(
-              p.favorito ? 'Favorito' : 'Marcar favorito',
-              textAlign: TextAlign.center,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  p.favorito ? Icons.star : Icons.star_border,
+                  color: Estilo.azul,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    p.favorito ? 'Está arriba' : 'Ponerlo arriba',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -552,7 +578,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
             const SizedBox(height: 12),
             FilledButton(
               key: const Key('guardar_precio'),
-              style: _relleno(Estilo.cobrar, Colors.white),
+              style: _relleno(Estilo.azul, Colors.white),
               onPressed: () => _guardar(p),
               child: const Text(
                 'Este precio está bien',
@@ -577,7 +603,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
                   ficha.stock == null
                       ? 'Sin contar'
                       : ficha.stock! < 0
-                      ? 'Revisar'
+                      ? 'Contá de nuevo'
                       : '${ficha.stock}',
                   key: const Key('stock'),
                   style: TextStyle(
@@ -591,7 +617,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
           ),
           if ((ficha.stock ?? 0) < 0)
             Text(
-              'Salió más de lo contado (${ficha.stock}). Contá de nuevo.',
+              'Vendiste más de lo que habías contado. Contá de nuevo.',
               key: const Key('stock_revisar'),
               style: const TextStyle(fontSize: 18, color: Estilo.deuda),
             ),
@@ -668,7 +694,7 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
           if (p.estado == EstadoProducto.inactivo)
             FilledButton(
               key: const Key('volver_a_vender'),
-              style: _relleno(Estilo.cobrar, Colors.white),
+              style: _relleno(Estilo.azul, Colors.white),
               onPressed: () => _estado(EstadoProducto.activo),
               child: const Text('Volver a vender', textAlign: TextAlign.center),
             ),
@@ -680,6 +706,49 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _Barra extends StatelessWidget {
+  const _Barra(this.titulo);
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Estilo.azul,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Volver',
+                iconSize: 32,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(60, 60),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+              ),
+              Expanded(
+                child: Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

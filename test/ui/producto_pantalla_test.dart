@@ -130,6 +130,7 @@ void main() {
       () => producto('Arroz', venta: 1000, usuario: Usuario.importacion),
     );
     await abrir(tester, PantallaProducto(id: id!));
+    await tester.ensureVisible(find.text('Este precio está bien'));
     await tester.tap(find.text('Este precio está bien'));
     await esperar(tester);
 
