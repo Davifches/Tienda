@@ -89,6 +89,8 @@ void main() {
     });
     await abrir(tester, const PantallaCajaHoy());
     final botones = find.text('Anular');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -2000)); // la lista está más abajo
+    await tester.pumpAndSettle();
     expect(botones, findsNWidgets(2));
     await tester.ensureVisible(botones.first);
     await tester.tap(botones.first);

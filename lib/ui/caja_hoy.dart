@@ -614,7 +614,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
             ),
           ),
           const SizedBox(width: 8),
-          Flexible(
+          Expanded(
             child: Text(
               textoDesdeCentavos(a.centavos),
               key: const Key('empece'),
@@ -816,7 +816,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
             ),
           ),
           const SizedBox(width: 8),
-          Flexible(
+          Expanded(
             child: Text(
               r.monto!,
               key: r.key,

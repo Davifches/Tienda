@@ -574,6 +574,7 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                               ],
                             ),
                           ],
+                          if (widget.alCambiarPago != null) _ayudaCambio(),
                           const SizedBox(height: 16),
                           Text(
                             'Te pagó ${textoDesdeCentavos(_pago)}',
@@ -600,7 +601,6 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                               color: Estilo.cobrar,
                             ),
                           ),
-                          if (widget.alCambiarPago != null) _ayudaCambio(),
                         ],
                       ),
                     ),
@@ -686,20 +686,24 @@ class _FichaMoneda extends StatelessWidget {
         minWidth: billete ? 96 : 72,
         minHeight: 62,
       ),
-      alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(billete ? 6 : 31),
         border: Border.all(color: Estilo.textoOscuro, width: 3),
       ),
-      child: Text(
-        texto,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          color: Estilo.textoOscuro,
+      // Factor 1: la ficha mide lo que su número y entran varias por renglón.
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          texto,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: Estilo.textoOscuro,
+          ),
         ),
       ),
     );
