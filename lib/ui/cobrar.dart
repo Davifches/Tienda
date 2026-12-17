@@ -232,12 +232,15 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
         _boton(
           _billete(b),
           key: Key('billete_$b'),
+          alto: 80, // «Venta en QR» tiene que verse sin bajar, aun con letra grande
+          letra: 28,
           onPressed: _anotando ? null : () => _cerrar(b),
         ),
       _boton(
         'Otro monto',
         key: const Key('otro_monto'),
         lleno: false,
+        alto: 80,
         onPressed: _anotando ? null : () => setState(() => _otro = true),
       ),
     ];
@@ -272,6 +275,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
     bool lleno = true,
     Color? fondo,
     double alto = 96,
+    double? letra,
   }) {
     final estilo = FilledButton.styleFrom(
       backgroundColor: fondo ?? (lleno ? Colors.white : Colors.white),
@@ -281,7 +285,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
           ? const BorderSide(color: Estilo.azul, width: 3)
           : BorderSide.none,
       textStyle: TextStyle(
-        fontSize: alto > 90 ? 28 : 24,
+        fontSize: letra ?? (alto > 90 ? 28 : 24),
         fontWeight: FontWeight.w800,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

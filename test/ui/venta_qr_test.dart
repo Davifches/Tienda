@@ -14,6 +14,7 @@ import 'package:tienda/ui/historial.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
 import 'package:tienda/ui/vender.dart';
+import 'package:tienda/ui/venta_guardada.dart';
 
 void main() {
   late BaseDatos db;
@@ -66,6 +67,7 @@ void main() {
         overrides: [
           baseDatosProvider.overrideWithValue(db),
           relojProvider.overrideWithValue(() => ahora),
+          almacenVentaProvider.overrideWithValue(AlmacenVentaMemoria()),
         ],
         child: MaterialApp(theme: temaTienda(), home: pantalla),
       ),
@@ -187,7 +189,7 @@ void main() {
         ),
       );
       await tocar(tester, llave('venta_qr'));
-      expect(find.text('No se pudo anotar. Probá otra vez.'), findsOneWidget);
+      expect(find.text('No se anotó. Probá otra vez.'), findsOneWidget);
       await tocar(tester, llave('venta_qr'));
       expect(llamadas, 2);
     });

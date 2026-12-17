@@ -47,7 +47,10 @@ class PantallaCuenta extends ConsumerWidget {
     final venta = ref.watch(ventaProvider);
     final nota = ref.read(ventaProvider.notifier);
     final ids = venta.cantidades.keys.toList();
-    return Scaffold(
+    // Letra hasta 130 %: ya es grande, y así el monto y los botones entran en la fila.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Scaffold(
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
@@ -159,6 +162,7 @@ class PantallaCuenta extends ConsumerWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

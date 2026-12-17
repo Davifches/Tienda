@@ -467,7 +467,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          EncabezadoPantalla(
+          _hasta130(EncabezadoPantalla(
             titulo: 'Vender',
             accion: TextButton.icon(
               key: const Key('buscar'),
@@ -488,8 +488,8 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
                 style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
               ),
             ),
-          ),
-          Padding(
+          )),
+          _hasta130(Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,7 +514,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
                 ),
               ],
             ),
-          ),
+          )),
           if (_estante != null && _vista == _Vista.estante)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
@@ -544,11 +544,16 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
                 onChanged: (_) => _cargar(),
               ),
             ),
-          Expanded(child: _cuerpo(mostrarEstantes, venta)),
+          Expanded(
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: _cuerpo(mostrarEstantes, venta),
+            ),
+          ),
         ],
       ),
       // En bottomNavigationBar para que los avisos queden encima y no tapen Cobrar.
-      bottomNavigationBar: _BarraVenta(
+      bottomNavigationBar: _hasta130(_BarraVenta(
         venta: venta,
         onVerCuenta: _verCuenta,
         onCobrar: _cobrar,
@@ -556,9 +561,14 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
         onCasa: _casa,
         onQuitarSuelto: (i) =>
             ref.read(ventaProvider.notifier).quitarSuelto(i),
-      ),
+      )),
     );
   }
+
+  /// Los botones fijos ya traen letra grande: crecen hasta 130 % y no más, para dejar lugar
+  /// a los productos. Los nombres crecen hasta 150 % (la lista se desliza).
+  Widget _hasta130(Widget hijo) =>
+      MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: hijo);
 
   Widget _chip(
     String texto, {

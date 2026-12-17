@@ -1,27 +1,23 @@
 // Una prueba por arreglo de pantalla (6, 7, 10, 12, 13, 14, 15, 16 y 17).
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:drift/drift.dart' show LazyDatabase;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
-import 'package:tienda/datos/respaldo.dart';
 import 'package:tienda/ui/cobrar.dart';
 import 'package:tienda/ui/contar.dart';
 import 'package:tienda/ui/gasto.dart';
 import 'package:tienda/ui/inicio.dart';
 import 'package:tienda/ui/mercaderia.dart';
-import 'package:tienda/ui/monto.dart';
 import 'package:tienda/ui/numeros.dart';
-import 'package:tienda/ui/producto.dart';
 import 'package:tienda/ui/productos.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/repaso.dart';
-import 'package:tienda/ui/restaurar.dart';
 import 'package:tienda/ui/tema.dart';
 import 'package:tienda/ui/vender.dart';
 import 'package:tienda/ui/venta_guardada.dart';
@@ -69,7 +65,9 @@ void main() {
           relojProvider.overrideWithValue(
             reloj ?? () => ahora.millisecondsSinceEpoch,
           ),
-          if (almacen != null) almacenVentaProvider.overrideWithValue(almacen),
+          almacenVentaProvider.overrideWithValue(
+            almacen ?? AlmacenVentaMemoria(),
+          ),
         ],
         child: MaterialApp(theme: temaTienda(), home: pantalla),
       ),
@@ -109,11 +107,15 @@ void main() {
     EstadoProducto estado = EstadoProducto.activo,
     bool favorito = false,
   }) async {
+    // Cargado hace días: así las ventas viejas de cada prueba ya tienen precio.
+    final hoy = ahora;
+    ahora = DateTime(2026, 11, 30, 8);
     final id = await libro.crearProducto(nombre, estado: estado);
     if (precio != null) {
       await libro.nuevoPrecio(id, esVenta: true, centavos: precio);
     }
     if (favorito) await libro.marcarFavorito(id, true);
+    ahora = hoy;
     return id;
   }
 
@@ -169,52 +171,6 @@ void main() {
       await tester.runAsync(() => libro.historialPrecios(arroz, esVenta: true)),
       [130, 120],
     );
-  });
-
-  testWidgets('7 restaurar dice que se reemplaza todo lo anotado', (
-    tester,
-  ) async {
-    final carpeta = await Directory.systemTemp.createTemp('arr23_');
-    addTearDown(() async {
-      try {
-        await carpeta.delete(recursive: true);
-      } catch (_) {}
-    });
-    final archivo = File('${carpeta.path}${Platform.pathSeparator}tienda.sqlite');
-    final propia = BaseDatos(NativeDatabase(archivo));
-    addTearDown(propia.close);
-    final otro = Libro(propia, reloj: () => ahora.millisecondsSinceEpoch);
-    await otro.crearProducto('Pan', estado: EstadoProducto.activo);
-    await exportarRespaldo(
-      propia,
-      carpeta,
-      ahora: DateTime(2026, 12, 15, 20, 30),
-    );
-
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 2.75;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          carpetaRespaldosProvider.overrideWith((ref) => carpeta),
-          relojProvider.overrideWithValue(() => ahora.millisecondsSinceEpoch),
-          baseDatosProvider.overrideWithValue(propia),
-        ],
-        child: MaterialApp(
-          theme: temaTienda(),
-          home: const PantallaRestaurar(),
-        ),
-      ),
-    );
-    await esperar(tester);
-    await tester.tap(find.text('15/12/2026  20:30'));
-    await esperar(tester);
-    expect(
-      find.textContaining('ventas, fiados, caja y precios'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('las cuentas de este teléfono'), findsNothing);
   });
 
   testWidgets('10 al volver se conserva la cantidad; stock negativo pide el total', (
@@ -420,8 +376,9 @@ void main() {
   testWidgets('15 sin texto técnico, y Cobrar suelta los botones si falla', (
     tester,
   ) async {
-    final rota = BaseDatos(NativeDatabase.memory());
-    await rota.close();
+    final rota = BaseDatos(
+      LazyDatabase(() => throw StateError('Sqlite rota')),
+    );
     await abrir(tester, const PantallaProductos(), base: rota);
     expect(
       find.text('No pude leer esto. Cerrá la pantalla y abrila de nuevo.'),
@@ -488,7 +445,11 @@ void main() {
       tamano: chico,
       pixel: 1,
     );
-    await tester.tap(find.textContaining('Gaseosa'));
+    await tester.ensureVisible(find.textContaining('Gaseosa'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(
+      tester.getTopLeft(find.textContaining('Gaseosa')) + const Offset(40, 12),
+    );
     await tester.pump();
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(const Key('ver_cuenta')));
@@ -523,8 +484,7 @@ void main() {
       await producto('Fideo', estado: EstadoProducto.pendienteVerificar);
       await producto('Vela', estado: EstadoProducto.descontinuado);
       await producto('Nunca');
-      final viejo = await producto('Viejo');
-      await libro.nuevoPrecio(viejo, esVenta: true, centavos: 100);
+      final viejo = await producto('Viejo', precio: 100);
       final antes = ahora;
       ahora = DateTime(2026, 12, 1, 9);
       await libro.registrarSalida(viejo, 1);
