@@ -42,7 +42,6 @@ void avisar(
 
 /// Saca el aviso que esté a la vista (si hay).
 void quitarAviso(BuildContext context) {
-  Navigator.of(context, rootNavigator: true);
   _retirar();
 }
 
