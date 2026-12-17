@@ -103,7 +103,7 @@ void main() {
     expect(find.byKey(const Key('ir_restaurar')), findsOneWidget);
     await tester.tap(find.byKey(const Key('ir_fiado')));
     await esperar(tester);
-    expect(find.text('Clientes que me deben'), findsOneWidget);
+    expect(find.byKey(const Key('agregar_persona')), findsOneWidget);
   });
 
   testWidgets('restaurar: confirma, y vuelven los saldos del respaldo', (
