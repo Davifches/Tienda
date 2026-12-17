@@ -3,17 +3,37 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
+import 'cobrar.dart';
 import 'monto.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'venta_guardada.dart';
 
-/// «La cuenta»: lo que lleva la venta, renglón por renglón, para sacar algo sin buscarlo otra vez.
-/// No es una factura legal. Al tocar «Cobrar» vuelve con `true` y Vender abre el cobro.
-class PantallaCuenta extends ConsumerWidget {
-  const PantallaCuenta({super.key});
+/// Para qué se abrió la factura. Cobrar y fiar no se saltan este paso.
+enum PasoFactura { cobrar, fiar }
 
-  Future<void> _vaciar(BuildContext context, WidgetRef ref) async {
+/// «La cuenta»: lo que lleva la venta, renglón por renglón, para revisar antes de cobrar o fiar.
+/// No es una factura legal. «Está bien, cobrar» abre el cobro encima; atrás vuelve acá.
+class PantallaCuenta extends ConsumerStatefulWidget {
+  const PantallaCuenta({
+    super.key,
+    this.paso = PasoFactura.cobrar,
+    this.alCobrar,
+  });
+
+  final PasoFactura paso;
+
+  /// Abre «¿Con cuánto te paga?». Null si ella volvió atrás.
+  final Future<FinCobro?> Function()? alCobrar;
+
+  @override
+  ConsumerState<PantallaCuenta> createState() => _PantallaCuentaState();
+}
+
+class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
+  var _yendo = false;
+
+  Future<void> _vaciar() async {
     final si = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -38,15 +58,56 @@ class PantallaCuenta extends ConsumerWidget {
         ],
       ),
     );
-    if (si == true) ref.read(ventaProvider.notifier).vaciar();
+    if (si == true && mounted) {
+      ref.read(ventaProvider.notifier).vaciar();
+      Navigator.pop(context);
+    }
+  }
+
+  /// Si se saca todo, no se puede cobrar: se vuelve a Vender.
+  void _cambiar(void Function() accion) {
+    accion();
+    if (!mounted) return;
+    if (ref.read(ventaProvider).vacia) Navigator.pop(context);
+  }
+
+  Future<void> _confirmar() async {
+    if (_yendo) return;
+    if (ref.read(ventaProvider).vacia) {
+      Navigator.pop(context);
+      return;
+    }
+    if (widget.paso == PasoFactura.fiar) {
+      _yendo = true;
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() => _yendo = true);
+    final seguir = widget.alCobrar;
+    if (seguir == null) {
+      setState(() => _yendo = false);
+      return;
+    }
+    final fin = await seguir();
+    if (!mounted) return;
+    if (fin != null) {
+      Navigator.pop(context, fin);
+      return;
+    }
+    if (ref.read(ventaProvider).vacia) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() => _yendo = false);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     oirAvisoVenta(ref, context);
     final venta = ref.watch(ventaProvider);
     final nota = ref.read(ventaProvider.notifier);
     final ids = venta.cantidades.keys.toList();
+    final fiar = widget.paso == PasoFactura.fiar;
     // Letra hasta 130 %: ya es grande, y así el monto y los botones entran en la fila.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
@@ -64,7 +125,7 @@ class PantallaCuenta extends ConsumerWidget {
                       foregroundColor: Estilo.deuda,
                       minimumSize: const Size(64, 60),
                     ),
-                    onPressed: () => _vaciar(context, ref),
+                    onPressed: _vaciar,
                     child: const Text(
                       'Vaciar',
                       style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
@@ -91,14 +152,14 @@ class PantallaCuenta extends ConsumerWidget {
                           _Renglon(
                             producto: venta.vistos[id]!,
                             cantidad: venta.cantidades[id]!,
-                            onRestar: () => nota.restar(id),
+                            onRestar: () => _cambiar(() => nota.restar(id)),
                             onSumar: () => nota.sumar(venta.vistos[id]!),
-                            onQuitar: () => nota.quitar(id),
+                            onQuitar: () => _cambiar(() => nota.quitar(id)),
                           ),
                       for (var i = 0; i < venta.montosSueltos.length; i++)
                         _RenglonSuelto(
                           centavos: venta.montosSueltos[i],
-                          onQuitar: () => nota.quitarSuelto(i),
+                          onQuitar: () => _cambiar(() => nota.quitarSuelto(i)),
                         ),
                     ],
                   ),
@@ -137,23 +198,19 @@ class PantallaCuenta extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     FilledButton(
-                      key: const Key('cobrar_cuenta'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Estilo.cobrar,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(76),
-                        textStyle: const TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                      key: Key(fiar ? 'esta_bien_fiar' : 'cobrar_cuenta'),
+                      style: botonGrande(
+                        fiar ? Estilo.deuda : Estilo.cobrar,
+                        Colors.white,
+                        letra: 26,
+                      ),
+                      onPressed: venta.vacia || _yendo ? null : _confirmar,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          fiar ? 'Está bien, fiar' : 'Está bien, cobrar',
                         ),
                       ),
-                      onPressed: venta.vacia
-                          ? null
-                          : () => Navigator.pop(context, true),
-                      child: const Text('Cobrar'),
                     ),
                   ],
                 ),
@@ -321,7 +378,7 @@ class _RenglonSuelto extends StatelessWidget {
           children: [
             const Expanded(
               child: Text(
-                'Otra cosa',
+                'Pan o caramelos',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
             ),
@@ -330,7 +387,7 @@ class _RenglonSuelto extends StatelessWidget {
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
             ),
             Tooltip(
-              message: 'Sacar otra cosa de la cuenta',
+              message: 'Sacar pan o caramelos de la cuenta',
               child: TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: Estilo.deuda,

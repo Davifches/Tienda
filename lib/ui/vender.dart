@@ -8,6 +8,7 @@ import 'cobrar.dart';
 import 'cuenta_venta.dart';
 import 'estantes.dart';
 import 'monto.dart';
+import 'piezas/avisos.dart';
 import 'piezas/cartelito_precio.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
@@ -75,12 +76,26 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     super.dispose();
   }
 
-  void _avisar(String texto) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-      );
+  void _avisar(
+    String titulo, {
+    String? detalle,
+    TipoAviso tipo = TipoAviso.atencion,
+    String? boton,
+    VoidCallback? alTocarBoton,
+    Key? claveBoton,
+    BuildContext? donde,
+  }) {
+    final ctx = donde ?? context;
+    if (!ctx.mounted) return;
+    avisar(
+      ctx,
+      titulo,
+      detalle: detalle,
+      tipo: tipo,
+      boton: boton,
+      alTocarBoton: alTocarBoton,
+      claveBoton: claveBoton,
+    );
   }
 
   Future<void> _cargar() async {
@@ -149,7 +164,12 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
           .nuevoPrecio(p.id, esVenta: true, centavos: centavos);
       refrescarTodo(ref);
       await _cargar();
-      if (mounted) _avisar('Precio guardado: ${textoDesdeCentavos(centavos)}');
+      if (mounted) {
+        _avisar(
+          'Precio guardado: ${textoDesdeCentavos(centavos)}',
+          tipo: TipoAviso.bien,
+        );
+      }
     } on ReglaRota catch (e) {
       if (mounted) _avisar(e.mensaje);
     }
@@ -180,31 +200,69 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
   VentaEnCurso get _venta => ref.read(ventaProvider);
 
   _Anotada? _ultima;
+  int _cobradoCentavos = 0;
+  String? _grupoQr;
 
   Future<void> _cobrar() async {
+    if (_ocupado) return;
     if (_venta.vacia) {
       _avisar('No hay nada para cobrar.');
       return;
     }
+    setState(() => _ocupado = true);
+    try {
+      await ref.read(ventaProvider.notifier).refrescarPrecios();
+      if (!mounted) return;
+      if (_venta.vacia) {
+        _avisar('No hay nada para cobrar.');
+        return;
+      }
+      final fin = await _factura(PasoFactura.cobrar);
+      if (!mounted || fin == null) return;
+      _despuesDeCobrar(fin);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  /// La factura ya está abierta (tocó la cuenta): «Está bien, cobrar» va al cobro, sin otra factura.
+  Future<void> _verCuenta() async {
     if (_ocupado) return;
     setState(() => _ocupado = true);
-    await ref.read(ventaProvider.notifier).refrescarPrecios();
-    if (!mounted) return;
-    if (_venta.vacia) {
-      setState(() => _ocupado = false);
-      _avisar('No hay nada para cobrar.');
-      return;
+    try {
+      final fin = await _factura(PasoFactura.cobrar);
+      if (!mounted || fin == null) return;
+      _despuesDeCobrar(fin);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
     }
-    final total = _venta.total();
-    String? grupoQr;
-    final cierre = await Navigator.push<CierreCobro>(
+  }
+
+  Future<FinCobro?> _factura(PasoFactura paso) {
+    return Navigator.push<FinCobro>(
       context,
-      MaterialPageRoute<CierreCobro>(
+      MaterialPageRoute<FinCobro>(
+        builder: (_) => PantallaCuenta(paso: paso, alCobrar: _pantallaCobro),
+      ),
+    );
+  }
+
+  /// «¿Con cuánto te paga?», encima de la factura. Atrás vuelve a la factura.
+  Future<FinCobro?> _pantallaCobro() async {
+    await ref.read(ventaProvider.notifier).refrescarPrecios();
+    if (!mounted || _venta.vacia) return null;
+    final total = _venta.total();
+    _cobradoCentavos = total;
+    _grupoQr = null;
+    return Navigator.push<FinCobro>(
+      context,
+      MaterialPageRoute<FinCobro>(
         builder: (_) => PantallaCobrar(
           totalCentavos: total,
           anotar: _anotarVenta,
-          anotarQr: () async =>
-              grupoQr = await _anotarVenta(medio: MedioPago.qr),
+          anotarQr: () async {
+            _grupoQr = await _anotarVenta(medio: MedioPago.qr);
+          },
           anular: (grupo) => ref
               .read(libroProvider)
               .anularGrupo(grupo, 'Me equivoqué al cobrar')
@@ -212,22 +270,37 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
         ),
       ),
     );
-    if (mounted) setState(() => _ocupado = false);
-    if (!mounted || cierre == null) return;
+  }
+
+  void _despuesDeCobrar(FinCobro fin) {
     refrescarTodo(ref);
     final anotada = _ultima;
-    if (cierre == CierreCobro.anulada) {
+    final total = _cobradoCentavos;
+    if (fin.cierre == CierreCobro.anulada) {
       if (anotada != null) anotada.devolver(ref.read(ventaProvider.notifier));
-      _avisar('Se anuló la venta. Los productos volvieron.');
+      _avisar(
+        'Se anuló la venta. Los productos volvieron.',
+        tipo: TipoAviso.bien,
+      );
       return;
     }
-    if (cierre == CierreCobro.justo) _avisar('Venta anotada');
-    final grupo = grupoQr;
-    if (cierre == CierreCobro.qr && grupo != null && anotada != null) {
+    if (fin.cierre == CierreCobro.justo || fin.cierre == CierreCobro.conVuelto) {
+      final pago = fin.pagoCentavos;
+      final cambio = pago == null ? 0 : vuelto(total, pago);
+      _avisar(
+        'Cobraste ${textoDesdeCentavos(total)}',
+        detalle: cambio > 0 ? 'Vuelto: ${textoDesdeCentavos(cambio)}' : null,
+        tipo: TipoAviso.bien,
+      );
+      return;
+    }
+    final grupo = _grupoQr;
+    if (fin.cierre == CierreCobro.qr && grupo != null && anotada != null) {
       _avisarAnotado(
-        'Anotado: ${textoDesdeCentavos(total)} en QR',
+        'Cobraste ${textoDesdeCentavos(total)}',
         grupo,
         anotada,
+        detalle: 'En QR',
         motivo: 'Me equivoqué al cobrar',
         tecla: 'me_equivoque_qr',
         sinDevolver: 'Se anuló la venta en QR.',
@@ -235,25 +308,20 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     }
   }
 
-  /// «Anotado…» con «Me equivoqué» ahí mismo: anula con motivo (nunca borra) y devuelve los productos.
+  /// Con «Me equivoqué»: anula con motivo (nunca borra) y devuelve los productos.
   void _avisarAnotado(
     String mensaje,
     String grupo,
     _Anotada anotada, {
+    String? detalle,
     required String motivo,
     required String tecla,
     required String sinDevolver,
   }) {
-    // El aviso sigue a la vista aunque ella salga de Vender: no puede depender de esta pantalla.
-    final avisos = ScaffoldMessenger.of(context);
+    // El aviso sigue a la vista aunque ella salga de Vender: el Navigator de la app no se va.
+    final raiz = Navigator.of(context, rootNavigator: true).context;
     final libro = ref.read(libroProvider);
     final nota = ref.read(ventaProvider.notifier);
-    void decir(String texto) => avisos
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-      );
-
     var tocado = false;
     Future<void> meEquivoque() async {
       if (tocado) return;
@@ -261,49 +329,33 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
       try {
         await libro.anularGrupo(grupo, motivo);
       } on ReglaRota catch (e) {
-        decir(e.mensaje);
+        if (!raiz.mounted) return;
+        _avisar(e.mensaje, donde: raiz);
         return;
       }
       if (mounted) refrescarTodo(ref);
+      if (!raiz.mounted) return;
       // Si ya empezó otra venta, no se le mezclan los productos de esta.
       if (!anotada.devolver(nota)) {
-        decir(sinDevolver);
+        _avisar(sinDevolver, donde: raiz);
         return;
       }
-      decir('Se anuló la venta. Los productos volvieron.');
+      _avisar(
+        'Se anuló la venta. Los productos volvieron.',
+        tipo: TipoAviso.bien,
+        donde: raiz,
+      );
     }
 
-    avisos
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 10),
-          persist: false,
-          // Botón propio: el de SnackBarAction es bajo y con letra grande se corta.
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(mensaje, style: const TextStyle(fontSize: 20)),
-              const SizedBox(height: 10),
-              FilledButton(
-                key: Key(tecla),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Estilo.deuda,
-                  minimumSize: const Size.fromHeight(Estilo.botonAlto),
-                  textStyle: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                onPressed: meEquivoque,
-                child: const Text('Me equivoqué'),
-              ),
-            ],
-          ),
-        ),
-      );
+    _avisar(
+      mensaje,
+      detalle: detalle,
+      tipo: TipoAviso.bien,
+      boton: 'Me equivoqué',
+      alTocarBoton: meEquivoque,
+      claveBoton: Key(tecla),
+      donde: raiz,
+    );
   }
 
   /// Anota la venta y la saca de la pantalla y del archivo enseguida: si la app se cierra
@@ -331,24 +383,38 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
   }
 
   Future<void> _fiado() async {
+    if (_ocupado) return;
     if (_venta.vacia) {
       _avisar('No hay nada para anotar.');
       return;
     }
-    if (_ocupado) return;
     setState(() => _ocupado = true);
-    final cuenta = await _elegirCliente();
-    if (cuenta == null || !mounted) {
+    try {
+      await ref.read(ventaProvider.notifier).refrescarPrecios();
+      if (!mounted) return;
+      if (_venta.vacia) {
+        _avisar('No hay nada para anotar.');
+        return;
+      }
+      final lista = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute<bool>(
+          builder: (_) => const PantallaCuenta(paso: PasoFactura.fiar),
+        ),
+      );
+      if (lista != true || !mounted || _venta.vacia) return;
+      final cuenta = await _elegirCliente();
+      if (cuenta == null || !mounted) return;
+      await _anotar(
+        TipoSalida.fiado,
+        cuenta,
+        'Fiado anotado',
+        tecla: 'me_equivoque_fiado',
+        sinDevolver: 'Se anuló el fiado.',
+      );
+    } finally {
       if (mounted) setState(() => _ocupado = false);
-      return;
     }
-    await _anotar(
-      TipoSalida.fiado,
-      cuenta,
-      'Fiado anotado',
-      tecla: 'me_equivoque_fiado',
-      sinDevolver: 'Se anuló el fiado.',
-    );
   }
 
   Future<void> _casa() async {
@@ -438,14 +504,6 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     );
   }
 
-  Future<void> _verCuenta() async {
-    final cobrar = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute<bool>(builder: (_) => const PantallaCuenta()),
-    );
-    if (cobrar == true && mounted) await _cobrar();
-  }
-
   void _deSiempre() {
     setState(() {
       _vista = _Vista.siempre;
@@ -507,7 +565,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
                   onTap: _abrirEstantes,
                 ),
                 _chip(
-                  'Otra cosa',
+                  'Pan o caramelos',
                   key: const Key('ir_monto'),
                   activo: false,
                   onTap: _abrirMonto,
@@ -596,7 +654,14 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           onPressed: onTap,
-          child: Text(texto, textAlign: TextAlign.center),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              texto,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+            ),
+          ),
         ),
       ),
     );
@@ -874,12 +939,12 @@ class _BarraVenta extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            'Otra cosa ${textoDesdeCentavos(sueltos[i])}',
+                            'Pan o caramelos ${textoDesdeCentavos(sueltos[i])}',
                             style: const TextStyle(fontSize: 18),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Quitar otra cosa',
+                          tooltip: 'Quitar pan o caramelos',
                           style: IconButton.styleFrom(
                             minimumSize: const Size(60, 60),
                           ),

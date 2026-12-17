@@ -3,10 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'monto.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 
 /// Cómo terminó Cobrar. [justo] y [qr] no abren el vuelto.
 enum CierreCobro { justo, conVuelto, anulada, qr }
+
+/// Lo que Cobrar le devuelve a la factura: el cierre y, si pagó en billetes, con cuánto.
+class FinCobro {
+  const FinCobro(this.cierre, {this.pagoCentavos});
+
+  final CierreCobro cierre;
+  final int? pagoCentavos;
+}
 
 /// Billetes que se muestran en Cobrar, en centavos. Solo entran los que alcanzan.
 const billetesCobro = [1000, 2000, 5000, 10000, 20000];
@@ -14,6 +23,14 @@ const billetesCobro = [1000, 2000, 5000, 10000, 20000];
 /// Las reglas ya explican en simple qué falta; lo demás no se le muestra crudo.
 String _porQue(Object e) =>
     e is ReglaRota ? e.mensaje : 'No se anotó. Probá otra vez.';
+
+void _avisarFallo(BuildContext context, Object e) {
+  avisar(
+    context,
+    _porQue(e),
+    tipo: e is ReglaRota ? TipoAviso.atencion : TipoAviso.error,
+  );
+}
 
 /// «¿Con cuánto te paga?». Al tocar un billete que alcanza, anota la venta una sola vez.
 class PantallaCobrar extends StatefulWidget {
@@ -58,7 +75,10 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       final grupo = await widget.anotar();
       if (!mounted) return;
       if (pago == widget.totalCentavos) {
-        Navigator.pop(context, CierreCobro.justo);
+        Navigator.pop(
+          context,
+          FinCobro(CierreCobro.justo, pagoCentavos: pago),
+        );
         return;
       }
       final cierre = await Navigator.push<CierreCobro>(
@@ -72,11 +92,14 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
         ),
       );
       if (!mounted) return;
-      Navigator.pop(context, cierre ?? CierreCobro.conVuelto);
+      Navigator.pop(
+        context,
+        FinCobro(cierre ?? CierreCobro.conVuelto, pagoCentavos: pago),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _anotando = false);
-      _aviso(_porQue(e));
+      _avisarFallo(context, e);
     }
   }
 
@@ -90,19 +113,17 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
     });
     try {
       await anotar();
-      if (mounted) Navigator.pop(context, CierreCobro.qr);
+      if (mounted) Navigator.pop(context, const FinCobro(CierreCobro.qr));
     } catch (e) {
       // La venta y su forma de pago van juntas: si algo falla, no quedó nada anotado.
       if (!mounted) return;
       setState(() => _anotando = false);
-      _aviso(_porQue(e));
+      _avisarFallo(context, e);
     }
   }
 
   void _aviso(String texto) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-    );
+    avisar(context, texto, tipo: TipoAviso.atencion);
   }
 
   String _billete(int centavos) => 'Bs ${centavos ~/ 100}';
@@ -338,14 +359,7 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
       _listo = false;
       if (!mounted) return;
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _porQue(e),
-            style: const TextStyle(fontSize: 20),
-          ),
-        ),
-      );
+      _avisarFallo(context, e);
     }
   }
 

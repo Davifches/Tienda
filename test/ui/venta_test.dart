@@ -68,6 +68,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('cobrar')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cobrar_cuenta')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('billete_2000')));
     await tester.pumpAndSettle();
     expect(find.text('Dale de vuelto'), findsOneWidget);
@@ -122,6 +124,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(find.byKey(const Key('total'))).data, 'Bs 3,50');
     await tester.tap(find.byKey(const Key('fiado')));
+    await tester.pumpAndSettle();
+    expect(find.text('Está bien, fiar'), findsOneWidget);
+    expect(find.text('¿Con cuánto te paga?'), findsNothing);
+    await tester.tap(find.byKey(const Key('esta_bien_fiar')));
     await tester.pumpAndSettle();
     expect(find.text('¿Con cuánto te paga?'), findsNothing);
     await tester.tap(find.text('Cliente 1'));
@@ -236,6 +242,9 @@ void main() {
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('cobrar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Está bien, cobrar'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cobrar_cuenta')));
     await tester.pumpAndSettle();
     expect(find.text('¿Con cuánto te paga?'), findsOneWidget);
     expect(tester.takeException(), isNull);

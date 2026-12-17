@@ -132,6 +132,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('cobrar')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cobrar_cuenta')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('billete_2000')));
     await tester.pumpAndSettle();
     expect(almacen.contenido, isNull);
@@ -187,6 +189,11 @@ void main() {
     expect(find.byKey(const Key('total_cobrar')), findsOneWidget);
     await tester.tap(find.byTooltip('Volver'));
     await tester.pumpAndSettle();
+    expect(find.text('La cuenta'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('total_cuenta'))).data, 'Bs 13,00');
+    await tester.tap(find.byTooltip('Volver'));
+    await tester.pumpAndSettle();
+    expect(total(tester), 'Bs 13,00');
     await tester.tap(find.byKey(const Key('ver_cuenta')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vaciar')));
@@ -194,10 +201,11 @@ void main() {
     await tester.tap(find.byKey(const Key('vaciar_si')));
     await tester.pumpAndSettle();
     expect(almacen.contenido, isNull);
-    expect(find.text('No hay nada en la cuenta.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Volver'));
-    await tester.pumpAndSettle();
+    expect(find.text('No hay nada en la cuenta.'), findsNothing);
     expect(total(tester), 'Bs 0,00');
+    await tester.tap(find.byKey(const Key('ver_cuenta')));
+    await tester.pumpAndSettle();
+    expect(find.text('No hay nada en la cuenta.'), findsOneWidget);
   });
 
   testWidgets('la tarjeta entera suma 1 y «Agregar» se ve siempre', (tester) async {
@@ -253,7 +261,8 @@ void main() {
   testWidgets('palabras nuevas: Más vendidos y Otra cosa', (tester) async {
     await abrir(tester, const PantallaVender());
     expect(find.text('Más vendidos'), findsOneWidget);
-    expect(find.text('Otra cosa'), findsOneWidget);
+    expect(find.text('Pan o caramelos'), findsOneWidget);
+    expect(find.text('Otra cosa'), findsNothing);
     expect(find.text('De siempre'), findsNothing);
     expect(find.text('Monto suelto'), findsNothing);
     await tester.tap(find.byKey(const Key('ir_monto')));
@@ -265,7 +274,7 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('agregar_suelto')));
     await tester.pumpAndSettle();
-    expect(find.text('Otra cosa Bs 2,00'), findsOneWidget);
+    expect(find.text('Pan o caramelos Bs 2,00'), findsOneWidget);
   });
 
   testWidgets('Para la casa pregunta antes y ofrece Me equivoqué (anula con motivo)', (
@@ -314,6 +323,8 @@ void main() {
     await tester.tap(find.text('Coca'));
     await tester.pump();
     await tester.tap(find.byKey(const Key('fiado')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('esta_bien_fiar')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cliente 1'));
     await tester.pumpAndSettle();

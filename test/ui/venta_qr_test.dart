@@ -105,6 +105,7 @@ void main() {
   Future<void> cobrarCoca(WidgetTester tester) async {
     await tocar(tester, find.text('Coca'));
     await tocar(tester, llave('cobrar'));
+    await tocar(tester, llave('cobrar_cuenta'));
     await tocar(tester, llave('venta_qr'));
   }
 
@@ -126,7 +127,8 @@ void main() {
       await cobrarCoca(tester);
       expect(find.byType(PantallaVuelto), findsNothing);
       expect(find.byType(PantallaCobrar), findsNothing);
-      expect(find.text('Anotado: Bs 13,00 en QR'), findsOneWidget);
+      expect(find.text('Cobraste Bs 13,00'), findsOneWidget);
+      expect(find.text('En QR'), findsOneWidget);
       expect(find.text('Me equivoqué'), findsOneWidget);
       expect(texto(tester, 'total'), 'Bs 0,00');
       expect(await tester.runAsync(() => libro.cajaEsperada()), 5000);
@@ -167,6 +169,7 @@ void main() {
       await abrir(tester, const PantallaVender());
       await tocar(tester, find.text('Coca'));
       await tocar(tester, llave('cobrar'));
+      await tocar(tester, llave('cobrar_cuenta'));
       await tester.tap(llave('venta_qr'));
       await tester.tap(llave('venta_qr'), warnIfMissed: false);
       await esperar(tester);
@@ -235,7 +238,9 @@ void main() {
       );
       await tocar(tester, find.text('entrar'));
       await cobrarCoca(tester);
-      await tocar(tester, find.byTooltip('Volver'));
+      // El aviso tapa «Volver»: se sale igual, y «Me equivoqué» sigue en el aviso.
+      Navigator.of(tester.element(find.byType(PantallaVender))).pop();
+      await esperar(tester);
       await tocar(tester, find.text('Me equivoqué'));
       expect(tester.takeException(), isNull);
       expect(find.text('Se anuló la venta. Los productos volvieron.'), findsOneWidget);
@@ -533,7 +538,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await abrir(tester, const PantallaVender(), chico: true);
     await cobrarCoca(tester);
-    expect(find.text('Anotado: Bs 13,00 en QR'), findsOneWidget);
+    expect(find.text('Cobraste Bs 13,00'), findsOneWidget);
+    expect(find.text('En QR'), findsOneWidget);
     expect(tester.takeException(), isNull);
     final boton = tester.getRect(llave('me_equivoque_qr'));
     expect(boton.height, greaterThanOrEqualTo(60));
