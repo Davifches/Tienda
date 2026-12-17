@@ -7,6 +7,8 @@ import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
 import 'package:tienda/ui/anotar_fiado.dart';
 import 'package:tienda/ui/fiado.dart';
+import 'package:tienda/ui/fiado_piezas.dart';
+import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
 
@@ -67,8 +69,9 @@ void main() {
     final y2 = tester.getTopLeft(find.text('Cliente 2')).dy;
     final y1 = tester.getTopLeft(find.text('Cliente 1')).dy;
     expect(y2, lessThan(y1)); // Cliente 2 debe 30, Cliente 1 debe 10
-    expect(find.text('Bs 30,00'), findsOneWidget);
-    expect(find.text('Bs 10,00'), findsOneWidget);
+    expect(find.text('Debe Bs 30,00'), findsOneWidget);
+    expect(find.text('Debe Bs 10,00'), findsOneWidget);
+    expect(find.byType(InicialPersona), findsNWidgets(2));
   });
 
   Future<void> tocar(WidgetTester tester, Finder f) async {
@@ -96,40 +99,54 @@ void main() {
 
   Finder llave(String k) => find.byKey(Key(k));
 
-  testWidgets('con la lista vacía el botón «Anotar un fiado» está a la vista', (tester) async {
+  Future<void> cerrarAviso(WidgetTester tester) async {
+    final s = find.byType(Scaffold);
+    if (s.evaluate().isEmpty) return;
+    quitarAviso(tester.element(s.first));
+    await tester.pump();
+  }
+
+  testWidgets('con la lista vacía «Agregar persona» está a la vista', (tester) async {
     await abrir(tester, const PantallaFiado());
-    expect(llave('anotar_fiado'), findsOneWidget);
+    expect(llave('agregar_persona'), findsOneWidget);
+    expect(find.text('Agregar persona'), findsOneWidget);
     expect(find.text('Ahora nadie te debe nada.'), findsOneWidget);
   });
 
-  testWidgets('los que no deben nada salen aparte, abajo, en «Ya pagaron»', (tester) async {
+  testWidgets('quien no debe queda abajo y dice «No debe nada»', (tester) async {
     await tester.runAsync(datos);
     await tester.runAsync(() => libro.registrarCobro(c1, 1000));
     await abrir(tester, const PantallaFiado());
-    final ya = tester.getTopLeft(find.text('Ya pagaron')).dy;
-    expect(ya, greaterThan(tester.getTopLeft(find.text('Cliente 2')).dy));
-    expect(tester.getTopLeft(find.text('Cliente 1')).dy, greaterThan(ya));
-    expect(find.text('Al día'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Cliente 2')).dy,
+      lessThan(tester.getTopLeft(find.text('Cliente 1')).dy),
+    );
+    expect(find.text('No debe nada'), findsOneWidget);
+    expect(find.text('Debe Bs 30,00'), findsOneWidget);
+    expect(find.text('Ya pagaron'), findsNothing);
+    expect(find.text('Al día'), findsNothing);
   });
 
-  testWidgets('Anotar un fiado: persona nueva, solo el monto, hoy → guarda y ofrece «Anotar otro»', (tester) async {
+  testWidgets('Agregar persona solo pide el nombre y desde ella se anota el fiado', (tester) async {
     await abrir(tester, const PantallaFiado());
-    await tocar(tester, llave('anotar_fiado'));
-    await tester.enterText(llave('buscar_persona'), 'Juana Pérez');
+    await tocar(tester, llave('agregar_persona'));
+    await tester.enterText(llave('nombre_persona'), 'Juana Pérez');
     await tester.pumpAndSettle();
-    await tocar(tester, llave('persona_nueva'));
+    await tocar(tester, llave('guardar_persona'));
+    expect(find.text('No debe nada'), findsWidgets);
+    expect(tester.widget<FilledButton>(llave('me_pago')).onPressed, isNull);
+    await tocar(tester, llave('anotar_fiado_cuenta'));
     await tester.enterText(llave('monto_fiado'), '25,5');
     await tester.pumpAndSettle();
     await tocar(tester, llave('siguiente_cuanto'));
     await tocar(tester, llave('guardar_fiado'));
-    expect(find.text('Fiado anotado'), findsOneWidget);
-    expect(llave('anotar_otro'), findsOneWidget);
+    await esperar(tester);
+    expect(tester.widget<Text>(llave('saldo')).data, 'Bs 25,50');
+    expect(find.text('Anoté lo que se llevó Juana Pérez'), findsOneWidget);
     final cuentas = await tester.runAsync(() => libro.saldosClientes());
     final j = cuentas!.firstWhere((c) => c.cuenta.nombre == 'Juana Pérez');
     expect(j.saldoCentavos, 2550);
-    // Pasar el cuaderno: otro seguido.
-    await tocar(tester, llave('anotar_otro'));
-    expect(find.text('¿Quién se llevó la mercadería?'), findsOneWidget);
+    await cerrarAviso(tester);
   });
 
   testWidgets('un nombre parecido avisa «Ya está…» antes de crear otro', (tester) async {
@@ -154,6 +171,7 @@ void main() {
     await tocar(tester, llave('siguiente_cuanto'));
     await tocar(tester, llave('dia_no_me_acuerdo'));
     await tocar(tester, llave('guardar_fiado'));
+    expect(find.text('Fiado anotado'), findsOneWidget);
     final movs = await tester.runAsync(() => libro.movimientosDeCuenta(c1));
     expect(movs!.where((m) => m.fechaDudosa).length, 1);
     expect(await tester.runAsync(() => libro.saldoCuenta(c1)), 5000);
@@ -192,9 +210,11 @@ void main() {
     await tocar(tester, llave('confirmar_pago'));
     await esperar(tester);
     expect(tester.widget<Text>(llave('saldo')).data, 'Bs 30,00');
-    expect(find.text('Pago anotado: Bs 5,00 en billetes'), findsOneWidget);
+    expect(find.text('Cliente 2 te pagó Bs 5,00'), findsOneWidget);
+    expect(find.text('Todavía debe Bs 30,00'), findsOneWidget);
     final queda = await tester.runAsync(() => libro.fiadosPendientes(c2));
     expect(queda!.single.montoCentavos, 3000);
+    await cerrarAviso(tester);
   });
 
   testWidgets('Me pagó: «Todo» y «Pagó una parte» con monto, por QR', (tester) async {
@@ -213,6 +233,9 @@ void main() {
     await esperar(tester);
     expect(tester.widget<Text>(llave('saldo')).data, 'Bs 17,50');
     expect(find.text('Me pagó en QR'), findsOneWidget);
+    expect(find.text('Cliente 2 te pagó Bs 12,50'), findsOneWidget);
+    expect(find.text('Todavía debe Bs 17,50'), findsOneWidget);
+    await cerrarAviso(tester);
   });
 
   testWidgets('Me pagó: más de lo que falta avisa y no anota nada', (tester) async {
@@ -227,6 +250,7 @@ void main() {
     await tocar(tester, llave('pago_billetes'));
     expect(find.textContaining('más de lo que falta'), findsOneWidget);
     expect(await tester.runAsync(() => libro.saldoCuenta(c1)), 1000);
+    await cerrarAviso(tester);
   });
 
   testWidgets('Me pagó: volver con algo marcado pregunta antes', (tester) async {
@@ -255,6 +279,7 @@ void main() {
     await esperar(tester);
     expect(tester.widget<Text>(llave('saldo')).data, 'Bs 10,00');
     expect((await tester.runAsync(() => libro.fiadosPendientes(c1)))!.length, 1);
+    await cerrarAviso(tester);
   });
 
   testWidgets('Anular un fiado de varios productos avisa y anula el grupo entero', (tester) async {
@@ -276,6 +301,7 @@ void main() {
     // Quedan el fiado de antes (10) y el primero suelto (3).
     expect(tester.widget<Text>(llave('saldo')).data, 'Bs 13,00');
     expect(g, isNotNull);
+    await cerrarAviso(tester);
   });
 
   testWidgets('accesibilidad: lista y cuenta', (tester) async {

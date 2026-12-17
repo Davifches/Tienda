@@ -472,7 +472,7 @@ void main() {
     await tocar(tester, llave('pago_qr'));
     await tocar(tester, llave('confirmar_pago'));
     expect(texto(tester, 'saldo'), 'Bs 17,50');
-    expect(find.text('Pago anotado: Bs 12,50 por QR'), findsOneWidget);
+    expect(find.text('Cliente 1 te pagó Bs 12,50'), findsOneWidget);
     expect(find.text('Me pagó en QR'), findsOneWidget); // el movimiento
     expect(await tester.runAsync(() => libro.cajaEsperada()), 5000);
   });

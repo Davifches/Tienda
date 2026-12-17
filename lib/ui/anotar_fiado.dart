@@ -4,7 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
+import 'piezas/avisos.dart';
 import 'proveedores.dart';
+
+/// Lo que se anotó, para volver a la persona y poder deshacerlo.
+class FiadoGuardado {
+  const FiadoGuardado({required this.grupoId, required this.centavos});
+  final String grupoId;
+  final int centavos;
+}
 
 /// «Anotar un fiado»: pasar el cuaderno. Persona → monto o productos → día y nota → guardar.
 /// Si [cuentaFija] viene, la persona ya está elegida (se abre desde la cuenta de esa persona).
@@ -67,9 +75,7 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
           _nota.text.trim().isNotEmpty ||
           _dia != _Dia.hoy);
 
-  void _avisar(String t) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(t, style: const TextStyle(fontSize: 20))));
+  void _avisar(String t) => avisar(context, t, tipo: TipoAviso.error);
 
   Future<void> _alVolver() async {
     if (_paso == 3) {
@@ -95,27 +101,7 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
     if (!mounted) return;
     if (parecidos.isNotEmpty) {
       final c = parecidos.first;
-      final misma = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Ya está ${c.nombre}', style: const TextStyle(fontSize: 24)),
-          content: const Text('¿Es la misma persona?', style: TextStyle(fontSize: 22)),
-          actions: [
-            TextButton(
-              key: const Key('es_otra'),
-              style: TextButton.styleFrom(minimumSize: const Size(60, 60)),
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('No, es otra persona', style: TextStyle(fontSize: 20)),
-            ),
-            FilledButton(
-              key: const Key('es_la_misma'),
-              style: FilledButton.styleFrom(minimumSize: const Size(60, 60)),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Sí, es la misma', style: TextStyle(fontSize: 20)),
-            ),
-          ],
-        ),
-      );
+      final misma = await preguntarSiEsLaMisma(context, c.nombre);
       if (!mounted || misma == null) return;
       if (misma) {
         setState(() {
@@ -157,16 +143,14 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
         ),
         const SizedBox(height: 12),
         if (_buscar.text.trim().isNotEmpty)
-          SizedBox(
-            height: 72,
-            child: FilledButton.icon(
-              key: const Key('persona_nueva'),
-              onPressed: _elegirNombreNuevo,
-              icon: const Icon(Icons.person_add, size: 32),
-              label: Text(
-                'Es una persona nueva: ${_buscar.text.trim()}',
-                style: const TextStyle(fontSize: 22),
-              ),
+          FilledButton(
+            key: const Key('persona_nueva'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+            onPressed: _elegirNombreNuevo,
+            child: Text(
+              'Es una persona nueva: ${_buscar.text.trim()}',
+              style: const TextStyle(fontSize: 22),
+              textAlign: TextAlign.center,
             ),
           ),
         const SizedBox(height: 8),
@@ -220,11 +204,7 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
   }
 
   Future<void> _agregarProducto() async {
-    final libro = ref.read(libroProvider);
-    final p = await showDialog<ProductoVista>(
-      context: context,
-      builder: (ctx) => _ElegirProducto(libro: libro),
-    );
+    final p = await elegirProducto(context, ref.read(libroProvider));
     if (p == null || !mounted) return;
     final ya = _productos.keys.where((k) => k.id == p.id).firstOrNull ?? p;
     setState(() => _productos[ya] = (_productos[ya] ?? 0) + 1);
@@ -238,30 +218,22 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
         Text('Fiado de $_nombre', style: const TextStyle(fontSize: 26)),
         const SizedBox(height: 4),
         const Text(
-          'Si es del cuaderno viejo, alcanza con anotar cuánto debe.',
+          'Anotá lo que se llevó hoy.',
           style: TextStyle(fontSize: 18),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _Opcion(
-                clave: const Key('modo_monto'),
-                texto: 'Solo cuánto debe',
-                elegido: !_conProductos,
-                onTap: () => setState(() => _conProductos = false),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _Opcion(
-                clave: const Key('modo_productos'),
-                texto: 'Elegir productos',
-                elegido: _conProductos,
-                onTap: () => setState(() => _conProductos = true),
-              ),
-            ),
-          ],
+        _Opcion(
+          clave: const Key('modo_monto'),
+          texto: 'Solo cuánto debe',
+          elegido: !_conProductos,
+          onTap: () => setState(() => _conProductos = false),
+        ),
+        const SizedBox(height: 8),
+        _Opcion(
+          clave: const Key('modo_productos'),
+          texto: 'Elegir productos',
+          elegido: _conProductos,
+          onTap: () => setState(() => _conProductos = true),
         ),
         const SizedBox(height: 16),
         if (!_conProductos)
@@ -312,26 +284,21 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
                 ),
               ),
             ),
-          SizedBox(
-            height: 64,
-            child: OutlinedButton.icon(
-              key: const Key('agregar_producto'),
-              onPressed: _agregarProducto,
-              icon: const Icon(Icons.add, size: 32),
-              label: const Text('Agregar un producto', style: TextStyle(fontSize: 22)),
-            ),
+          OutlinedButton(
+            key: const Key('agregar_producto'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+            onPressed: _agregarProducto,
+            child: const Text('Agregar un producto', style: TextStyle(fontSize: 22)),
           ),
         ],
         const SizedBox(height: 16),
         Text('Total: ${textoDesdeCentavos(total)}', style: const TextStyle(fontSize: 26)),
         const SizedBox(height: 16),
-        SizedBox(
-          height: 72,
-          child: FilledButton(
-            key: const Key('siguiente_cuanto'),
-            onPressed: total > 0 ? () => setState(() => _paso = 2) : null,
-            child: const Text('Siguiente', style: TextStyle(fontSize: 26)),
-          ),
+        FilledButton(
+          key: const Key('siguiente_cuanto'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+          onPressed: total > 0 ? () => setState(() => _paso = 2) : null,
+          child: const Text('Siguiente', style: TextStyle(fontSize: 26)),
         ),
       ],
     );
@@ -412,16 +379,13 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
           style: const TextStyle(fontSize: 24),
         ),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 80,
-          child: FilledButton.icon(
-            key: const Key('guardar_fiado'),
-            onPressed: _guardando || (_dia == _Dia.otro && _otroDia == null)
-                ? null
-                : _guardar,
-            icon: const Icon(Icons.check, size: 36),
-            label: const Text('Guardar', style: TextStyle(fontSize: 28)),
-          ),
+        FilledButton(
+          key: const Key('guardar_fiado'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+          onPressed: _guardando || (_dia == _Dia.otro && _otroDia == null)
+              ? null
+              : _guardar,
+          child: const Text('Guardar', style: TextStyle(fontSize: 28)),
         ),
       ],
     );
@@ -444,12 +408,13 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
                   .millisecondsSinceEpoch;
       }
       final monto = _conProductos ? null : _montoSuelto;
+      final centavos = _conProductos ? _totalProductos : (monto ?? 0);
       final cantidades = _conProductos
           ? {for (final e in _productos.entries) e.key.id: e.value}
           : <String, int>{};
-      await libro.db.transaction(() async {
+      final grupo = await libro.db.transaction(() async {
         final cuenta = _persona?.id ?? await libro.crearCuenta(_nombreNuevo!);
-        await libro.registrarFiado(
+        return libro.registrarFiado(
           cuenta,
           cantidades: cantidades,
           montoSuelto: monto,
@@ -460,12 +425,16 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
       });
       if (!mounted) return;
       refrescarTodo(ref);
-      _ultimoGuardado = '$_nombre · ${textoDesdeCentavos(_conProductos ? _totalProductos : (monto ?? 0))}';
+      if (widget.cuentaFija != null && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(FiadoGuardado(grupoId: grupo, centavos: centavos));
+        return;
+      }
+      _ultimoGuardado = '$_nombre · ${textoDesdeCentavos(centavos)}';
       setState(() => _paso = 3);
     } on ReglaRota catch (e) {
       _avisar(e.mensaje);
     } catch (_) {
-      _avisar('No se anotó. Probá otra vez.');
+      avisar(context, 'No se anotó. Probá otra vez.', tipo: TipoAviso.error);
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -498,9 +467,9 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
-            height: 80,
             child: FilledButton(
               key: const Key('anotar_otro'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
               onPressed: _otroMas,
               child: const Text('Anotar otro', style: TextStyle(fontSize: 28)),
             ),
@@ -508,9 +477,9 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 64,
             child: OutlinedButton(
               key: const Key('listo_fiado'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(64)),
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Ya terminé', style: TextStyle(fontSize: 24)),
             ),
@@ -529,7 +498,7 @@ class _AnotarFiadoState extends ConsumerState<PantallaAnotarFiado> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Anotar un fiado'),
+          title: const Text('Anotar lo que se llevó'),
           leading: BackButton(onPressed: _alVolver),
         ),
         body: switch (_paso) {
@@ -558,103 +527,15 @@ class _Opcion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 72,
-      child: elegido
-          ? FilledButton(
-              key: clave,
-              onPressed: onTap,
-              child: Text(texto, style: const TextStyle(fontSize: 22), textAlign: TextAlign.center),
-            )
-          : OutlinedButton(
-              key: clave,
-              style: OutlinedButton.styleFrom(side: BorderSide(color: cs.outline)),
-              onPressed: onTap,
-              child: Text(texto, style: const TextStyle(fontSize: 22), textAlign: TextAlign.center),
-            ),
+    final estilo = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(64)),
+      textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 22)),
+      side: elegido ? null : WidgetStatePropertyAll(BorderSide(color: cs.outline)),
     );
+    final letra = Text(texto, style: const TextStyle(fontSize: 22), textAlign: TextAlign.center);
+    return elegido
+        ? FilledButton(key: clave, style: estilo, onPressed: onTap, child: letra)
+        : OutlinedButton(key: clave, style: estilo, onPressed: onTap, child: letra);
   }
 }
 
-/// Lista para buscar y elegir un producto con precio.
-class _ElegirProducto extends StatefulWidget {
-  const _ElegirProducto({required this.libro});
-  final Libro libro;
-
-  @override
-  State<_ElegirProducto> createState() => _ElegirProductoState();
-}
-
-class _ElegirProductoState extends State<_ElegirProducto> {
-  final _ctrl = TextEditingController();
-  List<ProductoVista> _lista = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _buscar('');
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _buscar(String t) async {
-    final r = await widget.libro.buscarProductos(
-      t,
-      estados: {EstadoProducto.activo, EstadoProducto.pendienteVerificar},
-    );
-    if (mounted) {
-      setState(() => _lista = [
-        for (final p in r)
-          if (p.precioVenta != null && p.codigoOrigen != codigoVarios) p,
-      ]);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            TextField(
-              key: const Key('buscar_producto'),
-              controller: _ctrl,
-              autofocus: true,
-              style: const TextStyle(fontSize: 22),
-              decoration: const InputDecoration(
-                labelText: 'Buscar producto',
-                prefixIcon: Icon(Icons.search),
-              ),
-              onChanged: _buscar,
-            ),
-            Expanded(
-              child: ListView(
-                children: [
-                  for (final p in _lista)
-                    ListTile(
-                      key: Key('producto_${p.id}'),
-                      title: Text(p.nombre, style: const TextStyle(fontSize: 20)),
-                      trailing: Text(
-                        textoDesdeCentavos(p.precioVenta!),
-                        style: const TextStyle(fontSize: 20),
-                      ),
-                      onTap: () => Navigator.pop(context, p),
-                    ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar', style: TextStyle(fontSize: 20)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

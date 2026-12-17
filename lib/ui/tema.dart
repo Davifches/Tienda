@@ -1,13 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'piezas/estilo.dart';
+
 /// Letra algo grande (sin exagerar) y botones grandes: pantallas para la abuela.
 ThemeData temaTienda() {
   final base = ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B5E20)),
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: Estilo.azul,
+      primary: Estilo.azul,
+      onPrimary: Colors.white,
+      error: Estilo.deuda,
+    ),
+    scaffoldBackgroundColor: Estilo.fondo,
     useMaterial3: true,
   );
   final t = base.textTheme;
   return base.copyWith(
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Estilo.azul,
+      foregroundColor: Colors.white,
+    ),
     textTheme: t.copyWith(
       bodyLarge: t.bodyLarge?.copyWith(fontSize: 20),
       bodyMedium: t.bodyMedium?.copyWith(fontSize: 18),
