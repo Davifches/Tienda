@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
+import '../dinero/cajon.dart';
 import '../dinero/dinero.dart';
 import 'cobrar.dart';
 import 'cuenta_venta.dart';
@@ -255,11 +256,20 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
     final total = _venta.total();
     _cobradoCentavos = total;
     _grupoQr = null;
+    // Si no se sabe qué billetes hay, se cobra igual.
+    Cajon? cajon;
+    try {
+      cajon = await ref.read(libroProvider).cajonEstimado();
+    } catch (_) {
+      cajon = null;
+    }
+    if (!mounted || _venta.vacia) return null;
     return Navigator.push<FinCobro>(
       context,
       MaterialPageRoute<FinCobro>(
         builder: (_) => PantallaCobrar(
           totalCentavos: total,
+          cajon: cajon,
           anotar: _anotarVenta,
           anotarQr: () async {
             _grupoQr = await _anotarVenta(medio: MedioPago.qr);

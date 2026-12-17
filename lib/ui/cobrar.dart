@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../datos/libro.dart';
+import '../dinero/cajon.dart';
 import '../dinero/dinero.dart';
 import 'monto.dart';
+import 'piezas/aviso_caja.dart';
 import 'piezas/avisos.dart';
+import 'piezas/cajita.dart';
 import 'piezas/estilo.dart';
 
 /// Cómo terminó Cobrar. [justo] y [qr] no abren el vuelto.
@@ -32,6 +35,31 @@ void _avisarFallo(BuildContext context, Object e) {
   );
 }
 
+/// El aviso entra en la lista sin empujar «Venta en QR» fuera de la pantalla.
+bool _entraElAviso({
+  required double altoLista,
+  required int filas,
+  required double escala,
+  required bool qr,
+  required bool otro,
+  required bool falta,
+}) {
+  if (!altoLista.isFinite) return false;
+  final e = escala < 1 ? 1.0 : escala;
+  final altoBoton = e <= 1.35 ? 84.0 : 46 * e + 24;
+  var cuerpo = 16 + 36 * e + 12;
+  if (falta) cuerpo += 30 * e;
+  if (otro) {
+    cuerpo += 370;
+  } else {
+    cuerpo += filas * (altoBoton + 12);
+  }
+  if (qr) cuerpo += 92;
+  cuerpo += 88 + 18;
+  final aviso = 24 * e + 40;
+  return altoLista >= cuerpo + aviso;
+}
+
 /// «¿Con cuánto te paga?». Al tocar un billete que alcanza, anota la venta una sola vez.
 class PantallaCobrar extends StatefulWidget {
   const PantallaCobrar({
@@ -41,6 +69,7 @@ class PantallaCobrar extends StatefulWidget {
     required this.anular,
     this.anotarQr,
     this.anotarPago,
+    this.cajon,
   });
 
   final int totalCentavos;
@@ -56,6 +85,9 @@ class PantallaCobrar extends StatefulWidget {
 
   /// Anula ese grupo con el motivo fijo de «Me equivoqué».
   final Future<void> Function(String grupoId) anular;
+
+  /// La caja ANTES de esta venta. NULL = no se sabe: se cobra como siempre.
+  final Cajon? cajon;
 
   @override
   State<PantallaCobrar> createState() => _PantallaCobrarState();
@@ -98,6 +130,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
           builder: (_) => PantallaVuelto(
             totalCentavos: widget.totalCentavos,
             pagoCentavos: pago,
+            cajon: widget.cajon,
             alAnular: () => widget.anular(grupo),
             alCambiarPago: (nuevo) async {
               await widget.anotarPago?.call(grupo, nuevo);
@@ -157,7 +190,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
           Container(
             width: double.infinity,
             color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
             child: Column(
               children: [
                 const Text(
@@ -176,13 +209,35 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
                     ),
                   ),
                 ),
+                CajitaChica(key: const Key('cajita_chica'), cajon: widget.cajon),
               ],
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+            child: LayoutBuilder(
+              builder: (context, hueco) {
+                final textoAviso = avisoDeCaja(
+                  widget.cajon?.total,
+                  widget.cajon,
+                );
+                final filas = ((alcanzan.length + 1) / 2).ceil();
+                final mostrarAviso =
+                    textoAviso != null &&
+                    _entraElAviso(
+                      altoLista: hueco.maxHeight,
+                      filas: filas,
+                      escala: MediaQuery.textScalerOf(context).scale(1),
+                      qr: widget.anotarQr != null,
+                      otro: _otro,
+                      falta: _falta != null,
+                    );
+                return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               children: [
+                if (textoAviso != null && mostrarAviso) ...[
+                  AvisoCaja(key: const Key('aviso_caja'), texto: textoAviso),
+                  const SizedBox(height: 12),
+                ],
                 const Text(
                   '¿Con cuánto te paga?',
                   style: TextStyle(
@@ -191,7 +246,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
                     color: Estilo.textoOscuro,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
                 if (_falta != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -255,6 +310,8 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
                       : () => _cerrar(widget.totalCentavos),
                 ),
               ],
+                );
+              },
             ),
           ),
         ],
@@ -268,15 +325,16 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
         _boton(
           _billete(b),
           key: Key('billete_$b'),
-          alto: 80, // «Venta en QR» tiene que verse sin bajar, aun con letra grande
+          alto: 64, // la cajita y «Venta en QR» entran juntas en 360×800
           letra: 28,
+          abajo: widget.cajon == null ? null : _lineaVuelto(b),
           onPressed: _anotando ? null : () => _cerrar(b),
         ),
       _boton(
         'Otro monto',
         key: const Key('otro_monto'),
         lleno: false,
-        alto: 80,
+        alto: 64,
         onPressed: _anotando ? null : () => setState(() => _otro = true),
       ),
     ];
@@ -284,7 +342,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       children: [
         for (var i = 0; i < botones.length; i += 2)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 8),
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -304,6 +362,52 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
     );
   }
 
+  /// «vuelto Bs 47», o «sin cambio justo» si con esa plata no se puede.
+  Widget _lineaVuelto(int b) {
+    final caja = widget.cajon!;
+    final cambio = b - widget.totalCentavos;
+    final puede = darCon(
+      cambio,
+      juntar(caja.piezas, piezasDelPago(b, b)),
+    );
+    const chico = TextStyle(
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+      height: 1.05,
+    );
+    final linea = puede == null
+        ? Text.rich(
+            const TextSpan(
+              children: [
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: ExcludeSemantics(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: 4),
+                      child: Icon(
+                        Icons.warning_amber_rounded,
+                        size: 18,
+                        color: Estilo.deuda,
+                      ),
+                    ),
+                  ),
+                ),
+                TextSpan(text: 'sin cambio justo'),
+              ],
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: chico.copyWith(color: Estilo.deuda),
+          )
+        : Text(
+            'vuelto ${textoBs(cambio)}',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: chico,
+          );
+    return linea;
+  }
+
   Widget _boton(
     String texto, {
     Key? key,
@@ -312,6 +416,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
     Color? fondo,
     double alto = 96,
     double? letra,
+    Widget? abajo,
   }) {
     final estilo = FilledButton.styleFrom(
       backgroundColor: fondo ?? (lleno ? Colors.white : Colors.white),
@@ -323,15 +428,28 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       textStyle: TextStyle(
         fontSize: letra ?? (alto > 90 ? 28 : 24),
         fontWeight: FontWeight.w800,
+        height: 1.05,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: 6,
+        vertical: abajo == null ? 8 : 2,
+      ),
     );
     return FilledButton(
       key: key,
       style: estilo,
       onPressed: onPressed,
-      child: Text(texto, textAlign: TextAlign.center),
+      child: abajo == null
+          ? Text(texto, textAlign: TextAlign.center)
+          : Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(texto, textAlign: TextAlign.center),
+                abajo,
+              ],
+            ),
     );
   }
 }
@@ -344,6 +462,7 @@ class PantallaVuelto extends StatefulWidget {
     required this.pagoCentavos,
     required this.alAnular,
     this.alCambiarPago,
+    this.cajon,
   });
 
   final int totalCentavos;
@@ -352,6 +471,9 @@ class PantallaVuelto extends StatefulWidget {
 
   /// El cliente dio más plata para que el vuelto sea más fácil («me dio 3 más»). NULL = no se ofrece.
   final Future<void> Function(int recibidoCentavos)? alCambiarPago;
+
+  /// La caja ANTES de esta venta. NULL = las fichas salen como siempre.
+  final Cajon? cajon;
 
   @override
   State<PantallaVuelto> createState() => _PantallaVueltoState();
@@ -418,47 +540,86 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
     if (nuevo != null && mounted) await _cambiarPago(nuevo);
   }
 
-  Widget _ayudaCambio() {
-    final ideas = _pago == widget.pagoCentavos
-        ? vueltoMasFacil(widget.totalCentavos, _pago)
-        : const <({int pedir, int vuelto})>[];
-    Widget boton(String texto, Key clave, VoidCallback alTocar) => Padding(
+  List<({int pedir, int vuelto})> _ideas() {
+    if (widget.alCambiarPago == null || _pago != widget.pagoCentavos) {
+      return const [];
+    }
+    final caja = widget.cajon;
+    if (caja != null && _vueltoCentavos % 10 == 0) {
+      return [
+        for (final i in vueltoFacilConCaja(
+          widget.totalCentavos,
+          _pago,
+          caja.piezas,
+        ))
+          (pedir: i.pedir, vuelto: i.vuelto),
+      ];
+    }
+    return vueltoMasFacil(widget.totalCentavos, _pago);
+  }
+
+  Widget _botonIdea(
+    String texto,
+    Key clave,
+    VoidCallback alTocar, {
+    bool grande = false,
+  }) {
+    return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: OutlinedButton(
-        key: clave,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Estilo.azul,
-          minimumSize: const Size.fromHeight(64),
-          side: const BorderSide(color: Estilo.azul, width: 2),
-          textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
-        ),
-        onPressed: alTocar,
-        child: Text(texto, textAlign: TextAlign.center),
-      ),
+      child: grande
+          ? FilledButton(
+              key: clave,
+              style: FilledButton.styleFrom(
+                backgroundColor: Estilo.azul,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(80),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                textStyle: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: alTocar,
+              child: Text(texto, textAlign: TextAlign.center),
+            )
+          : OutlinedButton(
+              key: clave,
+              style: OutlinedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: Estilo.azul,
+                minimumSize: const Size.fromHeight(64),
+                side: const BorderSide(color: Estilo.azul, width: 2),
+                textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+              ),
+              onPressed: alTocar,
+              child: Text(texto, textAlign: TextAlign.center),
+            ),
     );
+  }
+
+  Widget _ayudaCambio(List<({int pedir, int vuelto})> ideas, {required bool ideasArriba}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 16),
-        const Text(
-          '¿No tenés ese cambio?',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
-        ),
-        for (final i in ideas)
-          boton(
-            'Me dio ${_corto(i.pedir)} más: le doy ${_corto(i.vuelto)}',
-            Key('me_dio_mas_${i.pedir}'),
-            () => _cambiarPago(_pago + i.pedir),
+        if (!ideasArriba)
+          const Text(
+            '¿No tenés ese cambio?',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
           ),
+        if (!ideasArriba)
+          for (final i in ideas)
+            _botonIdea(
+              'Me dio ${_corto(i.pedir)} más: le doy ${_corto(i.vuelto)}',
+              Key('me_dio_mas_${i.pedir}'),
+              () => _cambiarPago(_pago + i.pedir),
+            ),
         if (_pago != widget.pagoCentavos)
-          boton(
+          _botonIdea(
             'No, me dio solo ${_corto(widget.pagoCentavos)}',
             const Key('me_dio_lo_primero'),
             () => _cambiarPago(widget.pagoCentavos),
           ),
-        boton('Me dio otro monto', const Key('me_dio_otro'), _otroMonto),
+        _botonIdea('Me dio otro monto', const Key('me_dio_otro'), _otroMonto),
       ],
     );
   }
@@ -495,10 +656,23 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
   @override
   Widget build(BuildContext context) {
     final cambio = _vueltoCentavos;
-    final reparto = repartoVuelto(cambio);
+    final caja = widget.cajon;
+    final multiplo = cambio % 10 == 0;
+    final Map<int, int>? deCaja = caja != null && multiplo
+        ? darCon(
+            cambio,
+            juntar(caja.piezas, piezasDelPago(widget.pagoCentavos, _pago)),
+          )
+        : null;
+    // Si el vuelto no es múltiplo de 0,10, las fichas siguen como siempre.
+    final Map<int, int>? fichas = !multiplo || caja == null
+        ? repartoVuelto(cambio)
+        : deCaja;
+    final sinJusto = caja != null && multiplo && deCaja == null;
+    final ideas = _ideas();
     final piezas = <int>[
-      if (reparto != null)
-        for (final e in reparto.entries)
+      if (fichas != null)
+        for (final e in fichas.entries)
           for (var i = 0; i < e.value; i++) e.key,
     ];
     // La llave cuenta dentro de cada valor: vuelto_200_0, vuelto_200_1...
@@ -520,11 +694,11 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
               child: SafeArea(
                 bottom: false,
                 child: LayoutBuilder(
-                  builder: (context, caja) => SingleChildScrollView(
+                  builder: (context, hueco) => SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        minHeight: caja.maxHeight - 32,
+                        minHeight: hueco.maxHeight - 32,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -552,9 +726,11 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                           ),
                           if (piezas.isNotEmpty) ...[
                             const SizedBox(height: 8),
-                            const Text(
-                              'Por ejemplo',
-                              style: TextStyle(
+                            Text(
+                              caja != null && multiplo
+                                  ? 'Dale de tu caja'
+                                  : 'Por ejemplo',
+                              style: const TextStyle(
                                 fontSize: 20,
                                 color: Estilo.textoOscuro,
                               ),
@@ -574,7 +750,64 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                               ],
                             ),
                           ],
-                          if (widget.alCambiarPago != null) _ayudaCambio(),
+                          if (sinJusto) ...[
+                            const SizedBox(height: 12),
+                            const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 32,
+                                  color: Estilo.textoOscuro,
+                                ),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'En tu caja no hay ese cambio justo',
+                                    style: TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.2,
+                                      color: Estilo.textoOscuro,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (ideas.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 8),
+                                child: Text(
+                                  'Pedile que te pague con menos, o conseguí cambio.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.25,
+                                    color: Estilo.textoOscuro,
+                                  ),
+                                ),
+                              )
+                            else
+                              for (final i in ideas)
+                                _botonIdea(
+                                  'Me dio ${_corto(i.pedir)} más: le doy ${_corto(i.vuelto)}',
+                                  Key('me_dio_mas_${i.pedir}'),
+                                  () => _cambiarPago(_pago + i.pedir),
+                                  grande: true,
+                                ),
+                          ],
+                          const SizedBox(height: 12),
+                          Cajita(
+                            cajon: caja,
+                            // Sin cambio justo no se sabe con qué va a dar el vuelto: se muestra la de antes.
+                            entra: deCaja == null
+                                ? const {}
+                                : piezasDelPago(widget.pagoCentavos, _pago),
+                            sale: deCaja ?? const {},
+                          ),
+                          if (widget.alCambiarPago != null)
+                            _ayudaCambio(ideas, ideasArriba: sinJusto),
                           const SizedBox(height: 16),
                           Text(
                             'Te pagó ${textoDesdeCentavos(_pago)}',
