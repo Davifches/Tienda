@@ -1,3 +1,12 @@
+import java.util.Properties
+
+// Firma definitiva (D-19): vive en Documents/Tienda-firma, nunca en el repo.
+// Si no está, se usa la de prueba.
+val archivoFirma = File(System.getProperty("user.home"), "Documents/Tienda-firma/key.properties")
+val firma = Properties().apply {
+    if (archivoFirma.exists()) archivoFirma.inputStream().use { load(it) }
+}
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -29,11 +38,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (archivoFirma.exists()) {
+            create("definitiva") {
+                storeFile = file(firma.getProperty("storeFile"))
+                storePassword = firma.getProperty("storePassword")
+                keyAlias = firma.getProperty("keyAlias")
+                keyPassword = firma.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(
+                if (archivoFirma.exists()) "definitiva" else "debug",
+            )
         }
     }
 }
