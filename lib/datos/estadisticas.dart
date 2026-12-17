@@ -315,11 +315,12 @@ class Estadisticas {
 
   /// Total de cada filtro del historial (sin las anuladas): todo, billetes, qr, fiado.
   /// «Todo» es lo VENDIDO: no suma los cobros de fiado (esa plata ya se había contado al fiar) ni la
-  /// «Deuda de antes» (no es una venta). Los otros filtros muestran lo que entró de cada forma.
+  /// deuda vieja (del cuaderno): esa no suma en ningún filtro. Los otros filtros muestran lo que entró de cada forma.
   static Map<String, int> totalesPorForma(List<VentaHistorial> ventas) {
     final t = {'todo': 0, 'billetes': 0, 'qr': 0, 'fiado': 0};
     for (final v in ventas.where((v) => !v.anulada)) {
-      if (!v.esCobro && !v.deudaDeAntes) t['todo'] = t['todo']! + v.totalCentavos;
+      if (v.deudaDeAntes) continue;
+      if (!v.esCobro) t['todo'] = t['todo']! + v.totalCentavos;
       t[v.forma] = t[v.forma]! + v.totalCentavos;
     }
     return t;
