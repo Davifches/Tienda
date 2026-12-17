@@ -86,7 +86,7 @@ Hoja _porTramo(
 Future<Hoja> _productos(Estadisticas est, int desde, int hasta) async {
   final filas = await est.db
       .customSelect(
-        'SELECT p.nombre, p.codigo_origen, '
+        'SELECT p.id, p.nombre, p.codigo_origen, '
         "sum(CASE WHEN v.tipo <> 'consumo_propio' THEN v.cantidad ELSE 0 END) AS unidades, "
         "sum(CASE WHEN v.tipo <> 'consumo_propio' THEN v.monto_centavos ELSE 0 END) AS plata, "
         "sum(CASE WHEN v.tipo = 'consumo_propio' THEN v.cantidad ELSE 0 END) AS casa "
@@ -102,9 +102,32 @@ Future<Hoja> _productos(Estadisticas est, int desde, int hasta) async {
         ],
       )
       .get();
-  var unidades = 0, plata = 0, casa = 0;
+  // Lo nuevo (estante, precio, forma de pago, primera y última venta) sale de «vendidoEntre»,
+  // la misma cuenta que usa la pantalla. «Otra cosa» no tiene id ahí: se une por su código.
+  final productos = {
+    for (final p in await est.libro.buscarProductos('')) p.id: p,
+  };
+  final vendido = {
+    for (final v in await est.vendidoEntre(desde, hasta))
+      v.productoId ?? codigoVarios: v,
+  };
+  String hora(int ms) {
+    final d = _fecha(ms);
+    return '${_dia(d)} ${_dos(d.hour)}:${_dos(d.minute)}';
+  }
+
+  var unidades = 0, plata = 0, casa = 0, bill = 0, qr = 0, fiado = 0;
   final lineas = <List<Object>>[];
   for (final f in filas) {
+    final id = f.read<String>('id');
+    final v =
+        vendido[f.read<String?>('codigo_origen') == codigoVarios
+            ? codigoVarios
+            : id];
+    final ficha = productos[id];
+    bill += v?.billetesCentavos ?? 0;
+    qr += v?.qrCentavos ?? 0;
+    fiado += v?.fiadoCentavos ?? 0;
     final u = f.read<int>('unidades'),
         p = f.read<int>('plata'),
         c = f.read<int>('casa');
@@ -116,15 +139,132 @@ Future<Hoja> _productos(Estadisticas est, int desde, int hasta) async {
       u,
       Plata(p),
       c,
+      ficha?.estante ?? '',
+      if (ficha?.precioVenta case final precio?) Plata(precio) else '',
+      Plata(v?.billetesCentavos ?? 0),
+      Plata(v?.qrCentavos ?? 0),
+      Plata(v?.fiadoCentavos ?? 0),
+      v == null ? '' : hora(v.primeraFecha),
+      v == null ? '' : hora(v.ultimaFecha),
     ]);
   }
   return Hoja(
     'Productos',
-    [34, 20, 14, 24],
+    [34, 20, 14, 24, 16, 16, 18, 14, 14, 18, 18],
     [
-      ['Producto', 'Unidades vendidas', 'Sumó (Bs)', 'Para la casa (unidades)'],
+      [
+        'Producto',
+        'Unidades vendidas',
+        'Sumó (Bs)',
+        'Para la casa (unidades)',
+        'Estante',
+        'Precio actual (Bs)',
+        'En billetes (Bs)',
+        'Por QR (Bs)',
+        'Fiado (Bs)',
+        'Primera venta del mes',
+        'Última venta del mes',
+      ],
       ...lineas,
-      ['Total', unidades, Plata(plata), casa],
+      [
+        'Total',
+        unidades,
+        Plata(plata),
+        casa,
+        '',
+        '',
+        Plata(bill),
+        Plata(qr),
+        Plata(fiado),
+        '',
+        '',
+      ],
+    ],
+  );
+}
+
+/// Un renglón por día y producto, con la misma cuenta que «Productos» (vendidoEntre día por día).
+Future<Hoja> _vendidoPorDia(Estadisticas est, int anio, int mes) async {
+  final ultimo = DateTime(anio, mes + 1, 0).day;
+  var cant = 0, total = 0, bill = 0, qr = 0, fiado = 0;
+  final lineas = <List<Object>>[];
+  for (var d = 1; d <= ultimo; d++) {
+    final desde = DateTime(anio, mes, d).millisecondsSinceEpoch;
+    final hasta = DateTime(anio, mes, d + 1).millisecondsSinceEpoch;
+    for (final v in await est.vendidoEntre(desde, hasta)) {
+      cant += v.cantidad;
+      total += v.centavos;
+      bill += v.billetesCentavos;
+      qr += v.qrCentavos;
+      fiado += v.fiadoCentavos;
+      lineas.add([
+        _dia(DateTime(anio, mes, d)),
+        v.productoId == null ? 'Otra cosa' : v.nombre,
+        v.cantidad,
+        Plata(v.centavos),
+        Plata(v.billetesCentavos),
+        Plata(v.qrCentavos),
+        Plata(v.fiadoCentavos),
+      ]);
+    }
+  }
+  return Hoja(
+    'Vendido por día',
+    [12, 34, 10, 14, 16, 12, 12],
+    [
+      [
+        'Día',
+        'Producto',
+        'Cantidad',
+        'Total (Bs)',
+        'En billetes (Bs)',
+        'Por QR (Bs)',
+        'Fiado (Bs)',
+      ],
+      ...lineas,
+      ['Total', '', cant, Plata(total), Plata(bill), Plata(qr), Plata(fiado)],
+    ],
+  );
+}
+
+/// Un renglón por conteo de caja: solo lo que ella contó. Sin conteo por billete, esas celdas quedan vacías.
+Future<Hoja> _caja(Estadisticas est, int desde, int hasta) async {
+  String plataTexto(int c) => Plata(c).numero;
+  final lineas = <List<Object>>[];
+  for (final c in await est.libro.conteosCajaEntre(desde, hasta)) {
+    final d = _fecha(c.fecha);
+    final dif = c.diferencia;
+    lineas.add([
+      '${_dia(d)} ${_dos(d.hour)}:${_dos(d.minute)}',
+      switch (c.momento) {
+        MomentoCaja.abrir => 'Abrir',
+        MomentoCaja.cerrar => 'Cerrar',
+        MomentoCaja.otro => 'Otro conteo',
+        null => 'Sin anotar',
+      },
+      Plata(c.centavos),
+      if (c.deberiaHaber case final debe?) Plata(debe) else '',
+      if (dif != null) Plata(dif) else '',
+      dif == null ? '' : (dif < 0 ? 'Falta' : (dif > 0 ? 'Sobra' : 'Cuadra')),
+      for (final den in denominacionesCentavos)
+        c.billetes.isEmpty ? '' : (c.billetes[den] ?? 0),
+    ]);
+  }
+  return Hoja(
+    'Caja',
+    [18, 14, 14, 18, 16, 12, ...denominacionesCentavos.map((_) => 12)],
+    [
+      [
+        'Fecha y hora',
+        'Momento',
+        'Contado (Bs)',
+        'Debería haber (Bs)',
+        'Diferencia (Bs)',
+        'Resultado',
+        for (final den in denominacionesCentavos)
+          '${den >= 1000 ? 'Billetes' : 'Monedas'} de ${plataTexto(den).replaceAll(RegExp(r'\.00$'), '')}',
+      ],
+      ...lineas,
     ],
   );
 }
@@ -256,6 +396,8 @@ Future<List<int>> armarExcelMes(Estadisticas est, int anio, int mes) async {
         return '$a/$mes al $b/$mes';
       }),
       await _productos(est, desde, hasta),
+      await _vendidoPorDia(est, anio, mes),
+      await _caja(est, desde, hasta),
       await _fiado(est, hasta),
       await _anotaciones(est, desde, hasta),
     ]);

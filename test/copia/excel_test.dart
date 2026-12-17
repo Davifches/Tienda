@@ -104,13 +104,15 @@ void main() {
   tearDown(() => db.close());
 
   test(
-    'las cinco hojas, y los totales coinciden con Cómo va y el historial',
+    'las siete hojas, y los totales coinciden con Cómo va y el historial',
     () async {
       final x = leer(await armarExcelMes(est, 2026, 12));
       expect(x.keys, [
         'Por día',
         'Por semana',
         'Productos',
+        'Vendido por día',
+        'Caja',
         'Fiado',
         'Anotaciones',
       ]);
@@ -153,16 +155,118 @@ void main() {
     'productos: unidades y plata; lo de la casa aparte; la suma es el total',
     () async {
       final p = leer(await armarExcelMes(est, 2026, 12))['Productos']!;
-      expect(p[0], [
+      expect(p[0].sublist(0, 4), [
         'Producto',
         'Unidades vendidas',
         'Sumó (Bs)',
         'Para la casa (unidades)',
       ]);
-      expect(p[1], ['Arroz <1 kg> & más', '3', '30.30', '0']);
-      expect(p[2], ['Otra cosa', '1', '5.50', '0']);
-      expect(p[3], ['Pan', '3', '1.05', '4']);
-      expect(p.last, ['Total', '7', '36.85', '4']);
+      expect(p[1].sublist(0, 4), ['Arroz <1 kg> & más', '3', '30.30', '0']);
+      expect(p[2].sublist(0, 4), ['Otra cosa', '1', '5.50', '0']);
+      expect(p[3].sublist(0, 4), ['Pan', '3', '1.05', '4']);
+      expect(p.last.sublist(0, 4), ['Total', '7', '36.85', '4']);
+    },
+  );
+
+  test('productos: precio, forma de pago y primera/última venta', () async {
+    final p = leer(await armarExcelMes(est, 2026, 12))['Productos']!;
+    expect(p[0].sublist(4), [
+      'Estante',
+      'Precio actual (Bs)',
+      'En billetes (Bs)',
+      'Por QR (Bs)',
+      'Fiado (Bs)',
+      'Primera venta del mes',
+      'Última venta del mes',
+    ]);
+    expect(p[1].sublist(4), [
+      '',
+      '10.10',
+      '30.30',
+      '0.00',
+      '0.00',
+      '01/12/2026 00:00',
+      '01/12/2026 00:00',
+    ]);
+    expect(p[2].sublist(4, 9), ['', '', '0.00', '5.50', '0.00']);
+    expect(p[3].sublist(4), [
+      '',
+      '0.35',
+      '0.00',
+      '0.00',
+      '1.05',
+      '09/12/2026 10:00',
+      '09/12/2026 10:00',
+    ]);
+    expect(p.last.sublist(6, 9), ['30.30', '5.50', '1.05']);
+  });
+
+  test(
+    'vendido por día: un renglón por día y producto; suma igual a Productos',
+    () async {
+      final x = leer(await armarExcelMes(est, 2026, 12));
+      final v = x['Vendido por día']!;
+      expect(v[0], [
+        'Día',
+        'Producto',
+        'Cantidad',
+        'Total (Bs)',
+        'En billetes (Bs)',
+        'Por QR (Bs)',
+        'Fiado (Bs)',
+      ]);
+      expect(v.sublist(1, v.length - 1).map((f) => [f[0], f[1], f[2]]), [
+        ['01/12/2026', 'Arroz <1 kg> & más', '3'],
+        ['01/12/2026', 'Otra cosa', '1'],
+        ['09/12/2026', 'Pan', '3'],
+      ]);
+      final total = v
+          .sublist(1, v.length - 1)
+          .fold(0, (s, f) => s + centavos(f[3]));
+      expect(total, centavos(v.last[3]));
+      expect(total, centavos(x['Productos']!.last[2]));
+    },
+  );
+
+  test(
+    'caja: un renglón por conteo, billetes vacíos si no se contó por billete',
+    () async {
+      ahora = t(12, 10, 8);
+      await libro.registrarConteoCaja(
+        10000,
+        momento: MomentoCaja.abrir,
+        billetes: {5000: 1, 1000: 5},
+      );
+      ahora = t(12, 10, 20);
+      await libro.registrarConteoCaja(11000);
+      final c = leer(await armarExcelMes(est, 2026, 12))['Caja']!;
+      expect(c, hasLength(3));
+      expect(c[0].sublist(0, 6), [
+        'Fecha y hora',
+        'Momento',
+        'Contado (Bs)',
+        'Debería haber (Bs)',
+        'Diferencia (Bs)',
+        'Resultado',
+      ]);
+      expect(c[0].length, 6 + 11);
+      expect(c[1].sublist(0, 3), ['10/12/2026 08:00', 'Abrir', '100.00']);
+      expect(c[1].sublist(6), [
+        '0',
+        '0',
+        '1',
+        '0',
+        '5',
+        '0',
+        '0',
+        '0',
+        '0',
+        '0',
+        '0',
+      ]);
+      expect(c[2].sublist(0, 3), ['10/12/2026 20:00', 'Sin anotar', '110.00']);
+      expect(c[2].sublist(6).every((e) => e.isEmpty), isTrue);
+      expect(['Falta', 'Sobra', 'Cuadra', ''], contains(c[2][5]));
     },
   );
 
