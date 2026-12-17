@@ -33,3 +33,8 @@ Pedido del dueño (16-dic): que diga qué se vende más, **cuánto comprar** de 
 - Pruebas con números hechos a mano: promedio, agotado, anulado, producto nuevo, sin conteo, negativo.
 - Simulación con ventas que suben, bajan, por temporada y con olvidos.
 - Con ventas reales, después de 4 semanas: el boletín. Meta propuesta: que falte producto en menos de 1 de cada 10 semanas, y siempre mejor que repetir lo vendido la semana pasada.
+
+## Agregado el 17-dic (dueño)
+- Desde la [[Beta 2.5]] ya se anotan los pedidos y lo que llega, con fecha. Es la base para este plan.
+- **Vencimientos:** cuando pedidos e inventario estén controlados, después de un mes de ventas. La app sabe qué pidió y cuándo llegó, y calcula cuándo vence según lo que dura cada producto. Regla 8: la duración investigada es un «más o menos»; la fecha del envase manda.
+- Orden: un mes anotando → cuánto pedir → vencimientos.
