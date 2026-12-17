@@ -56,7 +56,13 @@ class _MainAppState extends ConsumerState<MainApp> {
     return MaterialApp(
       builder: (context, hijo) => Column(
         children: [
-          Expanded(child: hijo ?? const SizedBox()),
+          // La letra de la app ya es grande: crece hasta 150 % y nada se sale de la pantalla.
+          Expanded(
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: hijo ?? const SizedBox(),
+            ),
+          ),
           if (carga.isLoading)
             const Material(
               color: Color(0xFFFFD21F),

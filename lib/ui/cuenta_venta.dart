@@ -224,7 +224,8 @@ class _Renglon extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                FittedBox(
+                Flexible(
+                  child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     textoDesdeCentavos(montoLinea(precio, cantidad)),
@@ -232,6 +233,7 @@ class _Renglon extends StatelessWidget {
                       fontSize: 24,
                       fontWeight: FontWeight.w800,
                     ),
+                  ),
                   ),
                 ),
               ],
@@ -252,8 +254,12 @@ class _Renglon extends StatelessWidget {
                   ),
                 ),
                 _redondo('+', 'Agregar uno de ${producto.nombre}', onSumar),
-                const Spacer(),
-                TextButton(
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: TextButton(
                   style: TextButton.styleFrom(
                     foregroundColor: Estilo.deuda,
                     minimumSize: const Size(64, 60),
@@ -264,6 +270,9 @@ class _Renglon extends StatelessWidget {
                     child: const Text(
                       'Sacar',
                       style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                      ),
                     ),
                   ),
                 ),

@@ -9,7 +9,7 @@ Empezar por esta nota y abrir solo lo de la tarea:
 
 | Tarea | Leer |
 |---|---|
-| **Lo que toca ahora (16-dic)** | [[Encargo beta 2.3]] |
+| **Lo que toca ahora (16-dic)** | Probar la [[Beta 2.3]] (viene de [[Encargo beta 2.3]]) |
 | Pedidos y estadísticas (después de la 2.3) | [[Plan pedidos]] |
 | Entender qué quiere el dueño | [[Resumen del chat origen]] |
 | Saber qué sigue | [[Pendientes]] y el buzón |

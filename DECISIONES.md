@@ -83,6 +83,12 @@ Plan: `boveda-tienda/Plan de la beta 2.md`. Nivel D (criterio propio) salvo los 
 - **D-43** Estadísticas y consejo de compra se guían por lo vendido. El stock viejo no se carga (lo dijo el dueño); se ofrece contar 5 productos por semana y se puede saltar.
 - **D-44** Reemplaza la parte de confirmar de D-42, por pedido de la abuela (cobra con Yape): la app no muestra ni genera QR y no pide confirmación. Solo «Venta en QR», que se ve en el historial y no suma a los billetes.
 - **D-39** Facturas de compra en la beta 3. El QR oficial trae NIT del emisor, CUF y número, no el total. Solo 87 de las 244 páginas escaneadas son facturas: la carga a mano y con foto es obligatoria, el QR ayuda. La app no guarda la clave del SIAT. Leer la página del SIN de forma automática: NO VERIFICADO.
+- **D-45** Fiado (beta 2.3): cada pago guarda a qué fiado se aplicó (tabla `cobro_fiados`, solo-agregar, esquema 6). Un fiado «No me acuerdo» se guarda con la fecha marcada para revisar, no cuenta como venta de ningún día y se cobra primero. Al anular un fiado ya pagado se pregunta: «Le devolví la plata» o «Queda a su favor».
+- **D-46** La venta a medias se guarda en un archivo del teléfono con su UUID: volver atrás o cerrar la app no la borra, y la misma venta no se anota dos veces.
+- **D-47** Copias: la completa es un zip con cuentas y fotos, y se puede restaurar desde un archivo de afuera. Además hay una copia diaria de las cuentas en el teléfono (quedan 14). Un Excel por mes, solo para leer.
+- **D-48** Sin actualización automática ni versiones en GitHub: lo decidió el dueño. El APK se pasa por el chat.
+- **D-49** «Alcanza para N días»: días de historia de cada producto, desde su primera venta o llegada, mínimo 7 y máximo 14. Con menos de 7 avisa que es aproximado. El consejo de compra de verdad es [[Plan pedidos]], para la versión siguiente.
+- **D-50** La letra crece con el teléfono hasta 150 % (130 % en los botones de Vender y en La cuenta), porque la de la app ya es grande y más la saca de la pantalla.
 
 ## Pendientes / no verificados
 - Búsqueda en X: no estuvo disponible para la sesión de Grok. Nada de X está verificado.
