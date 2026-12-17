@@ -85,6 +85,11 @@ Plan: `boveda-tienda/Historial/Plan de la beta 2.md`. Nivel D (criterio propio) 
 - **D-51** Reparto del trabajo (dueño, 17-dic): cerca de 70 % Grok y 30 % Claude. Claude se queda con esquema, plata, revisión y unión.
 - **D-52** Caja (dueño, 17-dic): se abre a la mañana y se cierra a la noche, contando por billete y moneda. La app dice cuánto debería haber, la abuela cuenta y se comparan; la app nunca corrige sola.
 - **D-53** Cobrar pasa siempre por la factura (dueño, 17-dic).
+- **D-54** (17-dic, beta 2.4) Al fiar desde Vender también se pasa por la factura (extiende D-53).
+- **D-55** Conteos de caja con momento (abrir, cerrar, otro) y billetes contados (esquema v7). «Debería haber» se calcula, nunca se guarda. Los conteos viejos quedan sin momento.
+- **D-56** Lo pasado del cuaderno se reconoce por la nota «Del cuaderno»: suma a la deuda, no a lo vendido, ni a la caja, ni baja el stock.
+- **D-57** (provisional) Anular una venta en billetes anterior a un conteo no mueve «Debería haber», y el conteo viejo se recalcula: la app no sabe si se devolvió la plata o fue un error al anotar. Pide contar de nuevo y ese conteo manda. Hallazgo 2 de `tareas/resultados/32-revision-beta24.md`.
+- **D-58** Grok corre `flutter test` y `flutter analyze` en su carpeta (`--allow "Bash(flutter test*)"`, sin git). Un comando rechazado corta la corrida: decírselo en cada pedido.
 - **D-39** Facturas de compra en la beta 3. El QR oficial trae NIT del emisor, CUF y número, no el total. Solo 87 de las 244 páginas escaneadas son facturas: la carga a mano y con foto es obligatoria, el QR ayuda. La app no guarda la clave del SIAT. Leer la página del SIN de forma automática: NO VERIFICADO.
 - **D-45** Fiado (beta 2.3): cada pago guarda a qué fiado se aplicó (tabla `cobro_fiados`, solo-agregar, esquema 6). Un fiado «No me acuerdo» se guarda con la fecha marcada para revisar, no cuenta como venta de ningún día y se cobra primero. Al anular un fiado ya pagado se pregunta: «Le devolví la plata» o «Queda a su favor».
 - **D-46** La venta a medias se guarda en un archivo del teléfono con su UUID: volver atrás o cerrar la app no la borra, y la misma venta no se anota dos veces.

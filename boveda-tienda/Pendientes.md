@@ -5,8 +5,10 @@
 - [x] Guardar los archivos del catálogo (15-dic, los 8 completos)
 - [x] Subirlos al repo privado `Tiendiita` (15-dic)
 - [x] Probar la [[Beta 2.3]] (17-dic). Lo que encontró: [[Encargo beta 2.4]]
-- [ ] Abrir el chat nuevo con [[Abrir chat nuevo (beta 2.4)]]
-- [ ] Probar la beta 2.4
+- [x] Abrir el chat nuevo con [[Abrir chat nuevo (beta 2.4)]]
+- [ ] Probar la [[Beta 2.4]]
+- [ ] Correr `herramientas\crear-firma.ps1` (firma definitiva) y copiar `Documents\Tienda-firma` a un USB
+- [ ] Confirmar los 9 nombres en duda (lista en [[Beta 2.4]])
 - [ ] Decir que sí a la firma definitiva (D-19). Recomendado: que Operaciones cree la clave en la laptop y el dueño guarde una copia en un USB. No frena nada hasta usar datos reales
 - [ ] Preguntarle a la abuela: si cobra con QR, a quién le debe y quién le debe hoy (para la beta 3)
 - [x] Probar el QR de una factura: el dueño dice que funciona (15-dic). Qué datos muestra la página: sin confirmar
