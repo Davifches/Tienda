@@ -24,3 +24,5 @@ Ojo: `sdkmanager.bat` en Git Bash no acepta `;` en los nombres: usar `ndk/28.2.1
 - ~~Poner los archivos originales~~ **Hecho el 15-dic:** los 8 están en `datos/originales/` (git la ignora). Falta limpiarlos e importarlos. Guía: `boveda-tienda/Catálogo - qué hay en cada archivo.md`.
 - En la próxima sesión en la nube, elegir el entorno «Tienda» (instala Flutter solo).
 - Revisar `/usage` en Grok: la Tarea 0 corrió con un modelo de terceros dentro de Grok Build.
+
+**Nota (17-dic, sesión en la nube, sin Flutter):** lo de la 2.3 (A Vender, B Fiado, C Fotos, D Copia y Excel) ya está hecho en la laptop (404 pruebas OK según el chat). Falta probar el APK en celular, la pantalla para resolver fechas dudosas y la revisión de errores solo-lectura. Aquí no hay Flutter, no se tocó código.
