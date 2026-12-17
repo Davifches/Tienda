@@ -574,6 +574,32 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                               ],
                             ),
                           ],
+                          const SizedBox(height: 16),
+                          Text(
+                            'Te pagó ${textoDesdeCentavos(_pago)}',
+                            key: const Key('te_pago'),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              color: Estilo.textoOscuro,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Era ${textoDesdeCentavos(widget.totalCentavos)}',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              color: Estilo.textoOscuro,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Venta anotada. Entraron ${textoDesdeCentavos(widget.totalCentavos)} a la caja.',
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                              color: Estilo.cobrar,
+                            ),
+                          ),
                           if (widget.alCambiarPago != null) _ayudaCambio(),
                         ],
                       ),
@@ -591,32 +617,6 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Te pagó ${textoDesdeCentavos(_pago)}',
-                        key: const Key('te_pago'),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          color: Estilo.textoOscuro,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Era ${textoDesdeCentavos(widget.totalCentavos)}',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          color: Estilo.textoOscuro,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Venta anotada. Entraron ${textoDesdeCentavos(widget.totalCentavos)} a la caja.',
-                        style: const TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w700,
-                          color: Estilo.cobrar,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
                       FilledButton(
                         key: const Key('siguiente_venta'),
                         style: FilledButton.styleFrom(
