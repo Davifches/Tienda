@@ -11,6 +11,7 @@ App: `Documents\Tienda-apk\tienda-beta2.4.apk`, versión 0.2.4+6. Pedido: [[Enca
 - «Ver todo lo que vendiste» y Qué comprar con foto.
 - Productos con su foto.
 - Excel con «Vendido por día» y «Caja».
+- **Pedido al ver las fotos (17-dic, tarde):** el vuelto queda anotado y ayuda cuando no hay cambio («Me dio Bs 3 más: le doy Bs 50»). Deuda vieja y Anotar un fiado aceptan varios productos juntos, como una factura. Caja de hoy con fecha, hora de apertura, billetes y abierto o cerrado.
 
 ## Lo que no había pedido
 - Resumen del día al cerrar la caja. «Hoy vendiste» en Inicio.
@@ -20,7 +21,7 @@ App: `Documents\Tienda-apk\tienda-beta2.4.apk`, versión 0.2.4+6. Pedido: [[Enca
 - Toda la app en azul y blanco. Palabras más simples. Nombres sin «por confirmar».
 
 ## Cómo se revisó
-Grok hizo las pantallas y dos revisiones (`tareas/resultados/32-revision-beta24.md` y `33-revision-pantallas.md`). Sonnet hizo la base de datos y el Excel. Dirección revisó, corrigió y unió. La base real del dueño pasó de la versión 6 a la 7 sin perder filas ni cambiar saldos.
+Grok hizo las pantallas y dos revisiones (`tareas/resultados/32-revision-beta24.md` y `33-revision-pantallas.md`). Sonnet hizo la base de datos y el Excel. Dirección revisó, corrigió y unió. La base real del dueño pasó de la versión 6 a la 8 sin perder filas ni cambiar saldos.
 **NO VERIFICADO en un teléfono:** nada de esta versión se probó todavía en un celular.
 
 ## Productos con el nombre en duda (para el dueño)
