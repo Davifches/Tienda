@@ -5,7 +5,9 @@ import '../datos/estadisticas.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'monto.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
+import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
 import 'vender.dart' show pedirTexto;
 
@@ -59,11 +61,13 @@ Color _color(String forma) => switch (forma) {
 /// El monto suelto se guarda con el producto reservado «Varios»: a ella se le dice como en Vender.
 bool _esSuelto(LineaHistorial l) => l.producto == 'Varios';
 
-String _nombre(LineaHistorial l) => _esSuelto(l) ? 'Otra cosa' : l.producto;
+String _nombre(LineaHistorial l) =>
+    _esSuelto(l) ? 'Otra cosa' : nombreVisible(l.producto);
 
 String _titulo(VentaHistorial v) {
   if (v.esCobro) return 'Me pagó ${v.cuenta ?? 'fiado'}';
   final resto = v.lineas.length - 1;
+  if (v.deudaDeAntes && v.lineas.every(_esSuelto)) return 'Deuda de antes';
   final primero = _nombre(v.lineas.first);
   return resto == 0 ? primero : '$primero y $resto más';
 }
@@ -530,10 +534,8 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
     final libro = ref.read(libroProvider);
     final motivo = await pedirTexto(context, '¿Por qué se anula?', 'Anular');
     if (motivo == null || motivo.trim().isEmpty || !mounted) return;
-    final avisos = ScaffoldMessenger.of(context);
-    void decir(String texto) => avisos.showSnackBar(
-      SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-    );
+    void decir(String texto, {TipoAviso tipo = TipoAviso.bien}) =>
+        avisar(context, texto, tipo: tipo);
     try {
       // La clave es el grupo de la venta o, si es vieja o un cobro, el id del movimiento.
       final movimientos = await libro.movimientosEntre(v.fecha, v.fecha + 1);
@@ -544,7 +546,10 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
       }
     } catch (e) {
       // Ya estaba anulada (por ejemplo, desde Caja): la base no deja anular dos veces.
-      decir(e is ReglaRota ? e.mensaje : 'Eso ya está anulado.');
+      decir(
+        e is ReglaRota ? e.mensaje : 'Eso ya está anulado.',
+        tipo: TipoAviso.error,
+      );
       if (mounted) Navigator.pop(context, false);
       return;
     }
@@ -687,7 +692,9 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
             ),
           ),
           onPressed: _anular,
-          child: Text(v.esCobro ? 'Anular este pago' : 'Anular esta venta'),
+          child: Text(
+            v.esCobro ? 'Anular este pago' : 'Me equivoqué: deshacer esta venta',
+          ),
         ),
       ),
     ),

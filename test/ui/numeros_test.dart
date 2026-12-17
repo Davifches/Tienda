@@ -1,4 +1,4 @@
-// «Cómo va la tienda», «Qué comprar», «Contar 5» y el ofrecimiento semanal de Inicio.
+// «Cómo va la tienda», «Qué comprar» y «Repasar cantidades».
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +13,7 @@ import 'package:tienda/ui/numeros.dart';
 import 'package:tienda/ui/piezas/anillo_stock.dart';
 import 'package:tienda/ui/piezas/estilo.dart';
 import 'package:tienda/ui/producto.dart';
+import 'package:tienda/ui/vender.dart';
 import 'package:tienda/ui/proveedores.dart';
 import 'package:tienda/ui/tema.dart';
 
@@ -160,7 +161,7 @@ void main() {
     await abrir(tester, const PantallaComprar());
     expect(find.textContaining('No hay ventas anotadas'), findsOneWidget);
     await abrir(tester, const PantallaContar());
-    expect(texto(tester, 'contar_final'), contains('No hay nada para contar'));
+    expect(texto(tester, 'contar_final'), 'Por hoy está bien');
   });
 
   testWidgets('menos que antes se dice con palabras, no solo en rojo', (
@@ -249,15 +250,14 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Vendiste 28 esta semana. Fijate si queda.'),
+      find.text('Vendiste 28 esta semana'),
       findsOneWidget,
     );
     expect(
       find.text('Salió más de lo contado. Contá de nuevo.'),
       findsOneWidget,
     );
-    expect(find.text('3'), findsOneWidget); // en el anillo de la leche
-    expect(find.text('?'), findsNWidgets(2));
+    expect(find.text('?'), findsNothing);
     expect(find.text('0'), findsNothing);
 
     await tester.tap(find.text('Leche'));
@@ -276,7 +276,7 @@ void main() {
     );
     await abrir(tester, const PantallaComprar());
     expect(
-      find.text('Vendiste 6 en 14 días. Fijate si queda.'),
+      find.text('Vendiste 6 en 14 días'),
       findsOneWidget,
     );
   });
@@ -325,7 +325,7 @@ void main() {
     },
   );
 
-  testWidgets('Contar 5: contar, saltar, escribir y terminar', (tester) async {
+  testWidgets('Repasar cantidades: contar, después y terminar', (tester) async {
     late List<String> ids;
     await tester.runAsync(() async {
       ids = await seis();
@@ -336,11 +336,15 @@ void main() {
       );
     });
     await abrir(tester, const PantallaInicio());
-    expect(find.text('¿Contamos 5 productos?'), findsOneWidget);
+    expect(
+      find.text('Te conviene contar P6: vendiste 6 esta semana'),
+      findsOneWidget,
+    );
     await tocar(tester, 'inicio_contar');
-    expect(texto(tester, 'contar_avance'), startsWith('Producto 1 de 5.'));
+    expect(texto(tester, 'contar_frase'), contains('la P6: vendiste 6'));
 
     // P6, sin contar: «?» y no se puede anotar sin decir cuántos.
+    await tocar(tester, 'contar_este');
     expect(find.text('P6'), findsOneWidget);
     expect(texto(tester, 'cantidad'), '?');
     await tocar(tester, 'anotar_conteo');
@@ -355,7 +359,8 @@ void main() {
     expect(await tester.runAsync(() => libro.stock(ids[5])), 24);
 
     // P5: quedan 12 − 5 = 7. Arranca en «?» hasta que ella acepta el cálculo.
-    expect(find.text('P5'), findsOneWidget);
+    expect(texto(tester, 'contar_frase'), contains('la P5: vendiste 5'));
+    await tocar(tester, 'contar_este');
     expect(texto(tester, 'cantidad'), '?');
     expect(find.text('Sí, hay 7'), findsOneWidget);
     await tocar(tester, 'aceptar_calculo');
@@ -365,84 +370,100 @@ void main() {
     await tocar(tester, 'anotar_conteo');
     expect(await tester.runAsync(() => libro.stock(ids[4])), 6);
 
-    // P4: saltado, sigue sin contar.
-    await tocar(tester, 'saltar');
+    // P4: Después, sigue sin contar.
+    expect(texto(tester, 'contar_frase'), contains('la P4'));
+    await tocar(tester, 'despues_contar');
     expect(await tester.runAsync(() => libro.stock(ids[3])), isNull);
 
     // P3: no queda ninguno. Es un 0 que dijo ella.
+    await tocar(tester, 'contar_este');
     await tocar(tester, 'uno_menos');
     expect(find.text('No queda ninguno'), findsOneWidget);
     await tocar(tester, 'anotar_conteo');
     expect(await tester.runAsync(() => libro.stock(ids[2])), 0);
 
-    await tocar(tester, 'saltar');
-    expect(texto(tester, 'contar_final'), 'Listo. Contaste 3 productos.');
-    await tocar(tester, 'listo');
-    expect(find.byType(PantallaInicio), findsOneWidget);
-    expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
+    await tocar(tester, 'despues_contar');
+    await tocar(tester, 'despues_contar');
+    expect(texto(tester, 'contar_final'), 'Por hoy está bien');
+    await tester.enterText(find.byKey(const Key('buscar_contar')), 'P4');
+    await esperar(tester);
+    expect(find.text('P4'), findsWidgets);
+    expect(await tester.runAsync(() => libro.stock(ids[3])), isNull);
+    expect(await tester.runAsync(() => libro.stock(ids[1])), isNull);
   });
 
-  testWidgets('«Ahora no» dura hasta el lunes, aunque se cierre la app', (
+  testWidgets('Después en Inicio pasa al siguiente y vuelve al día siguiente', (
     tester,
   ) async {
     await tester.runAsync(seis);
     await abrir(tester, const PantallaInicio());
-    await tocar(tester, 'inicio_ahora_no');
-    expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
+    expect(
+      find.textContaining('la P6: vendiste 6'),
+      findsOneWidget,
+    );
+    await tocar(tester, 'inicio_despues');
+    expect(find.textContaining('la P5: vendiste 5'), findsOneWidget);
+    expect(find.textContaining('la P6'), findsNothing);
 
-    ahora = DateTime(2026, 12, 20, 23, 59); // domingo
+    ahora = DateTime(2026, 12, 15, 23, 59);
     await abrir(tester, const PantallaInicio());
-    expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
+    expect(find.textContaining('la P6'), findsNothing);
 
-    ahora = DateTime(2026, 12, 21); // lunes a las 0:00
+    ahora = DateTime(2026, 12, 16); // mañana a las 0:00
     await abrir(tester, const PantallaInicio());
-    expect(find.byKey(const Key('ofrecer_contar')), findsOneWidget);
-
-    // Y desde adentro de Contar es lo mismo.
-    await tocar(tester, 'inicio_contar');
-    await tocar(tester, 'ahora_no');
-    expect(find.byType(PantallaInicio), findsOneWidget);
-    expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
+    expect(find.textContaining('la P6: vendiste 6'), findsOneWidget);
   });
 
-  testWidgets('después de «Ahora no» igual puede contar desde Qué comprar', (
+  testWidgets('contar sigue siendo opcional desde Qué comprar', (
     tester,
   ) async {
     await tester.runAsync(seis);
     await abrir(tester, const PantallaInicio());
-    await tocar(tester, 'inicio_ahora_no');
     await tocar(tester, 'ir_numeros');
     await tocar(tester, 'ir_comprar');
+    expect(find.text('Contar 5 productos'), findsNothing);
     await tocar(tester, 'ir_contar');
-    expect(texto(tester, 'contar_avance'), startsWith('Producto 1 de 5.'));
+    expect(texto(tester, 'contar_frase'), contains('la P6: vendiste 6'));
   });
 
-  testWidgets('volver sin contar nada no lo esconde; con uno contado, sí', (
+  testWidgets('volver sin contar deja el mismo consejo; contar uno pasa al siguiente', (
     tester,
   ) async {
-    await tester.runAsync(seis);
+    late String p6;
+    await tester.runAsync(() async {
+      p6 = (await seis())[5];
+    });
     await abrir(tester, const PantallaInicio());
     await tocar(tester, 'inicio_contar');
     await tester.tap(find.byTooltip('Volver'));
     await esperar(tester);
-    expect(find.byKey(const Key('ofrecer_contar')), findsOneWidget);
+    expect(find.textContaining('la P6: vendiste 6'), findsOneWidget);
     await tocar(tester, 'inicio_contar');
+    await tocar(tester, 'contar_este');
     await tocar(tester, 'uno_mas');
     expect(find.text('Queda 1'), findsOneWidget);
     await tocar(tester, 'anotar_conteo');
+    expect(await tester.runAsync(() => libro.stock(p6)), 1);
     await tester.tap(find.byTooltip('Volver'));
     await esperar(tester);
-    expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
+    expect(find.textContaining('la P5: vendiste 5'), findsOneWidget);
+    expect(find.textContaining('la P6'), findsNothing);
   });
 
-  testWidgets('el primer día con una sola venta, Inicio no ofrece contar', (
+  testWidgets('con una sola venta, Inicio igual aconseja y no frena Vender', (
     tester,
   ) async {
     await tester.runAsync(
       () async => vender(await producto('Pan'), 1, DateTime(2026, 12, 15, 9)),
     );
     await abrir(tester, const PantallaInicio());
-    expect(find.byKey(const Key('ofrecer_contar')), findsNothing);
+    expect(
+      find.text('Te conviene contar Pan: vendiste 1 esta semana'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('ir_vender')), findsOneWidget);
+    await tocar(tester, 'ir_vender');
+    expect(find.byType(PantallaVender), findsOneWidget);
   });
 
   testWidgets('letra al 130 % en 360×800, botones y contraste', (tester) async {
@@ -460,7 +481,7 @@ void main() {
       await vender(id, 1234, DateTime(2026, 12, 15, 9));
       await vender(corto, 5, DateTime(2026, 12, 15, 9));
       await vender(corto, 1, DateTime(2026, 12, 1, 9));
-      // Vendida antes, no esta semana: entra en «No se vendió». Contada hoy, no suma a Contar 5.
+      // Vendida antes, no esta semana: entra en «No se vendió». Contada hoy, no se aconseja.
       final vela = await producto('Vela blanca de cumpleaños');
       await vender(vela, 1, DateTime(2026, 12, 1, 9));
       await en(DateTime(2026, 12, 15, 8), () => libro.registrarConteo(vela, 3));
@@ -474,7 +495,10 @@ void main() {
     }
 
     await abrir(tester, const PantallaInicio(), chico: true);
-    expect(find.text('¿Contamos 1 producto?'), findsOneWidget);
+    expect(
+      find.textContaining('Detergente concentrado antibacterial'),
+      findsOneWidget,
+    );
     await tester.ensureVisible(find.byKey(const Key('ir_restaurar')));
     await tester.pumpAndSettle();
     await revisar('Inicio');
@@ -491,13 +515,14 @@ void main() {
 
     await abrir(tester, const PantallaContar(), chico: true);
     await revisar('Contar');
+    await tocar(tester, 'contar_este');
     await tocar(tester, 'escribir_cantidad');
     for (var i = 0; i < 6; i++) {
       await tester.ensureVisible(find.byKey(const Key('cant_9')));
       await tester.tap(find.byKey(const Key('cant_9')));
     }
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('ahora_no')));
+    await tester.ensureVisible(find.byKey(const Key('anotar_conteo')));
     await tester.pumpAndSettle();
     expect(find.text('Quedan 999999'), findsOneWidget);
     await revisar('Contar, escribiendo');

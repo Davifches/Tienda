@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import 'camara.dart';
 import 'mercaderia.dart';
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'proveedores.dart';
@@ -26,12 +27,10 @@ Future<bool> cambiarFoto(
   String? recuperada,
 }) async {
   final navegador = Navigator.of(context);
-  final avisos = ScaffoldMessenger.of(context);
   final fotos = ref.read(fotosProvider);
   final aparato = ref.read(camaraProvider);
-  void aviso(String texto) => avisos.showSnackBar(
-    SnackBar(content: Text(texto, style: const TextStyle(fontSize: 20))),
-  );
+  void aviso(String texto) =>
+      avisar(context, texto, tipo: TipoAviso.error);
 
   var conCamara = camara;
   var ruta = recuperada;

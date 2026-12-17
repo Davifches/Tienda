@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tienda/datos/base_datos.dart';
 import 'package:tienda/datos/libro.dart';
 import 'package:tienda/ui/caja_hoy.dart';
+import 'package:tienda/ui/piezas/avisos.dart';
 import 'package:tienda/ui/cobrar.dart';
 import 'package:tienda/ui/fiado.dart';
 import 'package:tienda/ui/historial.dart';
@@ -112,6 +113,9 @@ void main() {
   Future<void> escribirMotivo(WidgetTester tester, String motivo) async {
     await tester.enterText(find.byType(TextField), motivo);
     await tocar(tester, find.text('Listo'));
+    // El aviso queda encima y se lleva el toque siguiente.
+    quitarAviso(tester.element(find.byType(MaterialApp)));
+    await tester.pump();
   }
 
   group('Cobrar', () {

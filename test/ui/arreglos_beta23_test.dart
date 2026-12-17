@@ -204,10 +204,15 @@ void main() {
     await tester.tap(find.byKey(const Key('cant_2')));
     await tester.tap(find.byKey(const Key('cant_listo')));
     await esperar(tester);
+    expect(find.text('No sé cuánto pagué'), findsOneWidget);
+    expect(find.text('Del cajón no sale nada'), findsOneWidget);
     await tester.tap(find.byKey(const Key('no_se')));
     await esperar(tester);
     expect(find.byKey(const Key('stock_negativo')), findsOneWidget);
-    expect(find.textContaining('Hay menos de cero'), findsOneWidget);
+    expect(
+      find.textContaining('Se vendió más de lo contado'),
+      findsOneWidget,
+    );
     expect(await tester.runAsync(() => libro.stock(id)), -3);
   });
 
@@ -224,6 +229,8 @@ void main() {
     }))!;
 
     await entrar(tester, () => const PantallaContar());
+    await tester.tap(find.byKey(const Key('contar_este')));
+    await esperar(tester);
     expect(tester.widget<Text>(find.byKey(const Key('cantidad'))).data, '?');
     final antes = await tester.runAsync(conteos);
     await tester.tap(find.byKey(const Key('anotar_conteo')));
@@ -234,6 +241,8 @@ void main() {
     await tester.tap(find.byTooltip('Volver'));
     await esperar(tester);
     await tester.tap(find.text('entrar'));
+    await esperar(tester);
+    await tester.tap(find.byKey(const Key('contar_este')));
     await esperar(tester);
     expect(find.text('Sí, hay 7'), findsOneWidget);
     expect(find.byKey(const Key('aviso_calculo')), findsOneWidget);
@@ -511,6 +520,11 @@ void main() {
     expect(find.text('activo'), findsNothing);
 
     await abrir(tester, const PantallaNumeros());
+    await tester.scrollUntilVisible(
+      find.text('Viejo'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Viejo'), findsOneWidget);
     expect(find.text('Nunca'), findsNothing);
   });

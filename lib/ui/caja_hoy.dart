@@ -171,7 +171,15 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
         ),
       );
     } else if (inicio != null && !esAnterior) {
-      _nota(lineas, claves, _contaste(inicio));
+      final d = DateTime.fromMillisecondsSinceEpoch(inicio.fecha);
+      claves.add('conteo_medio');
+      lineas.add(
+        _Renglon(
+          'Contaste a las ${dos(d.hour)}:${dos(d.minute)}',
+          textoDesdeCentavos(inicio.centavos),
+          key: const Key('conteo_medio'),
+        ),
+      );
     } else if (inicio != null) {
       lineas.add(
         _Renglon(
@@ -186,6 +194,18 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
     for (final c in posteriores) {
       await _efectivo(libro, cursor, c.fecha + 1, lineas, claves);
       _nota(lineas, claves, _contaste(c));
+      // Si no cuadró, la diferencia va a la vista: así la columna suma lo mismo que «Debería haber».
+      final dif = c.diferencia ?? 0;
+      if (dif != 0) {
+        lineas.add(
+          _Renglon(
+            dif < 0 ? 'Faltaban' : 'Sobraban',
+            '${dif < 0 ? '−' : '+'} ${textoDesdeCentavos(dif.abs())}',
+            key: claves.add('diferencia') ? const Key('diferencia') : null,
+            color: dif < 0 ? Estilo.deuda : Estilo.cobrar,
+          ),
+        );
+      }
       cursor = c.fecha + 1;
     }
     await _efectivo(libro, cursor, ahora + 1, lineas, claves);

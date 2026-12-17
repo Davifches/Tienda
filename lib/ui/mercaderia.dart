@@ -5,6 +5,7 @@ import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
 import 'piezas/estilo.dart';
+import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
 
 /// Barra con volver. El título puede partirse en dos líneas: no se corta.
@@ -103,7 +104,16 @@ class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
               future: _lista,
               builder: (context, snap) {
                 if (snap.hasError) {
-                  return Center(child: Text('Error: ${snap.error}'));
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No pude leer esto. Cerrá la pantalla y abrila de nuevo.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 22, height: 1.25),
+                      ),
+                    ),
+                  );
                 }
                 final lista = snap.data;
                 return ListView(
@@ -166,8 +176,8 @@ class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 p.precioVenta == null
-                                    ? p.nombre
-                                    : '${p.nombre}\n${textoDesdeCentavos(p.precioVenta!)}',
+                                    ? nombreVisible(p.nombre)
+                                    : '${nombreVisible(p.nombre)}\n${textoDesdeCentavos(p.precioVenta!)}',
                                 textAlign: TextAlign.left,
                               ),
                             ),
@@ -362,7 +372,7 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
     if (!mounted) return;
     String? nombre;
     for (final p in todos) {
-      if (p.id == widget.productoId) nombre = p.nombre;
+      if (p.id == widget.productoId) nombre = nombreVisible(p.nombre);
     }
     setState(() {
       _nombre = nombre;
@@ -455,7 +465,9 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
     final monto = _monto;
     final llegaron = _llegaron;
     if (monto == null || monto <= 0 || llegaron == null) {
-      setState(() => _error = 'Escribí cuánto pagaste o tocá No sé.');
+      setState(
+        () => _error = 'Escribí cuánto pagaste o tocá No sé cuánto pagué.',
+      );
       return;
     }
     if (_ocupado) return;
@@ -618,7 +630,16 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
                         key: const Key('no_se'),
                         style: _relleno(Colors.white, Estilo.azul),
                         onPressed: _ocupado ? null : _noSe,
-                        child: const Text('No sé', textAlign: TextAlign.center),
+                        child: const Text(
+                          'No sé cuánto pagué',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Del cajón no sale nada',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 18, height: 1.25),
                       ),
                     ] else ...[
                       Text(
@@ -637,7 +658,7 @@ class _PantallaLlegadaState extends ConsumerState<PantallaLlegada> {
                         const SizedBox(height: 8),
                         Text(
                           _stockNegativo
-                              ? 'Hay menos de cero. ¿Cuántos hay en total ahora?'
+                              ? 'Se vendió más de lo contado. ¿Cuántos hay en total ahora?'
                               : '¿Cuántos hay en total?',
                           key: _stockNegativo
                               ? const Key('stock_negativo')

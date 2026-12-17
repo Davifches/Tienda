@@ -8,7 +8,9 @@ import 'comprar.dart';
 import 'mercaderia.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
+import 'piezas/nombre_visible.dart';
 import 'proveedores.dart';
+import 'todo_vendido.dart';
 
 const _gris = Color(0xFF4A5068);
 
@@ -155,10 +157,10 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
               itemCount: vistos.length,
               itemBuilder: (_, i) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  vistos[i],
-                  style: const TextStyle(fontSize: 20, height: 1.2),
-                ),
+                child:                   Text(
+                    nombreVisible(vistos[i]),
+                    style: const TextStyle(fontSize: 20, height: 1.2),
+                  ),
               ),
             ),
           ),
@@ -251,6 +253,22 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
               color: color,
             ),
           ),
+          const SizedBox(height: 14),
+          FilledButton(
+            key: const Key('ver_todo_vendido'),
+            style: botonGrande(Estilo.azul, Colors.white, letra: 22),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PantallaTodoVendido(
+                  periodo: _semana ? Periodo.semana : Periodo.mes,
+                ),
+              ),
+            ),
+            child: const Text(
+              'Ver todo lo que vendiste',
+              textAlign: TextAlign.center,
+            ),
+          ),
         ],
       ),
     );
@@ -329,7 +347,9 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: Text(m.nombre, style: _fuerte)),
+                      Expanded(
+                        child: Text(nombreVisible(m.nombre), style: _fuerte),
+                      ),
                       const SizedBox(width: 8),
                       Text('${m.cantidad}', style: _fuerte),
                     ],

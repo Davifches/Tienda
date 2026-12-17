@@ -6,6 +6,7 @@ import 'mercaderia.dart';
 import 'piezas/cartelito_precio.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
+import 'piezas/nombre_visible.dart';
 import 'producto.dart';
 import 'proveedores.dart';
 
@@ -37,7 +38,14 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
   Future<void> _cargar() async {
     final libro = ref.read(libroProvider);
     try {
+      final sinPrecio = await libro.productosSinPrecio();
       final lista = await libro.productosParaRepasar();
+      final sinIds = {for (final p in sinPrecio) p.id};
+      final ordenada = <ProductoVista>[
+        ...sinPrecio,
+        for (final p in lista)
+          if (!sinIds.contains(p.id)) p,
+      ];
       final avance = await libro.avanceRepaso();
       final vendibles = await libro.buscarProductos(
         '',
@@ -52,9 +60,9 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
         _sinAnotar = false;
         _avance = avance;
         _vendibles = vendibles;
-        final porId = {for (final p in lista) p.id: p};
+        final porId = {for (final p in ordenada) p.id: p};
         if (_primera) {
-          _cola = lista;
+          _cola = ordenada;
           _primera = false;
         } else {
           final orden = <ProductoVista>[
@@ -62,11 +70,11 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
               if (porId.containsKey(p.id)) porId[p.id]!,
           ];
           final ya = {for (final p in orden) p.id};
-          orden.insertAll(0, [
-            for (final p in lista)
+          final nuevos = [
+            for (final p in ordenada)
               if (!ya.contains(p.id)) p,
-          ]);
-          _cola = orden;
+          ];
+          _cola = [...nuevos, ...orden];
         }
       });
     } catch (e) {
@@ -201,7 +209,7 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
               children: [
                 if (_deshacer != null) ...[
                   Text(
-                    '«${_deshacer!.nombre}» ya no lo vendés.',
+                    '«${nombreVisible(_deshacer!.nombre)}» ya no lo vendés.',
                     style: const TextStyle(fontSize: 20, height: 1.25),
                   ),
                   const SizedBox(height: 8),
@@ -258,7 +266,7 @@ class _PantallaRepasoState extends ConsumerState<PantallaRepaso> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    actual.nombre,
+                    nombreVisible(actual.nombre),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 28,

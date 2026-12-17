@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'piezas/teclado_grande.dart';
 
@@ -29,11 +30,7 @@ class _PantallaMontoState extends State<PantallaMonto> {
   void _agregar() {
     final c = _centavos;
     if (c == null || c <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Poné cuánto es.', style: TextStyle(fontSize: 20)),
-        ),
-      );
+      avisar(context, 'Poné cuánto es.', tipo: TipoAviso.atencion);
       return;
     }
     Navigator.pop(context, c);
@@ -193,11 +190,7 @@ class _PantallaEscribirMontoState extends State<PantallaEscribirMonto> {
   void _listo() {
     final c = _centavos;
     if (c == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Escribí el monto.', style: TextStyle(fontSize: 20)),
-        ),
-      );
+      avisar(context, 'Escribí el monto.', tipo: TipoAviso.atencion);
       return;
     }
     Navigator.pop(context, c);

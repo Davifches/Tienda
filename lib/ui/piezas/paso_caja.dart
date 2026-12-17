@@ -81,7 +81,7 @@ class _TarjetaPasoCajaState extends ConsumerState<TarjetaPasoCaja> {
         ? 'Abrir la caja'
         : 'Cerrar la caja';
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.only(top: 12),
       child: FilledButton(
         key: const Key('paso_caja'),
         style: botonGrande(Estilo.azul, Colors.white),

@@ -331,6 +331,38 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('caja_esperada'))).data, 'Bs 118,00');
   });
 
+  testWidgets('si al cerrar faltó, se ve cuánto y la columna suma «Debería haber»', (tester) async {
+    await tester.runAsync(() async {
+      await libro.registrarConteoCaja(10000, momento: MomentoCaja.abrir);
+      ahora = DateTime(2026, 12, 15, 10).millisecondsSinceEpoch;
+      await libro.registrarMontoSuelto(5000);
+      ahora = DateTime(2026, 12, 15, 18).millisecondsSinceEpoch;
+      await libro.registrarConteoCaja(14000, momento: MomentoCaja.cerrar);
+      ahora = DateTime(2026, 12, 15, 18, 5).millisecondsSinceEpoch;
+    });
+    await montar(tester, const PantallaCajaHoy());
+    // 100 + 50 − 10 = 140
+    expect(tester.widget<Text>(find.byKey(const Key('empece'))).data, 'Bs 100,00');
+    expect(tester.widget<Text>(find.byKey(const Key('vendi'))).data, '+ Bs 50,00');
+    expect(find.text('Faltaban'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('diferencia'))).data, '− Bs 10,00');
+    expect(tester.widget<Text>(find.byKey(const Key('caja_esperada'))).data, 'Bs 140,00');
+  });
+
+  testWidgets('cerró sin abrir y después vendió: arranca de lo que contó', (tester) async {
+    await tester.runAsync(() async {
+      ahora = DateTime(2026, 12, 15, 18).millisecondsSinceEpoch;
+      await libro.registrarConteoCaja(8000, momento: MomentoCaja.cerrar);
+      ahora = DateTime(2026, 12, 15, 19).millisecondsSinceEpoch;
+      await libro.registrarMontoSuelto(500);
+      ahora += 1000;
+    });
+    await montar(tester, const PantallaCajaHoy());
+    expect(tester.widget<Text>(find.byKey(const Key('conteo_medio'))).data, 'Bs 80,00');
+    expect(tester.widget<Text>(find.byKey(const Key('vendi'))).data, '+ Bs 5,00');
+    expect(tester.widget<Text>(find.byKey(const Key('caja_esperada'))).data, 'Bs 85,00');
+  });
+
   testWidgets('el paso es abrir, cerrar desde las 18:00, o nada', (tester) async {
     var volvio = 0;
     Future<void> ver() => montar(

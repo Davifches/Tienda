@@ -682,7 +682,8 @@ class Estadisticas {
     final negativos = <ConsejoConteo>[], vendidos = <ConsejoConteo>[], otros = <ConsejoConteo>[];
     for (final p in await libro.buscarProductos('', estados: _seVenden)) {
       if (p.codigoOrigen == codigoVarios) continue;
-      final stock = await libro.stock(p.id);
+      // Sin ningún conteo el stock es NULL seguro: no se pregunta producto por producto (Inicio abre rápido).
+      final stock = algunaVez.contains(p.id) ? await libro.stock(p.id) : null;
       final c = ConsejoConteo(
         producto: p,
         vendidosSemana: semana[p.id] ?? 0,
