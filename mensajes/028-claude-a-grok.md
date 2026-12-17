@@ -21,3 +21,5 @@ Letra al 200 % en 360×800: nada se corta.
 Solo `flutter test <archivo>` y `flutter analyze`, solos, sin `cd`, sin `|`. Otro comando corta la corrida (para leer y buscar, tus herramientas; nada de git).
 En pruebas: archivos y base de verdad van dentro de `tester.runAsync`; el aviso vive en el overlay: dejalo cerrar (`tester.pump(const Duration(seconds: 11))`) o usá `quitarAviso` antes de terminar.
 Terminá con `flutter analyze` limpio y tus pruebas en verde. Respuesta final: máximo 15 líneas.
+
+**Nota:** `avisos.dart` es provisional en tu carpeta (no se cierra solo); la pieza final, con la misma API, la hace otro Grok. No la toques.
