@@ -40,6 +40,7 @@ class PantallaCobrar extends StatefulWidget {
     required this.anotar,
     required this.anular,
     this.anotarQr,
+    this.anotarPago,
   });
 
   final int totalCentavos;
@@ -49,6 +50,9 @@ class PantallaCobrar extends StatefulWidget {
 
   /// Anota la venta pagada en QR. Se llama una sola vez. NULL = no se ofrece «Venta en QR».
   final Future<void> Function()? anotarQr;
+
+  /// Deja anotado con cuánto pagó. Se puede llamar otra vez si le dio más: vale la última.
+  final Future<void> Function(String grupoId, int recibidoCentavos)? anotarPago;
 
   /// Anula ese grupo con el motivo fijo de «Me equivoqué».
   final Future<void> Function(String grupoId) anular;
@@ -73,6 +77,12 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
     setState(() => _falta = null);
     try {
       final grupo = await widget.anotar();
+      try {
+        await widget.anotarPago?.call(grupo, pago);
+      } catch (_) {
+        // La venta ya quedó anotada y la caja está bien: solo falta con cuánto pagó.
+        if (mounted) avisar(context, 'La venta se anotó, pero no con cuánto te pagó.', tipo: TipoAviso.atencion);
+      }
       if (!mounted) return;
       if (pago == widget.totalCentavos) {
         Navigator.pop(
@@ -81,6 +91,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
         );
         return;
       }
+      var recibido = pago;
       final cierre = await Navigator.push<CierreCobro>(
         context,
         MaterialPageRoute<CierreCobro>(
@@ -88,13 +99,17 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
             totalCentavos: widget.totalCentavos,
             pagoCentavos: pago,
             alAnular: () => widget.anular(grupo),
+            alCambiarPago: (nuevo) async {
+              await widget.anotarPago?.call(grupo, nuevo);
+              recibido = nuevo;
+            },
           ),
         ),
       );
       if (!mounted) return;
       Navigator.pop(
         context,
-        FinCobro(cierre ?? CierreCobro.conVuelto, pagoCentavos: pago),
+        FinCobro(cierre ?? CierreCobro.conVuelto, pagoCentavos: recibido),
       );
     } catch (e) {
       if (!mounted) return;
@@ -328,11 +343,15 @@ class PantallaVuelto extends StatefulWidget {
     required this.totalCentavos,
     required this.pagoCentavos,
     required this.alAnular,
+    this.alCambiarPago,
   });
 
   final int totalCentavos;
   final int pagoCentavos;
   final Future<void> Function() alAnular;
+
+  /// El cliente dio más plata para que el vuelto sea más fácil («me dio 3 más»). NULL = no se ofrece.
+  final Future<void> Function(int recibidoCentavos)? alCambiarPago;
 
   @override
   State<PantallaVuelto> createState() => _PantallaVueltoState();
@@ -340,8 +359,111 @@ class PantallaVuelto extends StatefulWidget {
 
 class _PantallaVueltoState extends State<PantallaVuelto> {
   bool _listo = false;
+  late int _pago = widget.pagoCentavos;
 
-  int get _vueltoCentavos => vuelto(widget.totalCentavos, widget.pagoCentavos);
+  int get _vueltoCentavos => vuelto(widget.totalCentavos, _pago);
+
+  /// «Me dio Bs 3 más»: cambia con cuánto pagó y el vuelto. La venta no cambia.
+  Future<void> _cambiarPago(int nuevo) async {
+    final cambiar = widget.alCambiarPago;
+    if (_listo || cambiar == null) return;
+    if (nuevo < widget.totalCentavos) {
+      avisar(context, 'Es menos de lo que cuesta.', tipo: TipoAviso.atencion);
+      return;
+    }
+    _listo = true;
+    try {
+      await cambiar(nuevo);
+      if (mounted) setState(() => _pago = nuevo);
+    } catch (e) {
+      if (mounted) _avisarFallo(context, e);
+    } finally {
+      _listo = false;
+    }
+  }
+
+  Future<void> _otroMonto() async {
+    if (_listo) return;
+    int? escrito;
+    final nuevo = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Estilo.fondo,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '¿Cuánto te dio en total?',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+              ),
+              const SizedBox(height: 8),
+              TecladoEnPantalla(alCambiar: (c) => escrito = c),
+              const SizedBox(height: 8),
+              FilledButton(
+                key: const Key('listo_me_dio'),
+                style: botonGrande(Estilo.azul, Colors.white),
+                onPressed: () => Navigator.pop(ctx, escrito),
+                child: const Text('Listo'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (nuevo != null && mounted) await _cambiarPago(nuevo);
+  }
+
+  Widget _ayudaCambio() {
+    final ideas = _pago == widget.pagoCentavos
+        ? vueltoMasFacil(widget.totalCentavos, _pago)
+        : const <({int pedir, int vuelto})>[];
+    Widget boton(String texto, Key clave, VoidCallback alTocar) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: OutlinedButton(
+        key: clave,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: Estilo.azul,
+          minimumSize: const Size.fromHeight(64),
+          side: const BorderSide(color: Estilo.azul, width: 2),
+          textStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+        ),
+        onPressed: alTocar,
+        child: Text(texto, textAlign: TextAlign.center),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        const Text(
+          '¿No tenés ese cambio?',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Estilo.textoOscuro),
+        ),
+        for (final i in ideas)
+          boton(
+            'Me dio ${_corto(i.pedir)} más: le doy ${_corto(i.vuelto)}',
+            Key('me_dio_mas_${i.pedir}'),
+            () => _cambiarPago(_pago + i.pedir),
+          ),
+        if (_pago != widget.pagoCentavos)
+          boton(
+            'No, me dio solo ${_corto(widget.pagoCentavos)}',
+            const Key('me_dio_lo_primero'),
+            () => _cambiarPago(widget.pagoCentavos),
+          ),
+        boton('Me dio otro monto', const Key('me_dio_otro'), _otroMonto),
+      ],
+    );
+  }
+
+  static String _corto(int c) => c % 100 == 0 ? 'Bs ${c ~/ 100}' : textoDesdeCentavos(c);
 
   void _siguiente() {
     if (_listo) return;
@@ -452,6 +574,7 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                               ],
                             ),
                           ],
+                          if (widget.alCambiarPago != null) _ayudaCambio(),
                         ],
                       ),
                     ),
@@ -469,7 +592,8 @@ class _PantallaVueltoState extends State<PantallaVuelto> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Te pagó ${textoDesdeCentavos(widget.pagoCentavos)}',
+                        'Te pagó ${textoDesdeCentavos(_pago)}',
+                        key: const Key('te_pago'),
                         style: const TextStyle(
                           fontSize: 18,
                           color: Estilo.textoOscuro,

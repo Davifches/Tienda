@@ -111,6 +111,30 @@ Map<int, int>? repartoVuelto(int vueltoCentavos) {
   return resto == 0 ? reparto : null;
 }
 
+int _piezas(int centavos) => repartoVuelto(centavos)?.values.fold<int>(0, (s, n) => s + n) ?? 1 << 30;
+
+/// Qué pedirle al cliente para dar un vuelto más fácil. Ej.: cuesta 53 y dio 100 → pedile 3 y dale 50.
+/// Solo si el vuelto queda con menos billetes o monedas, pidiendo hasta 3 y menos de lo que cuesta.
+/// Devuelve hasta [cuantas], la más fácil primero. Es solo una ayuda: no cambia ningún monto sola.
+List<({int pedir, int vuelto})> vueltoMasFacil(int totalCentavos, int pagoCentavos, {int cuantas = 2}) {
+  final cambio = vuelto(totalCentavos, pagoCentavos);
+  if (cambio == 0) return const [];
+  final ideas = <int, ({int pedir, int vuelto})>{};
+  for (final redondo in const [100, 500, 1000, 2000, 5000, 10000]) {
+    final nuevo = (cambio ~/ redondo + 1) * redondo;
+    final pedir = nuevo - cambio;
+    if (pedir >= totalCentavos || _piezas(pedir) > 3) continue;
+    if (_piezas(nuevo) >= _piezas(cambio)) continue;
+    ideas[nuevo] = (pedir: pedir, vuelto: nuevo);
+  }
+  final lista = ideas.values.toList()
+    ..sort((a, b) {
+      final c = _piezas(a.vuelto).compareTo(_piezas(b.vuelto));
+      return c != 0 ? c : a.pedir.compareTo(b.pedir);
+    });
+  return lista.take(cuantas).toList();
+}
+
 /// Compara la plata contada con la que debería haber: >0 sobra, <0 falta, 0 está justo.
 int diferenciaCaja({required int contado, required int esperado}) =>
     contado - esperado;

@@ -1585,7 +1585,7 @@ class Libro {
   /// Vende varios productos juntos (un «ticket»): todos con el mismo grupo, todo o nada.
   ///
   /// [montosSueltos] suma montos sin producto (caramelos, pan) a la misma venta.
-  /// A la caja entra el total de la venta; el billete con que pagan no se guarda (el vuelto se calcula).
+  /// A la caja entra el total de la venta. Con cuánto pagaron va aparte, en [registrarPagoVenta].
   Future<String> registrarVentaVarios(
     Map<String, int> cantidades, {
     TipoSalida tipo = TipoSalida.venta,
@@ -1626,6 +1626,67 @@ class Libro {
       }
       return grupo;
     });
+  }
+
+  /// Anota con cuánto pagó el cliente una venta en billetes. Si después cambia («me dio 3 más»), se llama
+  /// otra vez: agrega una fila y vale la última. No toca la caja: entra el total de la venta, igual que siempre.
+  Future<void> registrarPagoVenta(String grupoId, int recibidoCentavos) => db.transaction(() async {
+    final f = await db
+        .customSelect(
+          "SELECT count(*) AS n, coalesce(sum(m.monto_centavos), 0) AS total, "
+          "coalesce(sum(EXISTS (SELECT 1 FROM medios_pago mp WHERE mp.movimiento_id = m.id AND mp.medio = 'qr')), 0) AS qr "
+          "FROM movimientos m WHERE m.grupo_id = ? AND m.tipo = 'venta'",
+          variables: [Variable.withString(grupoId)],
+        )
+        .getSingle();
+    if (f.read<int>('n') == 0) throw ReglaRota('Esa venta no existe.');
+    if (f.read<int>('qr') > 0) throw ReglaRota('Esa venta se pagó en QR.');
+    if (recibidoCentavos < f.read<int>('total')) throw ReglaRota('Es menos de lo que cuesta.');
+    await db.customInsert(
+      'INSERT INTO pagos_venta (id, grupo_id, recibido_centavos, creado_en) VALUES (?, ?, ?, ?)',
+      variables: [
+        Variable.withString(_nuevoId()),
+        Variable.withString(grupoId),
+        Variable.withInt(recibidoCentavos),
+        Variable.withInt(_reloj()),
+      ],
+      updates: {db.pagosVenta},
+    );
+  });
+
+  static const _ultimoPago =
+      '(SELECT pv.recibido_centavos FROM pagos_venta pv WHERE pv.grupo_id = m.grupo_id ORDER BY pv.rowid DESC LIMIT 1)';
+
+  /// Con cuánto pagó y cuánto vuelto se le dio (calculado). NULL = no se sabe (ventas viejas, QR o fiado).
+  Future<({int recibido, int vuelto})?> pagoDeVenta(String grupoId) async {
+    final f = await db
+        .customSelect(
+          "SELECT sum(m.monto_centavos) AS total, $_ultimoPago AS recibido "
+          "FROM movimientos m WHERE m.grupo_id = ? AND m.tipo = 'venta' GROUP BY m.grupo_id",
+          variables: [Variable.withString(grupoId)],
+          readsFrom: {db.movimientos, db.pagosVenta},
+        )
+        .getSingleOrNull();
+    final recibido = f?.read<int?>('recibido');
+    if (f == null || recibido == null) return null;
+    return (recibido: recibido, vuelto: recibido - f.read<int>('total'));
+  }
+
+  /// Vuelto que salió del cajón entre [desde] (incluido) y [hasta] (excluido), sin las ventas anuladas.
+  /// No se resta de la caja: lo vendido ya es lo que quedó después de dar el vuelto.
+  Future<int> vueltoEntre(int desde, int hasta) async {
+    final f = await db
+        .customSelect(
+          "SELECT coalesce(sum(recibido - total), 0) AS n FROM ("
+          "SELECT sum(m.monto_centavos) AS total, $_ultimoPago AS recibido FROM movimientos m "
+          "WHERE m.tipo = 'venta' AND m.grupo_id IS NOT NULL AND m.fecha >= ? AND m.fecha < ? "
+          "AND EXISTS (SELECT 1 FROM movimientos_vigentes v WHERE v.grupo_id = m.grupo_id AND v.tipo = 'venta') "
+          "GROUP BY m.grupo_id) WHERE recibido IS NOT NULL",
+          variables: [Variable.withInt(desde), Variable.withInt(hasta)],
+          readsFrom: {db.movimientos, db.pagosVenta},
+        )
+        .getSingle();
+    return f.read<int>('n');
   }
 
   Future<String> _insertar({

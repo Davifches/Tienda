@@ -212,6 +212,35 @@ BEGIN
   SELECT RAISE(ABORT, 'conteo_billetes es solo-agregar: ese id ya existe');
 END;
 
+-- v8: con cuánto pagó el cliente una venta en billetes (solo agregar). Si la plata cambia («me dio 3 más»),
+-- se agrega otra fila: vale la ÚLTIMA. El vuelto NO se guarda: es lo recibido menos la venta (regla 6).
+-- A la caja entra siempre el total de la venta; esto no la cambia. Sin fila = no se sabe con cuánto pagó.
+CREATE TABLE pagos_venta (
+  id TEXT NOT NULL PRIMARY KEY
+    CHECK (length(id) = 36 AND id NOT GLOB '*[^0-9a-f-]*' AND substr(id, 9, 1) = '-' AND substr(id, 14, 1) = '-' AND substr(id, 19, 1) = '-' AND substr(id, 24, 1) = '-'),
+  grupo_id TEXT NOT NULL CHECK (length(grupo_id) = 36),
+  recibido_centavos INTEGER NOT NULL CHECK (recibido_centavos > 0),
+  creado_en INTEGER NOT NULL
+) STRICT;
+
+CREATE INDEX pagos_venta_por_grupo ON pagos_venta (grupo_id);
+
+CREATE TRIGGER pagos_venta_sin_update BEFORE UPDATE ON pagos_venta
+BEGIN
+  SELECT RAISE(ABORT, 'pagos_venta es solo-agregar: si cambió, se agrega otra fila');
+END;
+
+CREATE TRIGGER pagos_venta_sin_delete BEFORE DELETE ON pagos_venta
+BEGIN
+  SELECT RAISE(ABORT, 'pagos_venta es solo-agregar: no se borra historial');
+END;
+
+CREATE TRIGGER pagos_venta_sin_reemplazo BEFORE INSERT ON pagos_venta
+WHEN EXISTS (SELECT 1 FROM pagos_venta WHERE id = NEW.id)
+BEGIN
+  SELECT RAISE(ABORT, 'pagos_venta es solo-agregar: ese id ya existe');
+END;
+
 -- v3: precios de referencia (a cuánto lo venden otros). Solo guía: nunca cambia un precio (regla 3).
 -- Solo agregar, como `precios`. Dinero en centavos; fecha = fecha del dato (ms UTC), no la de carga.
 CREATE TABLE precios_referencia (

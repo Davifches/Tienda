@@ -64,7 +64,7 @@ void main() {
     await db.close();
   });
 
-  test('una copia v6 (de la beta 2.3) se revisa y se restaura: queda en v7 con los mismos datos', () async {
+  test('una copia v6 (de la beta 2.3) se revisa y se restaura: queda en la versión de hoy con los mismos datos', () async {
     final carpeta = await Directory.systemTemp.createTemp('mig_v7_');
     addTearDown(() => carpeta.delete(recursive: true));
     final sep = Platform.pathSeparator;
@@ -88,7 +88,7 @@ void main() {
     await restaurarRespaldo(actual, copiaV6, destino);
     final nueva = BaseDatos(NativeDatabase(destino));
     addTearDown(nueva.close);
-    expect((await nueva.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 7);
+    expect((await nueva.customSelect('PRAGMA user_version').getSingle()).read<int>('user_version'), 8);
     final c = await Libro(nueva).conteosCajaEntre(0, 1000);
     expect(c.single.centavos, 500);
     expect(c.single.momento, isNull);

@@ -518,6 +518,22 @@ class PantallaVentaHecha extends ConsumerStatefulWidget {
 
 class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
   bool _anulando = false;
+  ({int recibido, int vuelto})? _pago;
+
+  @override
+  void initState() {
+    super.initState();
+    _leerPago();
+  }
+
+  /// Con cuánto le pagaron y qué vuelto dio. Si no se sabe (ventas viejas, QR, fiado), no se muestra nada.
+  Future<void> _leerPago() async {
+    if (widget.venta.forma != 'billetes' || widget.venta.esCobro) return;
+    try {
+      final p = await ref.read(libroProvider).pagoDeVenta(widget.venta.clave);
+      if (mounted) setState(() => _pago = p);
+    } catch (_) {}
+  }
 
   Future<void> _anular() async {
     if (_anulando) return;
@@ -626,6 +642,14 @@ class _PantallaVentaHechaState extends ConsumerState<PantallaVentaHecha> {
           ),
         ),
         if (v.cuenta != null) Text(v.cuenta!, style: texto),
+        if (_pago case final p?)
+          Text(
+            p.vuelto == 0
+                ? 'Te pagó justo'
+                : 'Te pagó ${textoDesdeCentavos(p.recibido)} · le diste ${textoDesdeCentavos(p.vuelto)} de vuelto',
+            key: const Key('pago_y_vuelto'),
+            style: texto,
+          ),
         if (v.anulada)
           Text(
             v.motivoAnulacion == null || v.motivoAnulacion!.isEmpty

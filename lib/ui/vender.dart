@@ -264,6 +264,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
           anotarQr: () async {
             _grupoQr = await _anotarVenta(medio: MedioPago.qr);
           },
+          anotarPago: ref.read(libroProvider).registrarPagoVenta,
           anular: (grupo) => ref
               .read(libroProvider)
               .anularGrupo(grupo, 'Me equivoqué al cobrar')
