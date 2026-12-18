@@ -18,6 +18,8 @@ Ojo: `sdkmanager.bat` en Git Bash no acepta `;` en los nombres: usar `ndk/28.2.1
 
 **Hecho (17-dic, tarde):** beta 2.4 (0.2.4+6). Qué tiene, cómo se revisó y qué no se probó: `boveda-tienda/Historial/Beta 2.4.md`. Decisiones D-54 a D-60. Carpetas de trabajo: `Documents/Tienda24-g1`, `-g2` (Grok) y `-s1` (Sonnet); lanzador de Grok en `Documents/Tienda-apk/grok.sh`. **Siguiente paso (manda sobre todos los anteriores):** 1) el dueño la prueba un día (APK ya armado con la firma definitiva: hay que guardar copia, desinstalar la 2.3, instalar y restaurar); 2) corregir lo que encuentre; 3) recién ahí, a la abuela. La firma está en `Documents/Tienda-firma` (no se borra ni se mueve) con copia del dueño.
 
+**Hecho (17-dic, noche):** beta 2.5 (0.2.5+7, misma firma: se instala encima de la 2.4). Esquema v9. Qué tiene, cómo se revisó y límites: `boveda-tienda/Historial/Beta 2.5.md`. Decisiones D-61 a D-67. 601 pruebas OK. **Siguiente paso (manda sobre todos los anteriores):** 1) el dueño prueba la 2.5 y responde `boveda-tienda/Ideas para preguntar.md`; 2) probar la migración v8→v9 con una copia temporal de la base real del dueño (nunca dentro del repo; borrarla después); 3) corregir lo que encuentre; 4) recién ahí, a la abuela. Cómo abrir el chat: `boveda-tienda/Historial/Abrir chat nuevo (beta 2.6).md`.
+
 ## Grok (rama `grok/ui-datos`)
 **Hecho (2026-12-11):** Tarea 0 → `tareas/resultados/00-mejoras.md`.
 **Siguiente paso:** traer la rama de Claude (`git merge origin/claude/lucid-heisenberg-uhw3sx`), leer `AGENTS.md` y `PLAN.md`, y hacer `tareas/grok-02-arsenal.md` (Fase 1). La tarea de datos (`grok-03-datos-tienda.md`) queda pausada.

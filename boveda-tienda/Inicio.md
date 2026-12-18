@@ -9,8 +9,8 @@ Empezar por esta nota y abrir solo lo de la tarea:
 
 | Tarea | Leer |
 |---|---|
-| **Lo que toca ahora (17-dic)** | [[Encargo beta 2.4]] |
-| Pedidos y consejo de compra (después de la 2.4) | [[Plan pedidos]] |
+| **Lo que toca ahora (después del 17-dic)** | [[Abrir chat nuevo (beta 2.6)]], [[Ideas para preguntar]] y [[Beta 2.5]] |
+| Vencimientos y cuánto pedir (después de un mes de ventas) | [[Plan pedidos]] |
 | Entender qué quiere el dueño | [[Resumen del chat origen]] |
 | Saber qué sigue | [[Pendientes]] y el buzón |
 | Catálogo, precios o fotos | [[Datos y catálogo]] y [[Catálogo - qué hay en cada archivo]] |
