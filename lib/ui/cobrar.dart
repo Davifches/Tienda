@@ -4,6 +4,7 @@ import '../datos/libro.dart';
 import '../dinero/cajon.dart';
 import '../dinero/dinero.dart';
 import 'monto.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/aviso_caja.dart';
 import 'piezas/avisos.dart';
 import 'piezas/cajita.dart';
@@ -186,7 +187,7 @@ class _PantallaCobrarState extends State<PantallaCobrar> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const EncabezadoPantalla(titulo: 'Cobrar'),
+          const EncabezadoPantalla(titulo: 'Cobrar', ayuda: Ayuda.cobrar),
           Container(
             width: double.infinity,
             color: Colors.white,

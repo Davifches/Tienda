@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../datos/excel_mes.dart';
 import '../datos/respaldo.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -112,18 +113,27 @@ class _BotonGuardarCopiaState extends ConsumerState<BotonGuardarCopia> {
   }
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    key: const Key('ir_guardar'),
-    style: estiloContorno.copyWith(
-      textStyle: const WidgetStatePropertyAll(
-        TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Align(
+        alignment: Alignment.centerRight,
+        child: BotonAyuda(Ayuda.guardarCopia),
       ),
-    ),
-    onPressed: _ocupado ? null : _guardar,
-    child: Text(
-      _ocupado ? 'Haciendo la copia…' : 'Guardar copia',
-      textAlign: TextAlign.center,
-    ),
+      OutlinedButton(
+        key: const Key('ir_guardar'),
+        style: estiloContorno.copyWith(
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+        ),
+        onPressed: _ocupado ? null : _guardar,
+        child: Text(
+          _ocupado ? 'Haciendo la copia…' : 'Guardar copia',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    ],
   );
 }
 

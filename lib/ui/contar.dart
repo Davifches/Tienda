@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/estadisticas.dart';
 import '../datos/libro.dart';
 import 'mercaderia.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'piezas/nombre_visible.dart';
@@ -202,7 +203,7 @@ class _PantallaContarState extends ConsumerState<PantallaContar> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const BarraVolver('Repasar cantidades'),
+          const BarraVolver('Repasar cantidades', ayuda: Ayuda.repasar),
           Expanded(child: _cuerpo()),
         ],
       ),

@@ -8,6 +8,7 @@ import 'contar_caja.dart';
 import 'historial.dart';
 import 'fiado_piezas.dart' show avisoNoPudeLeer, dos;
 import 'monto.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/aviso_caja.dart';
 import 'piezas/cajita.dart';
 import 'piezas/nombre_visible.dart';
@@ -578,7 +579,7 @@ class _PantallaCajaHoyState extends ConsumerState<PantallaCajaHoy> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const EncabezadoPantalla(titulo: 'Caja de hoy'),
+          const EncabezadoPantalla(titulo: 'Caja de hoy', ayuda: Ayuda.cajaHoy),
           Expanded(
             child: v == null
                 ? Center(

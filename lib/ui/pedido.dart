@@ -5,6 +5,7 @@ import '../datos/libro.dart';
 import 'elegir_varios.dart';
 import 'fiado_piezas.dart';
 import 'mercaderia.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'piezas/nombre_visible.dart';
@@ -297,7 +298,10 @@ class _PantallaPedidoState extends ConsumerState<PantallaPedido> {
         backgroundColor: Estilo.fondo,
         body: Column(
           children: [
-            BarraVolver(_editando ? 'El pedido' : 'Anotar un pedido'),
+            BarraVolver(
+              _editando ? 'El pedido' : 'Anotar un pedido',
+              ayuda: Ayuda.pedido,
+            ),
             Expanded(
               child: _editando ? _vistaAbierto() : _formulario(),
             ),

@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/libro.dart';
 import '../datos/orden.dart';
 import '../dinero/dinero.dart';
+import 'mercaderia.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'piezas/ordenar.dart';
@@ -108,7 +110,12 @@ class _PantallaProductosState extends ConsumerState<PantallaProductos> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const _Barra('Productos'),
+          const BarraVolver(
+            'Productos',
+            ayuda: Ayuda.productos,
+            fondo: Estilo.azul,
+            tinta: Colors.white,
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: TextField(
@@ -361,45 +368,3 @@ class _Fila extends StatelessWidget {
   }
 }
 
-class _Barra extends StatelessWidget {
-  const _Barra(this.titulo);
-  final String titulo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Estilo.azul,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Volver',
-                iconSize: 32,
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(60, 60),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-              ),
-              Expanded(
-                child: Text(
-                  titulo,
-                  style: const TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    height: 1.15,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

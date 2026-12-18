@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'piezas/ayuda.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'piezas/teclado_grande.dart';
@@ -108,10 +109,16 @@ class _Encabezado extends StatelessWidget {
 
 /// Barra de título con volver, sin menú escondido.
 class EncabezadoPantalla extends StatelessWidget {
-  const EncabezadoPantalla({super.key, required this.titulo, this.accion});
+  const EncabezadoPantalla({
+    super.key,
+    required this.titulo,
+    this.accion,
+    this.ayuda,
+  });
 
   final String titulo;
   final Widget? accion;
+  final Ayuda? ayuda;
 
   @override
   Widget build(BuildContext context) {
@@ -123,40 +130,54 @@ class EncabezadoPantalla extends StatelessWidget {
             icon: const Icon(Icons.arrow_back, size: 34, color: Estilo.azul),
           )
         : const SizedBox(width: 12);
-    final tituloTexto = Text(
-      titulo,
-      style: const TextStyle(
-        fontSize: 27,
-        fontWeight: FontWeight.w800,
-        color: Estilo.azul,
-        height: 1.1,
-      ),
+    const estiloTitulo = TextStyle(
+      fontSize: 27,
+      fontWeight: FontWeight.w800,
+      color: Estilo.azul,
+      height: 1.1,
     );
+    final tituloTexto = TituloEncabezado(titulo, estilo: estiloTitulo);
+    final escala = MediaQuery.textScalerOf(context).scale(1);
     // Con la letra grande el botón de al lado no entra en la misma fila: baja.
-    final apretado = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final apretado = escala > 1.3;
+    final ayudaBtn = ayuda == null ? null : BotonAyuda(ayuda!);
+    // Si ya hay Buscar o Vaciar en la fila, el «?» baja.
+    final ayudaEnFila = ayudaBtn != null && (accion == null || apretado);
+    final abajo = <Widget>[
+      if (apretado && accion != null) accion!,
+      if (ayudaBtn != null && !ayudaEnFila) ayudaBtn,
+    ];
+    final fila = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        volver,
+        Expanded(child: tituloTexto),
+        if (!apretado && accion != null) accion!,
+        if (ayudaEnFila) ayudaBtn,
+        const SizedBox(width: 4),
+      ],
+    );
     return Material(
       color: Colors.white,
       child: SafeArea(
         bottom: false,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
-          child: apretado && accion != null
-              ? Column(
+          child: abajo.isEmpty
+              ? fila
+              : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(children: [volver, Expanded(child: tituloTexto)]),
+                    fila,
                     Align(
                       alignment: Alignment.centerRight,
-                      child: accion,
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        children: abajo,
+                      ),
                     ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    volver,
-                    Expanded(child: tituloTexto),
-                    ?accion,
-                    const SizedBox(width: 4),
                   ],
                 ),
         ),

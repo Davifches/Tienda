@@ -5,6 +5,7 @@ import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'cobrar.dart';
 import 'monto.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/nombre_visible.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
@@ -118,6 +119,7 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
         children: [
           EncabezadoPantalla(
             titulo: 'La cuenta',
+            ayuda: Ayuda.laCuenta,
             accion: venta.vacia
                 ? null
                 : TextButton(

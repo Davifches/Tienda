@@ -6,6 +6,7 @@ import '../datos/libro.dart';
 import '../datos/orden.dart';
 import '../dinero/cajon.dart';
 import '../dinero/dinero.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/ordenar.dart';
 import 'cobrar.dart';
 import 'cuenta_venta.dart';
@@ -557,6 +558,7 @@ class _PantallaVenderState extends ConsumerState<PantallaVender> {
         children: [
           _hasta130(EncabezadoPantalla(
             titulo: 'Vender',
+            ayuda: Ayuda.vender,
             accion: TextButton.icon(
               key: const Key('buscar'),
               style: TextButton.styleFrom(

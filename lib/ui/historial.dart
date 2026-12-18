@@ -5,6 +5,7 @@ import '../datos/estadisticas.dart';
 import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'monto.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'piezas/nombre_visible.dart';
@@ -326,7 +327,7 @@ class _PantallaHistorialState extends ConsumerState<PantallaHistorial> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const EncabezadoPantalla(titulo: 'Historial'),
+          const EncabezadoPantalla(titulo: 'Historial', ayuda: Ayuda.historial),
           _periodos(),
           Expanded(child: _cuerpo()),
         ],

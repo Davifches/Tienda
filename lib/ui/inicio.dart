@@ -10,6 +10,7 @@ import 'contar.dart';
 import 'copia.dart';
 import 'fiado.dart';
 import 'gasto.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/aviso_caja.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estado_tienda.dart';
@@ -226,6 +227,10 @@ class _PantallaInicioState extends ConsumerState<PantallaInicio> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: BotonAyuda(Ayuda.inicio),
+                  ),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

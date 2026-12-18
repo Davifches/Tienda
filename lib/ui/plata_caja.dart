@@ -5,6 +5,7 @@ import '../datos/libro.dart';
 import 'contar_caja.dart';
 import 'fiado_piezas.dart';
 import 'monto.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/aviso_caja.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
@@ -282,6 +283,7 @@ class _PantallaPlataCajaState extends ConsumerState<PantallaPlataCaja> {
           children: [
             EncabezadoPantalla(
               titulo: _paso == _Paso.menu ? 'Poner o sacar plata' : _tituloMonto,
+              ayuda: Ayuda.plata,
             ),
             Expanded(
               child: _paso == _Paso.menu

@@ -7,6 +7,7 @@ import 'anotar_fiado.dart';
 import 'del_cuaderno.dart';
 import 'fiado_piezas.dart';
 import 'me_pago.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/aviso_caja.dart';
 import 'piezas/nombre_visible.dart';
 import 'piezas/avisos.dart';
@@ -61,7 +62,11 @@ class _PantallaFiadoState extends ConsumerState<PantallaFiado> {
     final estilo = Theme.of(context).textTheme;
     final q = normalizar(_buscar.text);
     return Scaffold(
-      appBar: AppBar(title: const Text('Fiado')),
+      appBar: AppBar(
+        toolbarHeight: altoConLetra(context, 72),
+        title: const Text('Fiado', softWrap: true, maxLines: 2),
+        actions: const [BotonAyuda(Ayuda.fiado)],
+      ),
       body: Column(
         children: [
           Padding(
@@ -514,11 +519,11 @@ class _PantallaCuentaState extends ConsumerState<PantallaCuenta> {
 
   @override
   Widget build(BuildContext context) {
-    final escala = MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 64 * (escala < 1 ? 1 : escala),
-        title: const Text('Persona'),
+        toolbarHeight: altoConLetra(context, 72),
+        title: const Text('Persona', softWrap: true, maxLines: 2),
+        actions: const [BotonAyuda(Ayuda.persona)],
       ),
       body: FutureBuilder(
         future: _datos,

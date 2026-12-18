@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/respaldo.dart';
 import 'copia.dart';
+import 'mercaderia.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'proveedores.dart';
@@ -192,7 +194,12 @@ class _PantallaRestaurarState extends ConsumerState<PantallaRestaurar> {
         backgroundColor: Estilo.fondo,
         body: Column(
           children: [
-            const _Barra('Volver a una copia vieja'),
+            const BarraVolver(
+              'Volver a una copia vieja',
+              ayuda: Ayuda.restaurar,
+              fondo: Estilo.azul,
+              tinta: Colors.white,
+            ),
             Expanded(
               child: Stack(
                 children: [
@@ -324,45 +331,3 @@ class _Lista extends StatelessWidget {
   );
 }
 
-class _Barra extends StatelessWidget {
-  const _Barra(this.titulo);
-  final String titulo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Estilo.azul,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Volver',
-                iconSize: 32,
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(60, 60),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-              ),
-              Expanded(
-                child: Text(
-                  titulo,
-                  style: const TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    height: 1.15,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

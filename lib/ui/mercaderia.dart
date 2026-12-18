@@ -6,6 +6,7 @@ import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
 import 'llego.dart';
 import 'pedido.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'piezas/nombre_visible.dart';
@@ -13,38 +14,53 @@ import 'proveedores.dart';
 
 /// Barra con volver. El título puede partirse en dos líneas: no se corta.
 class BarraVolver extends StatelessWidget {
-  const BarraVolver(this.titulo, {super.key});
+  const BarraVolver(
+    this.titulo, {
+    super.key,
+    this.ayuda,
+    this.fondo = Colors.white,
+    this.tinta = Estilo.azul,
+  });
 
   final String titulo;
+  final Ayuda? ayuda;
+  final Color fondo;
+  final Color tinta;
 
   @override
   Widget build(BuildContext context) {
+    final btn = ayuda == null ? null : BotonAyuda(ayuda!);
     return Material(
-      color: Colors.white,
+      color: fondo,
       child: SafeArea(
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               IconButton(
                 tooltip: 'Volver',
                 iconSize: 32,
-                style: IconButton.styleFrom(minimumSize: const Size(60, 60)),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(60, 60),
+                  foregroundColor: tinta,
+                ),
                 onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: Estilo.azul),
+                icon: Icon(Icons.arrow_back, color: tinta),
               ),
               Expanded(
-                child: Text(
+                child: TituloEncabezado(
                   titulo,
-                  style: const TextStyle(
+                  estilo: TextStyle(
                     fontSize: 27,
                     fontWeight: FontWeight.w800,
-                    color: Estilo.azul,
+                    color: tinta,
                     height: 1.15,
                   ),
                 ),
               ),
+              ?btn,
             ],
           ),
         ),
@@ -128,7 +144,7 @@ class _PantallaMercaderiaState extends ConsumerState<PantallaMercaderia> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const BarraVolver('Mercadería'),
+          const BarraVolver('Mercadería', ayuda: Ayuda.mercaderia),
           Expanded(
             child: SafeArea(
               top: false,

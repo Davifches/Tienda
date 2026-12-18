@@ -6,6 +6,7 @@ import '../dinero/dinero.dart';
 import 'elegir_varios.dart';
 import 'fiado_piezas.dart';
 import 'mercaderia.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'piezas/nombre_visible.dart';
@@ -409,7 +410,7 @@ class _PantallaLlegoState extends ConsumerState<PantallaLlego> {
         backgroundColor: Estilo.fondo,
         body: Column(
           children: [
-            const BarraVolver('Llegó mercadería'),
+            const BarraVolver('Llegó mercadería', ayuda: Ayuda.llego),
             Expanded(child: _cuerpo()),
             Material(
               color: Colors.white,

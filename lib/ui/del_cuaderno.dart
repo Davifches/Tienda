@@ -5,6 +5,7 @@ import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'elegir_varios.dart';
 import 'fiado_piezas.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
@@ -185,9 +186,10 @@ class _DelCuadernoState extends ConsumerState<PantallaDelCuaderno> {
       },
       child: Scaffold(
         appBar: AppBar(
-          toolbarHeight: altoConLetra(context, 64),
-          title: const Text('Deuda vieja'),
+          toolbarHeight: altoConLetra(context, 72),
+          title: const Text('Deuda vieja', softWrap: true, maxLines: 2),
           leading: BackButton(onPressed: _alVolver),
+          actions: const [BotonAyuda(Ayuda.deudaVieja)],
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),

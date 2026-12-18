@@ -6,6 +6,7 @@ import '../datos/libro.dart';
 import '../dinero/dinero.dart';
 import 'comprar.dart';
 import 'mercaderia.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/estilo.dart';
 import 'piezas/foto_producto.dart';
 import 'piezas/nombre_visible.dart';
@@ -74,7 +75,7 @@ class _PantallaNumerosState extends ConsumerState<PantallaNumeros> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const BarraVolver('Cómo va la tienda'),
+          const BarraVolver('Cómo va la tienda', ayuda: Ayuda.comoVa),
           Expanded(
             child: FutureBuilder(
               future: _datos,

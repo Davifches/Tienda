@@ -8,6 +8,7 @@ import '../dinero/dinero.dart';
 import 'cambiar_foto.dart';
 import 'camara.dart';
 import 'mercaderia.dart';
+import 'piezas/ayuda.dart';
 import 'monto.dart';
 import 'piezas/anillo_stock.dart';
 import 'piezas/cartelito_precio.dart';
@@ -360,7 +361,12 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
       backgroundColor: Estilo.fondo,
       body: Column(
         children: [
-          const _Barra('Producto'),
+          const BarraVolver(
+            'Producto',
+            ayuda: Ayuda.producto,
+            fondo: Estilo.azul,
+            tinta: Colors.white,
+          ),
           Expanded(
             child: FutureBuilder(
               future: _datos,
@@ -706,49 +712,6 @@ class _PantallaProductoState extends ConsumerState<PantallaProducto> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _Barra extends StatelessWidget {
-  const _Barra(this.titulo);
-  final String titulo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Estilo.azul,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Volver',
-                iconSize: 32,
-                style: IconButton.styleFrom(
-                  minimumSize: const Size(60, 60),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-              ),
-              Expanded(
-                child: Text(
-                  titulo,
-                  style: const TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    height: 1.15,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

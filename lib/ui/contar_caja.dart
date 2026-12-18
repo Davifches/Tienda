@@ -6,6 +6,7 @@ import '../dinero/dinero.dart';
 import 'fiado_piezas.dart';
 import 'historial.dart';
 import 'monto.dart';
+import 'piezas/ayuda.dart';
 import 'piezas/aviso_caja.dart';
 import 'piezas/avisos.dart';
 import 'piezas/estilo.dart';
@@ -279,7 +280,7 @@ class _PantallaContarCajaState extends ConsumerState<PantallaContarCaja> {
         backgroundColor: Estilo.fondo,
         body: Column(
           children: [
-            EncabezadoPantalla(titulo: _titulo),
+            EncabezadoPantalla(titulo: _titulo, ayuda: Ayuda.contarCaja),
             Expanded(child: _cuerpo()),
             if (_paso == _Paso.contando) _barra(),
             if (_paso == _Paso.resumen) _botonListo(),
